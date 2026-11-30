@@ -327,7 +327,7 @@ func trayWndProc(hwnd, m, wp, lp uintptr) uintptr {
 	case wmApp:
 		switch uint32(lp) {
 		case wmLButtonUp, wmRButtonUp, wmContextMenu:
-			go openPanelWindow() // a window in the console's style, not a menu; its buttons cover support and chat
+			showFlyout() // a card above the taskbar, not a menu or a browser window
 		}
 		return 0
 	case wmTimer:
@@ -354,6 +354,7 @@ func trayWndProc(hwnd, m, wp, lp uintptr) uintptr {
 // RunTray is the entry point of `helm-agent tray`. It runs until the user signs out.
 func RunTray(args []string) int {
 	runtime.LockOSThread()
+	fSetDpi.Call() // sharp text on scaled displays
 	// one icon per user session
 	name := wstr(`Local\HelmAgentTray`)
 	h, _, e := pCreateMutex.Call(0, 1, uintptr(unsafe.Pointer(name)))
