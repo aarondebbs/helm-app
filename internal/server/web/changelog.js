@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.21', date: '2026-11-30', title: 'Taskbar flyout fix', fixed: [
+    'The taskbar flyout from 1.0.20 did not appear: it was placed above the top of the screen because the screen position was passed to Windows the wrong way. It now opens right above the taskbar.',
+  ] },
   { v: '1.0.20', date: '2026-11-30', title: 'Taskbar icon opens a proper flyout', fixed: [
     'Clicking the Helm icon in the Windows taskbar now opens a card right above the taskbar, like the built-in Windows flyouts, instead of a separate browser window that cut things off. It follows light or dark mode, shows the status, this computer, who manages it, the version, Chat with support and Request support all at once, and closes when you click elsewhere or press Esc.',
   ] },

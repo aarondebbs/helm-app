@@ -36,6 +36,7 @@ var (
 	fSysDpi  = user32t.NewProc("GetDpiForSystem")
 	fSetDpi  = user32t.NewProc("SetProcessDPIAware")
 	fSetFg   = user32t.NewProc("SetForegroundWindow")
+	fSysInfo = user32t.NewProc("SystemParametersInfoW")
 
 	fCompDC   = gdi32f.NewProc("CreateCompatibleDC")
 	fCompBmp  = gdi32f.NewProc("CreateCompatibleBitmap")
@@ -216,10 +217,17 @@ func showFlyout() {
 
 	var cp point
 	pGetCursorPos.Call(uintptr(unsafe.Pointer(&cp)))
-	mon, _, _ := fMonFrom.Call(uintptr(cp.X), uintptr(cp.Y), 2)
+	// MonitorFromPoint takes the POINT by value: on 64-bit Windows both coordinates travel packed in one register.
+	mon, _, _ := fMonFrom.Call(uintptr(uint32(cp.X))|uintptr(uint32(cp.Y))<<32, 2)
 	mi := fMonitorInfo{}
 	mi.Size = uint32(unsafe.Sizeof(mi))
-	fMonInfo.Call(mon, uintptr(unsafe.Pointer(&mi)))
+	if ok, _, _ := fMonInfo.Call(mon, uintptr(unsafe.Pointer(&mi))); ok == 0 || mi.Work.R <= mi.Work.L {
+		// could not ask the monitor: use the primary work area
+		fSysInfo.Call(0x30, 0, uintptr(unsafe.Pointer(&mi.Work)), 0) // SPI_GETWORKAREA
+		if mi.Work.R <= mi.Work.L {
+			mi.Work = fRect{0, 0, 1920, 1040}
+		}
+	}
 	margin := flyout.sc(12)
 	x := cp.X - w/2
 	if x+w > mi.Work.R-margin {
@@ -230,6 +238,9 @@ func showFlyout() {
 	}
 	y := mi.Work.B - margin - h
 	if cp.Y < (mi.Work.T+mi.Work.B)/2 { // taskbar at the top: open below it
+		y = mi.Work.T + margin
+	}
+	if y < mi.Work.T {
 		y = mi.Work.T + margin
 	}
 	// WS_POPUP, WS_EX_TOOLWINDOW (no taskbar button) and TOPMOST
