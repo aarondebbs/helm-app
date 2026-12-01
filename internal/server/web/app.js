@@ -452,7 +452,7 @@ async function refreshAlertCount() {
 }
 
 function globalSearch() {
-  const input = h('input', { type: 'search', placeholder: 'Search PCs, tags, groups…', 'aria-label': 'Search' });
+  const input = h('input', { type: 'search', placeholder: 'Search PCs, tags, groups… (Ctrl K for more)', 'aria-label': 'Search' });
   const box = h('div', { class: 'gsearch' }, svg('svg', { viewBox: '0 0 24 24' }, svg('path', { d: ICON.search })), input);
   let results = null, items = [], idx = -1;
   const close = () => { if (results) { results.remove(); results = null; } items = []; idx = -1; };

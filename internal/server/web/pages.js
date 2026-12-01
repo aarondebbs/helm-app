@@ -418,26 +418,39 @@ async function viewAlerts() {
     actionButton('Clear resolved', async () => { await api('POST', '/api/alerts/clear', {}); load(); })]), host]);
   const my = routeToken;
   const rulesPanel = customRulesPanel(() => load());
+  const f = { sev: 'all' };
+  const tone = s => s === 'critical' ? 'bad' : s === 'warning' ? 'warn' : 'info';
   const load = async () => {
     let list;
     try { list = await api('GET', '/api/alerts'); } catch (e) { clear(host).append('Could not load: ' + e.message); return; }
     if (my !== routeToken) return;
     const open = list.filter(a => isZero(a.resolved)), done = list.filter(a => !isZero(a.resolved));
     setAlertCount(open.filter(a => !a.acked).length);
-    const row = a => h('div', { class: 'finding', style: { gridTemplateColumns: '84px 1fr auto' } },
-      h('div', null, sevBadge(a.severity)),
-      h('div', null, h('div', { class: 'ft' }, a.title), a.detail ? h('div', { class: 'fd' }, a.detail) : null,
-        h('div', { class: 'muted small-text', style: { marginTop: '4px' } }, 'Opened ' + fmtAgo(a.opened) + (isZero(a.resolved) ? '' : ' · resolved ' + fmtAgo(a.resolved)) + (a.acked && isZero(a.resolved) ? ' · acknowledged' : ''))),
-      h('div', { class: 'row tight' }, a.deviceId && a.rule !== 'new_device' ? h('a', { class: 'btn small', href: '#/d/' + a.deviceId + (a.rule === 'security' || a.rule === 'patches' ? '/security' : '') }, 'View PC') : a.rule === 'new_device' ? h('a', { class: 'btn small', href: '#/devices' }, 'Review') : null,
+    const urgent = open.filter(a => a.severity === 'critical').length, unseen = open.filter(a => !a.acked);
+    const weekAgo = Date.now() - 7 * 864e5, fixed = done.filter(a => new Date(a.resolved).getTime() >= weekAgo).length;
+    const shown = f.sev === 'all' ? open : open.filter(a => a.severity === f.sev);
+    const row = a => h('div', { class: 'wrow ' + tone(a.severity) },
+      h('span', { class: 'edge' }),
+      h('div', { class: 'wmain' }, h('b', null, a.title), a.detail ? h('span', { class: 'muted small-text' }, a.detail) : null,
+        h('span', { class: 'muted small-text' }, [sevName(a.severity), 'opened ' + fmtAgo(a.opened), isZero(a.resolved) ? null : 'resolved ' + fmtAgo(a.resolved), a.acked && isZero(a.resolved) ? 'acknowledged' : null].filter(Boolean).join(' · '))),
+      h('div', { class: 'astrip' }, a.deviceId && a.rule !== 'new_device' ? ustrip(a.deviceId) : null),
+      h('div', { class: 'wacts' }, a.deviceId && a.rule !== 'new_device' ? h('a', { class: 'btn small', href: '#/d/' + a.deviceId + (a.rule === 'security' || a.rule === 'patches' ? '/security' : '') }, 'View PC') : a.rule === 'new_device' ? h('a', { class: 'btn small', href: '#/devices' }, 'Review') : null,
         isZero(a.resolved) && !a.acked ? actionButton('Acknowledge', async () => { await api('POST', `/api/alerts/${a.id}/ack`, {}); load(); }, 'small') : null));
+    const seg = h('div', { class: 'seg' }, [['all', 'All'], ['critical', 'Critical'], ['warning', 'Warning'], ['info', 'Information']].map(([k, l]) => {
+      const n = k === 'all' ? open.length : open.filter(a => a.severity === k).length;
+      return h('button', { type: 'button', class: f.sev === k ? 'on' : '', onclick: () => { f.sev = k; load(); } }, l + (n ? ' ' + n : ''));
+    }));
     clear(host).append(
-      h('div', { class: 'panel flush' }, h('div', { class: 'phead' }, h('h3', null, 'Open'), h('span', { class: 'muted' }, String(open.length))),
-        open.length ? open.map(row) : emptyState('🎉', 'All clear', 'No open alerts. Helm checks continuously and can message you on Telegram when something breaks.')),
-      done.length ? h('details', { class: 'panel flush fold', style: { marginTop: '16px' } }, h('summary', null, 'Resolved (' + done.length + ')'), done.slice(0, 100).map(row)) : null,
+      h('div', { class: 'kpis', style: { marginBottom: '22px' } }, kpiTile('Open alerts', open.length, unseen.length ? unseen.length + ' not acknowledged' : null, '#/alerts'), kpiTile('Urgent', urgent, null, '#/alerts'), kpiTile('Resolved this week', fixed, null, '#/alerts')),
+      h('div', { class: 'panel flush' }, h('div', { class: 'phead' }, h('h3', null, 'Open'), h('div', { class: 'row tight' }, seg,
+        unseen.length > 1 ? actionButton('Acknowledge all', async () => { for (const a of unseen) await api('POST', `/api/alerts/${a.id}/ack`, {}); toast('Acknowledged ' + unseen.length + ' alerts', 'ok'); load(); }, 'small') : null)),
+        shown.length ? h('div', { class: 'work apage' }, shown.map(row)) : emptyState('🎉', open.length ? 'Nothing at this level' : 'All clear', open.length ? 'Pick another level above to see the rest.' : 'No open alerts. Helm checks continuously and can message you on Telegram when something breaks.')),
+      done.length ? h('details', { class: 'panel flush fold', style: { marginTop: '16px' } }, h('summary', null, 'Resolved (' + done.length + ')'), h('div', { class: 'work apage' }, done.slice(0, 100).map(row))) : null,
       rulesPanel);
   };
   load(); every(10000, load);
 }
+const sevName = s => ({ critical: 'Critical', warning: 'Warning', info: 'Information' }[s] || s);
 
 // ---------- sessions ----------
 route(/^\/sessions$/, viewSessions);

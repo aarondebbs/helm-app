@@ -78,6 +78,35 @@ function renderTree(obj) {
 }
 
 // ---------- overview ----------
+// The top of a PC's Overview: how reachable it has been, and what to do about anything wrong with it right now.
+// Fixes are worked out from data the console already has; nothing here runs without a click.
+function suggestedFixes(dev, id) {
+  const out = [], has = t => { try { return sectionsFor(dev).some(([, items]) => items.some(([k]) => k === t)); } catch (e) { return false; } };
+  const go = (label, tab) => has(tab) ? h('a', { class: 'btn small', href: `#/d/${id}/${tab}` }, label) : null;
+  const sec = dev.security, st = dev.stats;
+  if (dev.approved && !dev.online) out.push({ tone: 'bad', title: 'Offline since ' + (dev.lastSeen ? fmtAgo(dev.lastSeen) : 'it was enrolled'), why: 'Check that the PC is switched on and connected to the network. Commands run as soon as it reconnects.', acts: [] });
+  if (sec && sec.exploited) out.push({ tone: 'bad', title: plural(sec.exploited, 'finding') + ' being actively exploited', why: 'Attackers are using these right now. Update or remove the affected programs first.', acts: [go('Review findings', 'security')] });
+  else if (sec && sec.hasData && sec.counts && (sec.counts.critical || 0) + (sec.counts.high || 0)) out.push({ tone: 'warn', title: plural(sec.counts.critical + sec.counts.high, 'serious finding'), why: 'Most are fixed by updating the program. One-click fixes are on the Security page.', acts: [go('Review findings', 'security')] });
+  if (sec && !sec.hasData && dev.online) out.push({ tone: 'info', title: 'Not scanned yet', why: 'A scan checks software, settings, open ports and updates.', acts: [actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }, 'small primary')] });
+  if (st && st.disks) for (const d of st.disks) { const pct = d.total ? d.free / d.total * 100 : 100; if (pct < 15) out.push({ tone: pct < 7 ? 'bad' : 'warn', title: (d.name || 'A drive') + ' has ' + fmtBytes(d.free) + ' free (' + Math.round(pct) + '%)', why: 'Under 15% free slows Windows and can stop updates. Clear temporary files or remove programs.', acts: [go('Open tools', 'tools'), go('Software', 'software')] }); }
+  if (st && st.memTotal && st.memUsed / st.memTotal > .9) out.push({ tone: 'warn', title: 'Memory is ' + Math.round(st.memUsed / st.memTotal * 100) + '% used', why: 'Close the programs using the most memory, or restart the PC.', acts: [go('See processes', 'processes')] });
+  if (st && st.cpu > 90) out.push({ tone: 'warn', title: 'The processor is at ' + Math.round(st.cpu) + '%', why: 'One program is probably using most of it.', acts: [go('See processes', 'processes')] });
+  const u = S.uptime && S.uptime.strips && S.uptime.strips[id];
+  if (u) { const last = [...u.slice(-7)].filter(c => c === 'd').length; if (last >= 2) out.push({ tone: 'info', title: 'Unreachable on ' + last + ' of the last 7 days', why: 'It keeps dropping out. Check its power settings, Wi-Fi and sleep options.', acts: [] }); }
+  return out;
+}
+function overviewTop(dev, id) {
+  const strip = ustrip(id), tally = h('span', { class: 'muted small-text' });
+  const paint = u => { const s = (u.strips && u.strips[id]) || ''; const up = [...s].filter(c => c === 'u').length, seen = [...s].filter(c => c !== 'n').length; tally.textContent = seen ? up + ' of ' + seen + ' days fully reachable' : 'Counting starts once this PC is approved.'; };
+  if (S.uptime) paint(S.uptime); else loadUptime().then(paint);
+  const list = h('div', { class: 'fixlist' });
+  const draw = () => { const fx = suggestedFixes(dev, id); clear(list).append(fx.length ? fx.map(f => h('div', { class: 'fix ' + f.tone }, h('span', { class: 'edge' }), h('div', { class: 'fmain' }, h('b', null, f.title), h('span', { class: 'muted small-text' }, f.why)), h('div', { class: 'wacts' }, f.acts.filter(Boolean)))) : h('p', { class: 'muted', style: { margin: 0 } }, dev.approved ? 'Nothing needs fixing on this PC.' : 'Approve this PC to start monitoring it.')); };
+  draw(); loadUptime().then(() => { draw(); });
+  return h('div', { class: 'otop' },
+    h('div', { class: 'panel stack' }, h('div', { class: 'row spread' }, h('h3', { style: { margin: 0 } }, 'Last 30 days'), tally), h('div', { class: 'bigstrip' }, strip)),
+    h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Suggested fixes'), list));
+}
+
 // Readable hardware/OS summary of an inventory result (falls back to a raw tree for unexpected shapes).
 function renderInventory(m) {
   if (!m || typeof m !== 'object' || m.computerName === undefined) return renderTree(m || {});
@@ -123,6 +152,7 @@ function tabOverview(body, dev, id) {
   const perf = h('div');
 
   body.append(
+    overviewTop(dev, id),
     h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' } },
       h('div', { class: 'panel' }, h('h3', null, 'Status'), h('dl', { class: 'kv' },
         h('dt', null, hello.os === 'linux' || hello.os === 'darwin' ? 'Operating system' : 'Windows'), h('dd', null, [hello.osVersion, hello.edition].filter(Boolean).join(' · ') || '–'),
