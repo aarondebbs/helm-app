@@ -568,7 +568,7 @@ function fleetField(canvas, ticker) {
 
 function showLogin(msg) {
   cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
-  routeToken++; S.csrf = ''; S.devices = null;
+  routeToken++; S.csrf = ''; S.devices = null; S.prefs = null;
   const user = h('input', { type: 'text', autocomplete: 'username', placeholder: 'Username', required: true });
   const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
   const eye = h('button', { type: 'button', class: 'eye', title: 'Show password', 'aria-label': 'Show password', onclick: () => {

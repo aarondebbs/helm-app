@@ -159,3 +159,43 @@ func TestCustomRuleLifecycle(t *testing.T) {
 		t.Fatalf("webhook events %v", events)
 	}
 }
+
+func TestPrefsMerge(t *testing.T) {
+	s := newTestServer(t)
+	put := func(user, body string) int {
+		req := httptest.NewRequest("PUT", "/api/prefs", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		s.handlePrefsPut(rec, req, &session{User: user})
+		return rec.Code
+	}
+	get := func(user string) map[string]json.RawMessage {
+		rec := httptest.NewRecorder()
+		s.handlePrefsGet(rec, httptest.NewRequest("GET", "/api/prefs", nil), &session{User: user})
+		var m map[string]json.RawMessage
+		_ = json.Unmarshal(rec.Body.Bytes(), &m)
+		return m
+	}
+	if c := put("a", `{"dashboard":{"widgets":[{"id":"needs"}]}}`); c != 200 {
+		t.Fatalf("put: %d", c)
+	}
+	if c := put("a", `{"look":{"template":"ink"}}`); c != 200 {
+		t.Fatalf("put 2: %d", c)
+	}
+	m := get("a")
+	if len(m) != 2 || !strings.Contains(string(m["dashboard"]), "needs") || !strings.Contains(string(m["look"]), "ink") {
+		t.Fatalf("merge lost a key: %v", m)
+	}
+	if len(get("b")) != 0 {
+		t.Fatal("another user can see the preferences")
+	}
+	if c := put("a", `{"secret":1}`); c != 400 {
+		t.Fatalf("unknown key accepted: %d", c)
+	}
+	if c := put("a", `{"look":"`+strings.Repeat("x", 3000)+`"}`); c != 400 {
+		t.Fatalf("oversized value accepted: %d", c)
+	}
+	put("a", `{"dashboard":null}`)
+	if m := get("a"); len(m) != 1 || m["dashboard"] != nil {
+		t.Fatalf("null did not remove the key: %v", m)
+	}
+}

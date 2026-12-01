@@ -272,6 +272,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/sessions", s.authed(s.handleSessions, false))
 	mux.HandleFunc("GET /api/alerts", s.authed(s.handleAlerts, false))
 	mux.HandleFunc("POST /api/alerts/{id}/ack", s.authed(s.handleAlertAck, true))
+	mux.HandleFunc("GET /api/prefs", s.authed(s.handlePrefsGet, false))
+	mux.HandleFunc("PUT /api/prefs", s.authed(s.handlePrefsPut, true))
 	mux.HandleFunc("GET /api/alert-rules", s.authed(s.handleAlertRules, false))
 	mux.HandleFunc("POST /api/alert-rules", s.authed(s.handleAlertRuleSave, true))
 	mux.HandleFunc("PUT /api/alert-rules/{id}", s.authed(s.handleAlertRuleSave, true))
@@ -443,7 +445,7 @@ func viewerBlocked(path string) bool {
 
 // viewerMay lists the few changes a read-only user can still make: sign out and manage their own sign-in.
 func viewerMay(path string) bool {
-	return path == "/api/logout" || path == "/api/stepup" || strings.HasPrefix(path, "/api/account/")
+	return path == "/api/logout" || path == "/api/stepup" || path == "/api/prefs" || strings.HasPrefix(path, "/api/account/")
 }
 
 func (s *Server) sessionFor(r *http.Request) *session {
