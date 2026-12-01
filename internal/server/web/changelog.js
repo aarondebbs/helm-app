@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.27', date: '2026-12-01', title: 'A Home page you arrange yourself', new: [
+    'Customize your Home: choose which widgets show, put them in your order and make each full or half width. Widgets: Needs you, Key numbers, Fleet, Offline PCs, Low disk space, Remote sessions, Recent activity and Makeup. Start from a ready layout (Overview, Helpdesk, Security or Just the essentials) and adjust it. Your layout is saved with your account, so it is the same on every browser.',
+  ] },
   { v: '1.0.26', date: '2026-12-01', title: 'Custom alert rules and a Helm Viewer installer', new: [
     'Custom alert rules: on the Alerts page build your own rules. Alert when CPU or memory stays above a limit, free disk space drops below one, a PC has not restarted in weeks, a PC is offline for your own length of time, a program is installed or missing, or a service is not running. Each rule covers all PCs, a group or a tag, has its own severity, and can also send to Telegram and e-mail and to a webhook (Slack, Teams, Discord or any address that accepts JSON). There are ready-made examples to start from, and a Send test button.',
     'Helm Viewer now has a proper installer (Helm-Viewer-Setup.msi): it installs for all users, adds a Start menu entry and shows in Settings > Apps, so it can be removed and installed again without hunting for the download. The portable app is still offered next to it.',
