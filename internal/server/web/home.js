@@ -21,6 +21,7 @@ function fleetCells(devs) {
 const DASH_WIDGETS = {
   needs: { title: 'Needs you', desc: 'Alerts, chats and PCs waiting for approval, with the fix next to each' },
   stats: { title: 'Key numbers', desc: 'PCs online, average security score, open alerts, PCs waiting for approval' },
+  reach: { title: 'Reachability', desc: 'How many PCs were reachable, hour by hour, over the last day or week' },
   fleet: { title: 'Fleet', desc: 'One square per PC, lowest security score first' },
   offline: { title: 'Offline PCs', desc: 'The PCs that have been out of contact the longest' },
   disks: { title: 'Low disk space', desc: 'Drives under 15% free' },
@@ -28,8 +29,9 @@ const DASH_WIDGETS = {
   activity: { title: 'Recent activity', desc: 'The latest scripts, scans and updates that ran' },
   makeup: { title: 'Makeup', desc: 'PCs by group and by operating system' },
 };
-const wd = (id, size) => ({ id, size: size || (['needs', 'stats', 'fleet'].includes(id) ? 'full' : 'half') });
+const wd = (id, size) => ({ id, size: size || (['needs', 'stats', 'fleet', 'reach'].includes(id) ? 'full' : 'half') });
 const DASH_TEMPLATES = [
+  { id: 'uptime', name: 'Uptime', note: 'Key numbers, reachability over time, then what needs you', widgets: [wd('stats'), wd('reach'), wd('needs'), wd('fleet')] },
   { id: 'overview', name: 'Overview', note: 'What needs you, the fleet, recent activity', widgets: [wd('needs'), wd('fleet'), wd('activity'), wd('makeup')] },
   { id: 'helpdesk', name: 'Helpdesk', note: 'Chats, offline PCs and remote sessions up front', widgets: [wd('needs'), wd('offline'), wd('sessions'), wd('activity', 'full')] },
   { id: 'security', name: 'Security', note: 'Scores, findings and disk space', widgets: [wd('stats'), wd('fleet'), wd('needs'), wd('disks'), wd('makeup')] },
@@ -39,6 +41,32 @@ function dashLayout() {
   const saved = S.prefs && S.prefs.dashboard;
   const ok = saved && Array.isArray(saved.widgets) ? saved.widgets.filter(x => DASH_WIDGETS[x.id]).map(x => ({ id: x.id, size: x.size === 'full' ? 'full' : 'half' })) : null;
   return ok && ok.length ? { template: saved.template || 'custom', widgets: ok } : { template: 'overview', widgets: DASH_TEMPLATES[0].widgets.map(x => ({ ...x })) };
+}
+
+// A line of how many PCs were reachable, hour by hour. The history builds up from the moment the server starts counting.
+function reachChart(u, hours) {
+  const pts = (u.fleet || []).filter(p => p.t * 1000 >= Date.now() - hours * 3600e3);
+  if (pts.length < 3) return h('p', { class: 'muted' }, 'The history is still building. A line appears after a few hours of counting.');
+  const W = 1000, H = 170, t0 = Date.now() - hours * 3600e3, tn = Date.now();
+  const lo = Math.max(0, Math.floor((Math.min(...pts.map(p => p.pct)) - 3) / 5) * 5), span = 100 - lo;
+  const X = p => (p.t * 1000 - t0) / (tn - t0) * W, Y = v => H - (v - lo) / span * H;
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + X(p).toFixed(1) + ',' + Y(p.pct).toFixed(1)).join(' ');
+  const ns = 'http://www.w3.org/2000/svg', el = (n, a, t) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); if (t) e.textContent = t; return e; };
+  const svg = el('svg', { class: 'rchart', viewBox: `-4 -6 ${W + 64} ${H + 34}`, role: 'img', 'aria-label': 'Share of PCs reachable over the last ' + (hours === 24 ? 'day' : 'week') });
+  for (let k = 0; k <= 4; k++) { const v = 100 - span * k / 4, y = Y(v); svg.append(el('line', { class: 'gl', x1: 0, x2: W, y1: y, y2: y }), el('text', { x: W + 10, y: y + 4 }, Math.round(v) + '%')); }
+  const a = el('path', { class: 'ar', d: d + ` L${X(pts[pts.length - 1]).toFixed(1)},${H} L${X(pts[0]).toFixed(1)},${H}Z` }), l = el('path', { class: 'ln', d, pathLength: 1 });
+  svg.append(a, l);
+  const fmt = ms => new Date(ms).toLocaleTimeString([], hours === 24 ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short' });
+  [[0, t0], [W / 2, (t0 + tn) / 2], [W, tn]].forEach(([x, ms], i) => svg.append(el('text', { x, y: H + 22, 'text-anchor': i === 0 ? 'start' : i === 2 ? 'end' : 'middle' }, i === 2 ? 'now' : fmt(ms))));
+  return svg;
+}
+function reachWidget(sec) {
+  const box = h('div'), seg = h('div', { class: 'seg' });
+  let range = 24, u = null;
+  const draw = () => { clear(box).append(u ? reachChart(u, range) : h('span', { class: 'spinner' })); [...seg.children].forEach((b, i) => b.classList.toggle('on', [24, 168][i] === range)); };
+  [[24, '24 h'], [168, '7 d']].forEach(([n, t]) => seg.append(h('button', { type: 'button', onclick: () => { range = n; draw(); } }, t)));
+  draw(); loadUptime().then(x => { u = x; draw(); });
+  return sec('Reachability', seg, box);
 }
 async function loadPrefs() {
   if (S.prefs) return;
@@ -111,6 +139,7 @@ async function viewDashboard() {
         kpiTile('Average security score', d.scored ? d.avgScore : 'not scanned', d.scored ? plural(d.scored, 'PC') + ' scanned' : null, '#/security'),
         kpiTile('Open alerts', d.alerts.length, urgent ? urgent + ' urgent' : null, '#/alerts'),
         kpiTile('Waiting for approval', devs.filter(x => !x.approved).length, null, '#/devices'))),
+      reach: () => d.total ? reachWidget(sec) : sec('Reachability', null, h('p', { class: 'muted' }, 'Add a PC to see how often it is reachable.')),
       fleet: () => d.total ? sec('Fleet', h('small', null, 'lowest security score first'), fleetCells(devs)) : sec('Fleet', null, h('p', { class: 'muted' }, 'No PCs yet.')),
       offline: () => { const off = devs.filter(x => x.approved && !x.online).sort((x, y) => new Date(x.lastSeen || 0) - new Date(y.lastSeen || 0)).slice(0, 6);
         return sec('Offline PCs', h('a', { href: '#/devices' }, 'All PCs'), off.length ? h('div', { class: 'feed' }, off.map(x => h('a', { class: 'feeditem', href: '#/d/' + x.id }, h('span', { class: 'fwhen' }, x.lastSeen ? fmtAgo(x.lastSeen) : 'never'), h('span', { class: 'ftitle' }, x.name)))) : h('p', { class: 'muted' }, 'Every PC is online.')); },

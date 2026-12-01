@@ -1,6 +1,15 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.29', date: '2026-12-01', title: 'Status strips, a reachability chart and motion', new: [
+    'Every PC now shows a strip of its last 30 days in the PC list: one cell per day, green when it was reachable all day, amber with some downtime, red when mostly offline. Helm counts reachability once a minute, so the strips fill in from today.',
+    'A Reachability chart on Home shows how many PCs were reachable hour by hour over the last day or week. It is part of the new Uptime Home layout (Customize > Uptime) and can be added to any layout.',
+    'A new look called Uptime: light, blue accent and a paper-white menu. Pick it in Settings > Look.',
+    'Animations: strips fill in, the chart line draws itself, Home panels rise into place and dialogs ease in. Settings > Look > Animations can set them to Reduced or Off, and your device reduced-motion setting is respected.',
+    'Colour-blind safe status colours (blue and orange instead of green and red) in Settings > Look.',
+  ], improved: [
+    'Choosing a look no longer resets your animation and colour-blind choices.',
+  ] },
   { v: '1.0.28', date: '2026-12-01', title: 'Settings redesigned, and looks to choose from', new: [
     'Four ready-made looks in Settings > Look: Helm, Daylight, Ledger (paper-white, square corners, tight rows) and Night watch (low glare, amber, small type). Pick one with a click, then adjust mode, accent colour, row spacing, corner shape and menu style yourself.',
     'Your look is saved to your account and follows you to your other devices and browsers.',
