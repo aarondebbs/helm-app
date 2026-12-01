@@ -421,3 +421,26 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before { animation
 html[data-motion="off"] *, html[data-motion="off"] *::before { animation: none !important; transition: none !important; }
 html[data-motion="off"] .ustrip i, html[data-motion="reduced"] .ustrip i { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) * { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; } }
+
+/* ---------- movement between pages and on interaction ---------- */
+.container { animation: page-in .28s cubic-bezier(.2, .7, .2, 1) both; }
+.container > * { animation: rise .42s cubic-bezier(.2, .7, .2, 1) both; }
+.container > *:nth-child(2) { animation-delay: .05s; } .container > *:nth-child(3) { animation-delay: .1s; } .container > *:nth-child(4) { animation-delay: .15s; } .container > *:nth-child(n+5) { animation-delay: .2s; }
+.pcitem, .wrow, .feeditem, .conv, .release, .setpane > .panel { animation: rise .38s cubic-bezier(.2, .7, .2, 1) both; }
+.pcitem:nth-child(2), .wrow:nth-child(2), .feeditem:nth-child(2) { animation-delay: .03s; } .pcitem:nth-child(3), .wrow:nth-child(3), .feeditem:nth-child(3) { animation-delay: .06s; }
+.pcitem:nth-child(4), .wrow:nth-child(4), .feeditem:nth-child(4) { animation-delay: .09s; } .pcitem:nth-child(5), .wrow:nth-child(5), .feeditem:nth-child(5) { animation-delay: .12s; }
+.pcitem:nth-child(6), .wrow:nth-child(6), .feeditem:nth-child(6) { animation-delay: .15s; } .pcitem:nth-child(n+7), .wrow:nth-child(n+7), .feeditem:nth-child(n+7) { animation-delay: .18s; }
+.navlink.active::before { transform-origin: 50% 50%; animation: nav-mark .3s cubic-bezier(.2, .8, .2, 1) both; }
+.setpane { animation: page-in .24s cubic-bezier(.2, .7, .2, 1) both; }
+.kpi, .pccard, .lookcard, .dtpl, .card { transition: transform .16s cubic-bezier(.2, .7, .2, 1), border-color .16s, background-color .16s, box-shadow .16s; }
+.pccard:hover, .lookcard:hover, .dtpl:hover { transform: translateY(-2px); }
+button:active, .btn:active { transform: scale(.97); }
+button, .btn, .navlink, .toggle i, .toggle i::before, .seg button { transition: background-color .15s, border-color .15s, color .15s, transform .12s, box-shadow .15s; }
+#modal-root .backdrop { animation: fade-in .18s ease-out both; }
+.toast { animation: toast-in .28s cubic-bezier(.2, .8, .2, 1) both; } .toast.leaving { animation: toast-out .22s ease-in both; }
+.spinner { animation-duration: .7s; }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes nav-mark { from { transform: scaleY(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast-out { to { transform: translateX(24px); opacity: 0; } }
+html[data-motion="off"] button:active, html[data-motion="off"] .btn:active, html[data-motion="off"] .pccard:hover, html[data-motion="off"] .lookcard:hover, html[data-motion="off"] .dtpl:hover { transform: none; }

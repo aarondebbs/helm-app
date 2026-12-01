@@ -1,6 +1,12 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.30', date: '2026-12-01', title: 'More movement between pages', new: [
+    'Pages now ease in when you open them: the heading first, then the panels, with lists and tables arriving row by row.',
+    'Figures on Home count up to their value, the menu marker grows in on the page you are on, and notices slide in from the side and leave the same way.',
+    'Cards lift slightly under the pointer and buttons press in when clicked.',
+    'All of it follows Settings > Look > Animations. Reduced and Off keep everything still, and so does your device reduced-motion setting.',
+  ] },
   { v: '1.0.29', date: '2026-12-01', title: 'Status strips, a reachability chart and motion', new: [
     'Every PC now shows a strip of its last 30 days in the PC list: one cell per day, green when it was reachable all day, amber with some downtime, red when mostly offline. Helm counts reachability once a minute, so the strips fill in from today.',
     'A Reachability chart on Home shows how many PCs were reachable hour by hour over the last day or week. It is part of the new Uptime Home layout (Customize > Uptime) and can be added to any layout.',
