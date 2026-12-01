@@ -91,10 +91,20 @@ let cleanups = [];            // functions run when leaving a view
 const onLeave = fn => cleanups.push(fn);
 function every(ms, fn) { const t = setInterval(fn, ms); onLeave(() => clearInterval(t)); return t; }
 
+// True when animation is wanted: the person's setting is Full and the device has not asked for less motion.
+const motionOn = () => document.documentElement.getAttribute('data-motion') === 'full' && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+// Counts a whole number up from zero so a figure arrives instead of just appearing.
+function countUp(el, to, ms) {
+  if (!motionOn() || !(to > 0) || to > 100000) return;
+  const t0 = performance.now(); ms = ms || 700;
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = String(Math.round(to * e)); if (k < 1 && el.isConnected) requestAnimationFrame(step); else el.textContent = String(to); };
+  el.textContent = '0'; requestAnimationFrame(step);
+}
 function toast(msg, kind) {
   const t = h('div', { class: 'toast ' + (kind || '') }, msg);
   $('#toast-root').append(t);
-  setTimeout(() => t.remove(), kind === 'bad' ? 9000 : 4500);
+  const gone = () => { if (!motionOn()) { t.remove(); return; } t.classList.add('leaving'); setTimeout(() => t.remove(), 220); };
+  setTimeout(gone, kind === 'bad' ? 9000 : 4500);
 }
 
 function modal(title, body, buttons, opt) {

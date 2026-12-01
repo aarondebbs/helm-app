@@ -74,7 +74,12 @@ async function loadPrefs() {
 }
 
 function kpiTile(label, value, sub, href) {
-  return h('a', { class: 'kpi', href }, h('b', null, String(value)), h('span', null, label), sub ? h('small', null, sub) : null);
+  const b = h('b', null, String(value));
+  // "36" counts up; "36 of 42" counts its first number
+  const m = /^(\d+)(.*)$/.exec(String(value));
+  if (m && !m[2]) setTimeout(() => countUp(b, Number(m[1])), 0);
+  else if (m) { const n = h('span', null, m[1]); b.textContent = ''; b.append(n, m[2]); setTimeout(() => countUp(n, Number(m[1])), 0); }
+  return h('a', { class: 'kpi', href }, b, h('span', null, label), sub ? h('small', null, sub) : null);
 }
 
 function dashPanel(edit, onChange, onSave, onCancel) {
