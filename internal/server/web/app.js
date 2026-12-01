@@ -133,7 +133,7 @@ function askStepUp() {
     for (;;) {
       const me = (await rawFetch('GET', '/api/me')).data, usePw = !!me && me.totp === false;
       const code = usePw ? h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Password' })
-        : h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, placeholder: '123456', style: { fontSize: '1.4rem', letterSpacing: '.3em', width: '9em', textAlign: 'center' } });
+        : h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 12, placeholder: '123456', style: { fontSize: '1.4rem', letterSpacing: '.3em', width: '9em', textAlign: 'center' } });
       const body = h('div', { class: 'stack' },
         h('p', { class: 'muted', style: { margin: 0 } }, usePw ? 'Two-step verification is off. Confirm with your password.' : 'This action needs a fresh code from your authenticator app. If you just signed in, wait for the next code to appear.'), code);
       code.addEventListener('keydown', e => { if (e.key === 'Enter') $('#modal-root button.primary').click(); });
@@ -577,7 +577,7 @@ function showLogin(msg) {
   const caps = h('div', { class: 'capsnote hidden' }, 'Caps Lock is on');
   pw.addEventListener('keydown', e => caps.classList.toggle('hidden', !(e.getModifierState && e.getModifierState('CapsLock'))));
   pw.addEventListener('blur', () => caps.classList.add('hidden'));
-  const code = h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, placeholder: '6-digit code', required: true });
+  const code = h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 12, placeholder: '6-digit code', required: true });
   const codeField = h('label', { class: 'field' }, h('span', null, 'Authenticator code'), code);
   const gbox = h('div', { class: 'ssoblock hidden' });
   const GLOGO = () => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); n.setAttribute('viewBox', '0 0 48 48'); n.setAttribute('width', '18'); n.setAttribute('height', '18'); n.setAttribute('aria-hidden', 'true');

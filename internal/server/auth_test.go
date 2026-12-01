@@ -70,3 +70,17 @@ func TestSemver(t *testing.T) {
 		t.Fatal("semver compare wrong")
 	}
 }
+
+func TestVerifyTOTPAcceptsSpacedCodes(t *testing.T) {
+	secret := NewTOTPSecret()
+	now := time.Now()
+	c := TOTPNow(secret, now)
+	for _, in := range []string{c, c[:3] + " " + c[3:], " " + c[:3] + "-" + c[3:] + " ", c[:3] + " " + c[3:]} {
+		if _, ok := verifyTOTP(secret, in, now, 0); !ok {
+			t.Fatalf("rejected %q", in)
+		}
+	}
+	if _, ok := verifyTOTP(secret, c[:5], now, 0); ok {
+		t.Fatal("a short code was accepted")
+	}
+}
