@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!--
+    Helm Viewer installer: the native remote-screen app for administrators.
+    Installs for all users into Program Files, adds a Start menu entry, registers the helm:// link the console uses to
+    open it, and appears in Settings > Apps so it can be removed and installed again at will.
+    Build variables: -D VERSION=x.y.z  -D ViewerExe=path\to\Helm-Viewer.exe
+  -->
+  <Product Id="*" Name="Helm Viewer" Language="1033" Version="$(var.VERSION)" Manufacturer="Helm"
+           UpgradeCode="9D4C2A71-6E38-4F15-B7A0-3C58E1D92F64">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
+             Description="Helm Viewer: remote screen app for administrators" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Helm Viewer is already installed." />
+    <Media Id="1" Cabinet="viewer.cab" EmbedCab="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Helm Viewer" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="ViewerExe" Guid="5E7B1C93-A204-4D68-9F3B-0A6D82C41E57" Win64="yes">
+        <File Id="HelmViewerExe" Name="Helm-Viewer.exe" Source="$(var.ViewerExe)" KeyPath="yes">
+          <Shortcut Id="ViewerStartMenu" Directory="ProgramMenuFolder" Name="Helm Viewer" Advertise="yes" />
+        </File>
+      </Component>
+
+      <!-- The console opens the viewer with a helm:// link. -->
+      <Component Id="ViewerProtocol" Guid="7A3F9D25-B16C-4E80-8D4A-2F9B05C6E138" Win64="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\helm" Type="string" Value="URL:Helm Viewer" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\helm" Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\helm\DefaultIcon" Type="string" Value="[INSTALLDIR]Helm-Viewer.exe,0" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\helm\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Helm-Viewer.exe&quot; &quot;%1&quot;" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Title="Helm Viewer" Level="1">
+      <ComponentRef Id="ViewerExe" />
+      <ComponentRef Id="ViewerProtocol" />
+    </Feature>
+  </Product>
+</Wix>

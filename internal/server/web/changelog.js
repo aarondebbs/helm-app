@@ -1,6 +1,10 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.26', date: '2026-12-01', title: 'Custom alert rules and a Helm Viewer installer', new: [
+    'Custom alert rules: on the Alerts page build your own rules. Alert when CPU or memory stays above a limit, free disk space drops below one, a PC has not restarted in weeks, a PC is offline for your own length of time, a program is installed or missing, or a service is not running. Each rule covers all PCs, a group or a tag, has its own severity, and can also send to Telegram and e-mail and to a webhook (Slack, Teams, Discord or any address that accepts JSON). There are ready-made examples to start from, and a Send test button.',
+    'Helm Viewer now has a proper installer (Helm-Viewer-Setup.msi): it installs for all users, adds a Start menu entry and shows in Settings > Apps, so it can be removed and installed again without hunting for the download. The portable app is still offered next to it.',
+  ] },
   { v: '1.0.25', date: '2026-12-01', title: 'Helm Viewer shows what limits the speed', better: [
     'The Helm Viewer title bar now also shows how long the PC takes to capture and encode a picture, the connection delay, how many pictures are in flight and the target frame rate, so a slow session can be traced to the PC, the picture or the link.',
   ] },

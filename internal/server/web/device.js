@@ -503,7 +503,7 @@ function tabScreen(body, dev, id) {
     const a = h('a', { href, style: { display: 'none' } }); document.body.append(a); a.click(); a.remove();
     status.className = 'notice'; status.textContent = 'Opening Helm Viewer. If nothing opens, download it once from the link below, run it, then try again.';
   });
-  const viewerLink = h('a', { href: '/dl/Helm-Viewer.exe', download: 'Helm-Viewer.exe', class: 'muted small-text' }, 'Download Helm Viewer for Windows');
+  const viewerLink = h('span', null, h('a', { href: '/dl/Helm-Viewer-Setup.msi', download: 'Helm-Viewer-Setup.msi' }, 'Download the installer'), h('span', { class: 'muted' }, ' (Start menu entry, removable from Settings > Apps) or '), h('a', { href: '/dl/Helm-Viewer.exe', download: 'Helm-Viewer.exe' }, 'the portable app'), '.');
   const connect = actionButton('Connect', async () => {
     stop(); status.className = 'notice'; status.textContent = 'Connecting… waiting for permission on the PC if someone is signed in.';
     await ensureStepUp();
@@ -579,7 +579,7 @@ function tabScreen(body, dev, id) {
       h('button', { class: 'small', onclick: () => send({ t: 'clipget' }) }, 'Get PC clipboard'), dropHint,
       h('button', { class: 'small', onclick: () => { if (box.requestFullscreen) box.requestFullscreen(); } }, 'Full screen'), stats),
     status, box,
-    h('p', { class: 'muted' }, 'For the smoothest control use Helm Viewer: a Windows app with full screen, the Windows key and Alt+Tab sent to the PC, and a faster picture. Run it once so Windows knows the link, then use Open in Helm Viewer. ', viewerLink),
+    h('p', { class: 'muted' }, 'For the smoothest control use Helm Viewer: a Windows app with full screen, the Windows key and Alt+Tab sent to the PC, and a faster picture. Install it once, then use Open in Helm Viewer. ', viewerLink),
     h('p', { class: 'muted' }, 'Streams the PC\'s console session (including the sign-in screen). The frame rate and quality you pick are the most it will use; Helm measures how long each frame takes to reach you and lowers them by itself when the connection is slow, then raises them again when it recovers. Text and menus are sent exactly (lossless), pictures as JPEG, and anything that was sent softly sharpens a moment after it stops moving. Clipboard transfer is text only. For a full-speed session use an RDP tunnel from the Tools tab.')));
 }
 
