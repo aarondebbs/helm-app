@@ -17,16 +17,17 @@ var HELM_LOOKS = {
   watch:    { name: 'Night watch', note: 'Low glare, amber signals, small type for a second screen.', mode: 'dark',  accent: 'amber',    density: 'compact',     shape: 'sharp', nav: 'ink' },
 };
 function helmLook() {
-  var look = { mode: 'dark', accent: 'teal', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default' };
+  var look = { mode: 'dark', accent: 'teal', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default', text: 'default' };
   try {
     var t = JSON.parse(localStorage.getItem('helm.theme')); if (t === 'dark' || t === 'light' || t === 'system') look.mode = t;
     var l = JSON.parse(localStorage.getItem('helm.look')) || {};
     if (HELM_ACCENTS[l.accent]) look.accent = l.accent;
     if (l.density === 'compact' || l.density === 'comfortable') look.density = l.density;
-    if (l.shape === 'round' || l.shape === 'sharp') look.shape = l.shape;
-    if (l.nav === 'ink' || l.nav === 'paper') look.nav = l.nav;
+    if (l.shape === 'round' || l.shape === 'sharp' || l.shape === 'soft') look.shape = l.shape;
+    if (l.nav === 'ink' || l.nav === 'paper' || l.nav === 'tint') look.nav = l.nav;
     if (l.motion === 'full' || l.motion === 'reduced' || l.motion === 'off') look.motion = l.motion;
     if (l.status === 'default' || l.status === 'safe') look.status = l.status;
+    if (l.text === 'small' || l.text === 'default' || l.text === 'large' || l.text === 'larger') look.text = l.text;
   } catch (e) { /* no storage */ }
   return look;
 }
@@ -39,6 +40,7 @@ function helmApplyLook() {
   root.setAttribute('data-nav', look.nav);
   root.setAttribute('data-motion', look.motion);
   root.setAttribute('data-status', look.status);
+  root.setAttribute('data-text', look.text);
   var v = HELM_ACCENTS[look.accent][dark ? 'd' : 'l'], names = ['--accent', '--accent-hover', '--accent-soft', '--accent-text', '--accent-line'];
   // The side pane is always ink-dark, so it takes the light variant of the accent in both modes.
   root.style.setProperty('--side-accent', HELM_ACCENTS[look.accent].d[0]);

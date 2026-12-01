@@ -1,6 +1,12 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.34', date: '2026-12-01', title: 'Built for the phone, and three more look options', new: [
+    'On a phone, PC names now have room to read, the key-number tiles sit apart with a gap, filters scroll sideways instead of wrapping, and the Settings sections scroll in one row.',
+    'Tapping the search box on a phone opens the command bar full screen, so you can jump to a PC or page, or run an action, with the keyboard up.',
+    'Buttons and filters are larger to tap on touch screens, and the drag handle in Customize is hidden there. The arrow buttons move widgets on a phone.',
+    'Settings > Look has a Text size choice (Small, Default, Large, Larger), Soft corners, and a Tinted menu that picks up your accent colour.',
+  ] },
   { v: '1.0.33', date: '2026-12-01', title: 'Helm Viewer shows where the time goes', new: [
     'The Helm Viewer title bar now also shows how long this computer takes to decode each picture, next to capture, encode and link times. That tells us whether a slow picture is the PC, the connection or the computer you are viewing from.',
     'The viewer keeps these numbers in a log file, helm-viewer-stats.log, in your temporary folder (type %TEMP% in File Explorer). Send me its last lines after a slow session.',
