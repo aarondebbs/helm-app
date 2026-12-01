@@ -540,8 +540,8 @@ html[data-text] .inbox { height: calc((100vh - 230px) / var(--z, 1)); }
   /* the desktop column template further up would otherwise win over the phone one and squeeze the name to two letters */
   .pcrow { grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "chk main score" ". load load"; }
   .pc-load { flex-wrap: wrap; white-space: normal; }
-  .setnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; } .setnav::-webkit-scrollbar { display: none; }
-  .setnav a { flex: none; white-space: nowrap; }
+  /* search sits on its own row and every section stays visible (a nowrap scroller hid them behind the full-width search box) */
+  .setnav { flex-wrap: wrap; gap: 6px; margin: 0; } .setnav a { flex: none; white-space: nowrap; }
 }
 @media (max-width: 560px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

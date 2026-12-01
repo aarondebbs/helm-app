@@ -43,6 +43,7 @@ type app struct {
 	skipUp         map[ebiten.Key]bool
 	keys           []ebiten.Key
 	lastTitle      string
+	clip           clipSync
 }
 
 func (a *app) setMsg(m string, bad bool) { a.mu.Lock(); a.msg, a.bad = m, bad; a.mu.Unlock() }
@@ -50,6 +51,7 @@ func (a *app) setMsg(m string, bad bool) { a.mu.Lock(); a.msg, a.bad = m, bad; a
 func (a *app) connect() {
 	s, err := viewer.Dial(context.Background(), a.link.WSURL(), viewer.Events{
 		Dirty:  func() { a.dirty.Store(true) },
+		Clip:   func(t string, ok bool) { a.clip.fromPC(t, ok) },
 		Status: func(m string, bad bool) { a.setMsg(m, bad) },
 		Stats: func(st viewer.Stats) {
 			a.title.Store(fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net))
@@ -64,7 +66,12 @@ func (a *app) connect() {
 	a.msg = "Connected. Waiting for the first picture…"
 	a.mu.Unlock()
 	s.Tune(60, 60, 1)
+	stopClip := make(chan struct{})
+	if !a.link.ViewOnly {
+		go a.clip.run(s, stopClip)
+	}
 	err = s.Run()
+	close(stopClip)
 	a.mu.Lock()
 	a.live = false
 	if err != nil {

@@ -3,7 +3,10 @@
 const CHANGELOG = [
   { v: '1.2.1', date: '2026-12-01', title: 'Live vitals on every PC', new: [
     'The top of each PC page now shows processor, memory, each drive and uptime as meters that turn amber and red as they fill up.',
+    'Macs now show the Remote screen tab, and Open in Helm Viewer works on them. The Mac needs Screen Recording and Accessibility permission for Helm.',
+    'Helm Viewer for Mac keeps the clipboard in sync both ways while a session is open (text only; off in view-only sessions).',
   ], improved: [
+    'Settings on a phone shows every section again, with the search box on its own row.',
     'Installer tabs show the Windows, Mac and Linux logos.',
     'The top bar no longer slides under the status bar when Helm is installed on a phone.',
     'The Status list no longer repeats the numbers the meters already show.',

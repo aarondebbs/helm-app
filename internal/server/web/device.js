@@ -3,8 +3,8 @@
 
 const TABS = [['overview', 'Overview'], ['screen', 'Remote screen'], ['files', 'Files'], ['chat', 'Chat'], ['updates', 'Updates'], ['security', 'Security'], ['software', 'Software'],
   ['processes', 'Processes'], ['services', 'Services'], ['terminal', 'Terminal'], ['events', 'Event logs'], ['tools', 'Tools'], ['jobs', 'History']];
-const isLinux = d => !!(d && d.hello && (d.hello.os === 'linux' || d.hello.os === 'darwin')); // no remote screen, Logs instead of Event logs
-const tabsFor = d => TABS.filter(([k]) => !(isLinux(d) && k === 'screen')).map(([k, l]) => [k, isLinux(d) && k === 'events' ? 'Logs' : l]);
+const isLinux = d => !!(d && d.hello && (d.hello.os === 'linux' || d.hello.os === 'darwin')); // Logs instead of Event logs; Linux has no remote screen (macOS does)
+const tabsFor = d => TABS.filter(([k]) => !(d && d.hello && d.hello.os === 'linux' && k === 'screen')).map(([k, l]) => [k, isLinux(d) && k === 'events' ? 'Logs' : l]);
 
 route(/^\/d\/([^/]+)(?:\/([a-z]+))?$/, viewDevice);
 
