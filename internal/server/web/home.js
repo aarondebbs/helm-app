@@ -42,7 +42,7 @@ function dashLayout() {
 }
 async function loadPrefs() {
   if (S.prefs) return;
-  try { S.prefs = await api('GET', '/api/prefs'); } catch (e) { S.prefs = {}; }
+  try { S.prefs = await api('GET', '/api/prefs'); adoptSavedLook(S.prefs); } catch (e) { S.prefs = {}; }
 }
 
 function kpiTile(label, value, sub, href) {

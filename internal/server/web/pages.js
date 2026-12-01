@@ -11,18 +11,29 @@ function cveNotice(cve) {
 
 // ---------- Appearance and branding ----------
 function appearancePanel() {
-  const look = helmLook();
-  const seg = (items, cur, on) => { const wrap = h('div', { class: 'seg', role: 'radiogroup' }); items.forEach(([v, l]) => { const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === cur), class: v === cur ? 'on' : '', onclick: () => { on(v); [...wrap.children].forEach(c => { const o = c.dataset.v === v; c.classList.toggle('on', o); c.setAttribute('aria-checked', String(o)); }); } }, l); b.dataset.v = v; wrap.append(b); }); return wrap; };
-  const sw = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Accent colour' }, Object.entries(HELM_ACCENTS).map(([k, a]) => {
+  const look = helmLook(), root = h('div', { class: 'stack', style: { gap: '22px' } });
+  const same = (a, b) => ['mode', 'accent', 'density', 'shape', 'nav'].every(k => a[k] === b[k]);
+  const draw = () => {
+    const cur = helmLook(), seg = (items, val, on) => { const wrap = h('div', { class: 'seg', role: 'radiogroup' }); items.forEach(([v, l]) => { wrap.append(h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === val), class: v === val ? 'on' : '', onclick: () => { on(v); draw(); } }, l)); }); return wrap; };
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === look.accent), 'aria-label': a.name, title: a.name, class: 'swatch' + (k === look.accent ? ' on' : ''), style: { '--sw': a[dark ? 'd' : 'l'][0] },
-      onclick: () => { setLook({ accent: k }); [...sw.children].forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-checked', String(c === b)); }); } });
-    return b;
-  }));
-  return panel('Appearance', 'Saved in this browser only', null, h('div', { class: 'stack', style: { gap: '18px' } },
-    h('div', { class: 'field' }, h('span', null, 'Mode'), seg([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], look.mode, v => setTheme(v))),
-    h('div', { class: 'field' }, h('span', null, 'Accent colour'), sw),
-    h('div', { class: 'field' }, h('span', null, 'Density'), seg([['comfortable', 'Comfortable'], ['compact', 'Compact']], look.density, v => setLook({ density: v })), h('span', { class: 'hint' }, 'Compact fits more PCs on a screen.'))));
+    const cards = Object.entries(HELM_LOOKS).map(([k, l]) => {
+      const A = HELM_ACCENTS[l.accent], d = l.mode === 'dark', v = A[d ? 'd' : 'l'];
+      const prev = h('div', { class: 'lookprev', style: { '--lp-bg': d ? '#0a0e13' : '#f0f4f4', '--lp-panel': d ? '#11171e' : '#ffffff', '--lp-line': d ? '#26313c' : '#c3cdca', '--lp-nav': l.nav === 'paper' ? (d ? '#11171e' : '#ffffff') : '#15211f', '--lp-acc': v[0], '--lp-r': l.shape === 'sharp' ? '1px' : '5px', '--lp-gap': l.density === 'compact' ? '2px' : '4px' } },
+        h('i', { class: 'lp-nav' }), h('span', { class: 'lp-body' }, h('b'), h('b'), h('b'), h('b')));
+      return h('button', { type: 'button', class: 'lookcard' + (same(cur, l) ? ' on' : ''), 'aria-pressed': String(same(cur, l)), onclick: () => { applyWholeLook(l); draw(); } }, prev, h('b', null, l.name), h('span', { class: 'muted small-text' }, l.note));
+    });
+    const sw = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Accent colour' }, Object.entries(HELM_ACCENTS).map(([k, a]) =>
+      h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === cur.accent), 'aria-label': a.name, title: a.name, class: 'swatch' + (k === cur.accent ? ' on' : ''), style: { '--sw': a[dark ? 'd' : 'l'][0] }, onclick: () => { setLook({ accent: k }); draw(); } })));
+    clear(root).append(
+      h('div', { class: 'lookgrid' }, cards),
+      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Mode'), h('span', { class: 'muted small-text' }, 'System follows your device.')), seg([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], cur.mode, v => setTheme(v))),
+      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Accent colour')), sw),
+      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Row spacing'), h('span', { class: 'muted small-text' }, 'Compact fits more PCs on a screen.')), seg([['comfortable', 'Comfortable'], ['compact', 'Compact']], cur.density, v => setLook({ density: v }))),
+      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Corners')), seg([['round', 'Rounded'], ['sharp', 'Square']], cur.shape, v => setLook({ shape: v }))),
+      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Menu'), h('span', { class: 'muted small-text' }, 'Dark ink, or paper that matches the page.')), seg([['ink', 'Ink'], ['paper', 'Paper']], cur.nav, v => setLook({ nav: v }))));
+  };
+  draw();
+  return panel('Theme', 'Saved to your account, so it follows you to other devices', null, root);
 }
 
 function brandPanel() {
@@ -602,24 +613,48 @@ async function viewSettings() {
           h('div', { class: s.cve.lastError ? 'notice warn' : 'notice' }, h('b', null, 'Database: '), `${s.cve.products} product${s.cve.products === 1 ? '' : 's'} cached`, s.cve.queue ? ` · ${s.cve.queue} downloading` : '', !isZero(s.cve.lastOk) ? ' · last update ' + fmtAgo(s.cve.lastOk) : '',
             s.cve.lastError ? h('div', null, 'Last error: ' + s.cve.lastError) : null))))),
     h('div', { class: 'row', style: { marginTop: '20px' } }, actionButton('Save settings', save, 'primary')));
-  // Regroup the panels into tabs: one short page per topic instead of one long scroll.
+  // A side rail with search, one topic at a time. Searching looks through every topic at once.
   {
     const grid = host.firstChild, by = {};
     grid.querySelectorAll('.panel').forEach(p => { const t = p.querySelector('h3'); if (t) by[t.textContent] = p; });
     by['Google sign-in'] = googlePanel();
-    by['Appearance'] = appearancePanel();
+    by['Theme'] = appearancePanel();
     if (S.role !== 'viewer') { by['Branding'] = brandPanel(); by['Maker logos'] = makerLogosPanel(); }
     by['Patch window'] = patchWindowPanel();
-    const groups = [['updates', 'Updates', ['Updates', 'Patch window']], ['alerts', 'Alerts and notifications', ['Alert rules', 'Thresholds', 'Telegram notifications']],
-      ['scanning', 'Scanning', ['Vulnerability scanning']], ['signin', 'Sign-in', ['Google sign-in']], ['look', 'Appearance', ['Appearance', 'Branding', 'Maker logos']], ['backups', 'Backups and health', ['Backups and health']]];
-    let cur = store.get('settab', 'updates'); if (!groups.some(g => g[0] === cur)) cur = 'updates';
-    const saveRow = host.lastChild, tabsEl = h('div', { class: 'tabs' }), panes = {};
-    const show = k => { cur = k; store.set('settab', k); groups.forEach(([id]) => { panes[id].classList.toggle('hidden', id !== k); }); [...tabsEl.children].forEach((a, n) => a.classList.toggle('active', groups[n][0] === k)); saveRow.classList.toggle('hidden', k === 'backups' || k === 'signin'); };
-    groups.forEach(([id, label, titles]) => {
-      panes[id] = h('div', { class: 'stack', style: { maxWidth: '780px' } }, titles.map(t => by[t]).filter(Boolean));
-      tabsEl.append(h('a', { role: 'tab', tabindex: 0, style: { cursor: 'pointer' }, onclick: () => show(id), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(id); } } }, label));
+    const groups = [['look', 'Look', 'Theme, density, branding', ['Theme', 'Branding', 'Maker logos']],
+      ['updates', 'Updates', 'Versions and patching', ['Updates', 'Patch window']],
+      ['alerts', 'Alerts', 'Rules, thresholds, Telegram, e-mail', ['Alert rules', 'Thresholds', 'Telegram notifications', 'E-mail notifications']],
+      ['scanning', 'Scanning', 'Vulnerability database', ['Vulnerability scanning']],
+      ['signin', 'Sign-in', 'Google', ['Google sign-in']],
+      ['backups', 'Backups and health', 'Restore points, self-check', ['Backups and health']]];
+    let cur = store.get('settab', 'look'); if (!groups.some(g => g[0] === cur)) cur = 'look';
+    const saveRow = host.lastChild, panes = {}, links = {};
+    const q = h('input', { type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', class: 'setsearch' });
+    const rail = h('nav', { class: 'setnav', 'aria-label': 'Settings sections' }, q);
+    const empty = h('div', { class: 'muted hidden', style: { padding: '24px 0' } }, 'Nothing in Settings matches that.');
+    const noSave = k => k === 'backups' || k === 'signin' || k === 'look';
+    const show = k => {
+      cur = k; store.set('settab', k); q.value = '';
+      groups.forEach(([id]) => { panes[id].classList.toggle('hidden', id !== k); panes[id].querySelectorAll('.panel').forEach(p => p.classList.remove('hidden')); links[id].classList.toggle('active', id === k); });
+      empty.classList.add('hidden'); saveRow.classList.toggle('hidden', noSave(k));
+    };
+    const search = () => {
+      const t = q.value.trim().toLowerCase(); if (!t) { show(cur); return; }
+      let any = false, needSave = false;
+      groups.forEach(([id, label]) => {
+        let hit = label.toLowerCase().includes(t);
+        panes[id].querySelectorAll('.panel').forEach(p => { const m = hit || p.textContent.toLowerCase().includes(t); p.classList.toggle('hidden', !m); if (m) { hit = true; if (!noSave(id)) needSave = true; } });
+        panes[id].classList.toggle('hidden', !hit); links[id].classList.remove('active'); if (hit) any = true;
+      });
+      empty.classList.toggle('hidden', any); saveRow.classList.toggle('hidden', !needSave);
+    };
+    q.addEventListener('input', search);
+    groups.forEach(([id, label, sub, titles]) => {
+      panes[id] = h('section', { class: 'setpane stack' }, h('h2', { class: 'setgroup' }, label), titles.map(t => by[t]).filter(Boolean));
+      links[id] = h('a', { role: 'tab', tabindex: 0, onclick: () => show(id), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(id); } } }, h('b', null, label), h('span', null, sub));
+      rail.append(links[id]);
     });
-    clear(host).append(tabsEl, ...groups.map(g => panes[g[0]]), saveRow);
+    clear(host).append(h('div', { class: 'setlayout' }, rail, h('div', { class: 'setmain' }, ...groups.map(g => panes[g[0]]), empty, saveRow)));
     show(cur);
   }
 }

@@ -8,13 +8,22 @@ var HELM_ACCENTS = {
   amber:    { name: 'Amber',    l: ['#a8620a', '#874f07', '#f9edd8', '#ffffff', '#e5c58f'], d: ['#f2b84b', '#f7cc78', '#352509', '#2a1a00', '#7a5a1f'] },
   graphite: { name: 'Graphite', l: ['#3d4a52', '#2b363d', '#e6eaec', '#ffffff', '#b9c3c8'], d: ['#b8c7d0', '#d3dee5', '#222b31', '#10181c', '#46555e'] },
 };
+/* Ready-made looks. Each sets all five choices at once; any of them can still be changed afterwards. */
+var HELM_LOOKS = {
+  helm:     { name: 'Helm',        note: 'The default. Dark, teal, rounded.',                      mode: 'dark',  accent: 'teal',     density: 'comfortable', shape: 'round', nav: 'ink' },
+  daylight: { name: 'Daylight',    note: 'Light and airy for bright rooms.',                       mode: 'light', accent: 'blue',     density: 'comfortable', shape: 'round', nav: 'ink' },
+  ledger:   { name: 'Ledger',      note: 'Paper-white, square corners, tight rows. Built for long lists.', mode: 'light', accent: 'graphite', density: 'compact',     shape: 'sharp', nav: 'paper' },
+  watch:    { name: 'Night watch', note: 'Low glare, amber signals, small type for a second screen.', mode: 'dark',  accent: 'amber',    density: 'compact',     shape: 'sharp', nav: 'ink' },
+};
 function helmLook() {
-  var look = { mode: 'dark', accent: 'teal', density: 'comfortable' };
+  var look = { mode: 'dark', accent: 'teal', density: 'comfortable', shape: 'round', nav: 'ink' };
   try {
     var t = JSON.parse(localStorage.getItem('helm.theme')); if (t === 'dark' || t === 'light' || t === 'system') look.mode = t;
     var l = JSON.parse(localStorage.getItem('helm.look')) || {};
     if (HELM_ACCENTS[l.accent]) look.accent = l.accent;
     if (l.density === 'compact' || l.density === 'comfortable') look.density = l.density;
+    if (l.shape === 'round' || l.shape === 'sharp') look.shape = l.shape;
+    if (l.nav === 'ink' || l.nav === 'paper') look.nav = l.nav;
   } catch (e) { /* no storage */ }
   return look;
 }
@@ -23,6 +32,8 @@ function helmApplyLook() {
   var dark = look.mode === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : look.mode === 'dark';
   root.setAttribute('data-theme', dark ? 'dark' : 'light');
   root.setAttribute('data-density', look.density);
+  root.setAttribute('data-shape', look.shape);
+  root.setAttribute('data-nav', look.nav);
   var v = HELM_ACCENTS[look.accent][dark ? 'd' : 'l'], names = ['--accent', '--accent-hover', '--accent-soft', '--accent-text', '--accent-line'];
   // The side pane is always ink-dark, so it takes the light variant of the accent in both modes.
   root.style.setProperty('--side-accent', HELM_ACCENTS[look.accent].d[0]);

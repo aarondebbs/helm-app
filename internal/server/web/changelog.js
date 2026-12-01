@@ -1,6 +1,13 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.28', date: '2026-12-01', title: 'Settings redesigned, and looks to choose from', new: [
+    'Four ready-made looks in Settings > Look: Helm, Daylight, Ledger (paper-white, square corners, tight rows) and Night watch (low glare, amber, small type). Pick one with a click, then adjust mode, accent colour, row spacing, corner shape and menu style yourself.',
+    'Your look is saved to your account and follows you to your other devices and browsers.',
+    'Settings has a new layout: a section list on the left, each topic with its title beside its controls, and a search box that looks through every setting at once.',
+  ], fixed: [
+    'E-mail notifications had dropped out of the Settings tabs; they are back under Alerts.',
+  ] },
   { v: '1.0.27', date: '2026-12-01', title: 'A Home page you arrange yourself', new: [
     'Customize your Home: choose which widgets show, put them in your order and make each full or half width. Widgets: Needs you, Key numbers, Fleet, Offline PCs, Low disk space, Remote sessions, Recent activity and Makeup. Start from a ready layout (Overview, Helpdesk, Security or Just the essentials) and adjust it. Your layout is saved with your account, so it is the same on every browser.',
   ] },
