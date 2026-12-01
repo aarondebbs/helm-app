@@ -76,6 +76,7 @@ type Stats struct {
 	Target int     // frames per second the PC is aiming for
 	Win    int     // pictures the PC allows in flight
 	Net    int     // the connection's own delay in ms
+	Dec    float64 // ms this computer spends decoding one picture
 }
 
 // Events are the callbacks a front end provides. They are called from the reader goroutine and must not block.
@@ -100,6 +101,8 @@ type Session struct {
 	// fb holds BGRA bytes (red and blue are swapped after every tile) so Windows can paint it without a copy.
 
 	frames, bytes int
+	decNs         int64 // time spent decoding pictures since the last statistics update
+	decN          int
 	since         time.Time
 	perf          struct {
 		grab, enc        float64
@@ -239,12 +242,19 @@ func (s *Session) tick() {
 		return
 	}
 	if s.ev.Stats != nil {
-		s.ev.Stats(Stats{FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net})
+		dec := 0.0
+		if s.decN > 0 {
+			dec = float64(s.decNs) / 1e6 / float64(s.decN)
+		}
+		s.ev.Stats(Stats{Dec: dec, FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net})
 	}
 	s.frames, s.bytes, s.since = 0, 0, time.Now()
+	s.decNs, s.decN = 0, 0
 }
 
 func (s *Session) drawTiles(b []byte) error {
+	t0 := time.Now()
+	defer func() { s.decNs += int64(time.Since(t0)); s.decN++ }()
 	tiles, err := agent.DecodeTiles(b)
 	if err != nil {
 		return err

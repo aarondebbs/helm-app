@@ -1,6 +1,10 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.33', date: '2026-12-01', title: 'Helm Viewer shows where the time goes', new: [
+    'The Helm Viewer title bar now also shows how long this computer takes to decode each picture, next to capture, encode and link times. That tells us whether a slow picture is the PC, the connection or the computer you are viewing from.',
+    'The viewer keeps these numbers in a log file, helm-viewer-stats.log, in your temporary folder (type %TEMP% in File Explorer). Send me its last lines after a slow session.',
+  ] },
   { v: '1.0.32', date: '2026-12-01', title: 'Uptime on every PC, a command bar and a clearer Alerts page', new: [
     'Each PC\'s Overview now opens with its last 30 days of uptime and a Suggested fixes list built from what Helm knows: offline, low disk space, high memory or processor use, serious findings, no scan yet, or dropping out often. Each fix has a button to the right place.',
     'Press Ctrl K (Cmd K on a Mac, or / outside a field) to open the command bar: jump to any PC or page, or run an action such as Scan all PCs or switching to dark mode.',

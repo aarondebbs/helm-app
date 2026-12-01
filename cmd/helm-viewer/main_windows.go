@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -346,7 +347,9 @@ func connect() {
 			pPostMessage.Call(hwnd, msgClip, 0, 0)
 		},
 		Stats: func(st viewer.Stats) {
-			titleStats.Store(fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · link %d ms · window %d · target %d", st.FPS, st.KBps, st.Grab, st.Enc, st.Net, st.Win, st.Target))
+			line := fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms · window %d · target %d", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net, st.Win, st.Target)
+			titleStats.Store(line)
+			logStats(line)
 			pPostMessage.Call(hwnd, msgTitle, 0, 0)
 		},
 	})
@@ -920,4 +923,28 @@ func setClipboard(t string) bool {
 	pEmptyClip.Call()
 	r, _, _ := pSetClipData.Call(13, hm)
 	return r != 0
+}
+
+// logStats appends the live numbers to helm-viewer-stats.log in the temporary folder, so a slow session can be looked at
+// afterwards. The file starts over when it passes 1 MB.
+var statsLog struct {
+	sync.Mutex
+	f *os.File
+}
+
+func logStats(line string) {
+	statsLog.Lock()
+	defer statsLog.Unlock()
+	if statsLog.f == nil {
+		p := filepath.Join(os.TempDir(), "helm-viewer-stats.log")
+		if fi, err := os.Stat(p); err == nil && fi.Size() > 1<<20 {
+			_ = os.Remove(p)
+		}
+		f, err := os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			return
+		}
+		statsLog.f = f
+	}
+	_, _ = fmt.Fprintf(statsLog.f, "%s  %s\n", time.Now().Format("15:04:05"), line)
 }
