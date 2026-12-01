@@ -277,6 +277,13 @@ function toggle(checked, onchange) {
   if (onchange) i.addEventListener('change', () => onchange(i.checked));
   return h('label', { class: 'toggle' }, i, h('i'));
 }
+// A system's name with its logo when one was uploaded (Settings > Look > Maker logos), otherwise its emoji.
+const OS_EMOJI = { windows: '🪟', macos: '🍎', linux: '🐧' };
+function osLabel(key, name) {
+  const logo = (S.makerLogos || {})[key];
+  return h('span', { class: 'oslabel' }, logo ? h('img', { class: 'oslogo', src: logo, alt: '' }) : h('span', { class: 'osemoji', 'aria-hidden': 'true' }, OS_EMOJI[key] || ''), name);
+}
+
 function segmented(options, value, onchange) {
   const wrap = h('div', { class: 'seg', role: 'group' });
   const draw = () => { clear(wrap).append(options.map(([v, l]) => h('button', { class: v === value ? 'on' : '', type: 'button', onclick: () => { value = v; draw(); onchange(v); } }, l))); };
@@ -1031,7 +1038,7 @@ function viewEnroll() {
     const drawPane = () => clear(paneBox).append(panes[osTab]());
     clear(out).append(h('div', { class: 'panel', style: { marginTop: '16px' } },
       h('div', { class: 'phead' }, h('h3', null, 'Install on the device'), h('span', { class: 'chip warn plain' }, 'One PC · 30 minutes')),
-      h('div', { class: 'ostabs' }, segmented([['windows', 'Windows'], ['linux', 'Linux'], ['macos', 'macOS']], osTab, v => { osTab = v; store.set('enrollos', v); drawPane(); })),
+      h('div', { class: 'ostabs' }, segmented([['windows', osLabel('windows', 'Windows')], ['linux', osLabel('linux', 'Linux')], ['macos', osLabel('macos', 'macOS')]], osTab, v => { osTab = v; store.set('enrollos', v); drawPane(); })),
       paneBox,
       waitBox));
     drawPane();

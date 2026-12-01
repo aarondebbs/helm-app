@@ -612,3 +612,5 @@ html[data-text] .inbox { height: calc((100vh - 230px) / var(--z, 1)); }
 
 .agentlogo { max-width: 160px; max-height: 64px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--panel2); }
 .updsetrow button { white-space: nowrap; flex: none; }
+
+.oslabel { display: inline-flex; align-items: center; gap: 7px; } .oslogo { height: 16px; width: auto; max-width: 28px; object-fit: contain; } .osemoji { font-size: 15px; line-height: 1; }
