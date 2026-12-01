@@ -629,3 +629,12 @@ html[data-text] .inbox { height: calc((100vh - 230px) / var(--z, 1)); }
 @media (display-mode: standalone), (max-width: 900px) {
   .topbar { box-sizing: border-box; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); }
 }
+
+/* Full-screen panels on a phone: keep their first row below the status bar and their last row above the home bar. */
+@media (max-width: 900px) {
+  .dhead { padding-top: calc(16px + env(safe-area-inset-top)); }
+  .dmain { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  .sidebar { padding-top: env(safe-area-inset-top); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .drawer { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .cmdback { padding-top: env(safe-area-inset-top); }
+}
