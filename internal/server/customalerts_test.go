@@ -199,3 +199,9 @@ func TestPrefsMerge(t *testing.T) {
 		t.Fatalf("null did not remove the key: %v", m)
 	}
 }
+
+func TestPrefsAcceptDashboards(t *testing.T) {
+	if prefKeys["dashboards"] < 16<<10 {
+		t.Fatalf("dashboards setting is capped too low: %d", prefKeys["dashboards"])
+	}
+}

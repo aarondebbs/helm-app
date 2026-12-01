@@ -8,7 +8,7 @@ import (
 // Per-user console preferences (the dashboard layout, the chosen look). They live on the server so they follow a person
 // to any browser. Only known keys are stored, and each value is capped, so this cannot be used as free storage.
 
-var prefKeys = map[string]int{"dashboard": 8 << 10, "look": 2 << 10}
+var prefKeys = map[string]int{"dashboard": 8 << 10, "dashboards": 32 << 10, "look": 2 << 10}
 
 func (s *Server) handlePrefsGet(w http.ResponseWriter, r *http.Request, sess *session) {
 	out := map[string]json.RawMessage{}
