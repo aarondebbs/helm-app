@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.24', date: '2026-12-01', title: 'Autofilled authenticator codes', fixed: [
+    'Code boxes now keep only the digits you type or autofill, so a code filled in by a password manager as "123 456" can no longer be cut short or rejected.',
+  ] },
   { v: '1.0.23', date: '2026-12-01', title: 'Authenticator codes from 1Password now work', fixed: [
     'Changing or turning off two-step verification, and signing in, rejected codes copied from 1Password and some other apps. They show the code as "123 456" and the box cut it off or the space made it invalid. Codes are now accepted with spaces or a dash, however they were copied.',
   ] },

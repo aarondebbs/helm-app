@@ -567,10 +567,10 @@ async function drawTotp() {
   const me = await api('GET', '/api/me');
   const pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Current password' });
   const setup = h('div', { class: 'stack' });
-  const code2 = h('input', { type: 'text', inputMode: 'numeric', maxLength: 12, autocomplete: 'one-time-code', placeholder: 'Current 6-digit code', style: { width: '12em' } });
+  const code2 = h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', oninput: e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); }, placeholder: 'Current 6-digit code', style: { width: '12em' } });
   const startBtn = actionButton(me.totp ? 'Replace authenticator…' : 'Turn on two-step verification', async () => {
     const r = await api('POST', '/api/account/2fa/begin', { password: pw.value, code: code2.value });
-    const code = h('input', { type: 'text', inputMode: 'numeric', maxLength: 12, autocomplete: 'one-time-code', placeholder: '6-digit code', style: { width: '10em' } });
+    const code = h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', oninput: e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); }, placeholder: '6-digit code', style: { width: '10em' } });
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', `-3 -3 ${r.qr.size + 6} ${r.qr.size + 6}`); svg.setAttribute('class', 'qr'); svg.setAttribute('shape-rendering', 'crispEdges');
     const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); bg.setAttribute('x', -3); bg.setAttribute('y', -3); bg.setAttribute('width', r.qr.size + 6); bg.setAttribute('height', r.qr.size + 6); bg.setAttribute('fill', '#fff');
