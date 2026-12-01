@@ -13,10 +13,11 @@ var HELM_LOOKS = {
   helm:     { name: 'Helm',        note: 'The default. Dark, teal, rounded.',                      mode: 'dark',  accent: 'teal',     density: 'comfortable', shape: 'round', nav: 'ink' },
   daylight: { name: 'Daylight',    note: 'Light and airy for bright rooms.',                       mode: 'light', accent: 'blue',     density: 'comfortable', shape: 'round', nav: 'ink' },
   ledger:   { name: 'Ledger',      note: 'Paper-white, square corners, tight rows. Built for long lists.', mode: 'light', accent: 'graphite', density: 'compact',     shape: 'sharp', nav: 'paper' },
+  uptime:   { name: 'Uptime',      note: 'Light with a paper menu and a blue accent. Status strips stand out.', mode: 'light', accent: 'blue',     density: 'comfortable', shape: 'round', nav: 'paper' },
   watch:    { name: 'Night watch', note: 'Low glare, amber signals, small type for a second screen.', mode: 'dark',  accent: 'amber',    density: 'compact',     shape: 'sharp', nav: 'ink' },
 };
 function helmLook() {
-  var look = { mode: 'dark', accent: 'teal', density: 'comfortable', shape: 'round', nav: 'ink' };
+  var look = { mode: 'dark', accent: 'teal', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default' };
   try {
     var t = JSON.parse(localStorage.getItem('helm.theme')); if (t === 'dark' || t === 'light' || t === 'system') look.mode = t;
     var l = JSON.parse(localStorage.getItem('helm.look')) || {};
@@ -24,6 +25,8 @@ function helmLook() {
     if (l.density === 'compact' || l.density === 'comfortable') look.density = l.density;
     if (l.shape === 'round' || l.shape === 'sharp') look.shape = l.shape;
     if (l.nav === 'ink' || l.nav === 'paper') look.nav = l.nav;
+    if (l.motion === 'full' || l.motion === 'reduced' || l.motion === 'off') look.motion = l.motion;
+    if (l.status === 'default' || l.status === 'safe') look.status = l.status;
   } catch (e) { /* no storage */ }
   return look;
 }
@@ -34,6 +37,8 @@ function helmApplyLook() {
   root.setAttribute('data-density', look.density);
   root.setAttribute('data-shape', look.shape);
   root.setAttribute('data-nav', look.nav);
+  root.setAttribute('data-motion', look.motion);
+  root.setAttribute('data-status', look.status);
   var v = HELM_ACCENTS[look.accent][dark ? 'd' : 'l'], names = ['--accent', '--accent-hover', '--accent-soft', '--accent-text', '--accent-line'];
   // The side pane is always ink-dark, so it takes the light variant of the accent in both modes.
   root.style.setProperty('--side-accent', HELM_ACCENTS[look.accent].d[0]);

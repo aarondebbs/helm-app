@@ -363,6 +363,24 @@ function targetPicker(devices, initial) {
 const parseTags = s => [...new Set(s.split(/[,\n]/).map(x => x.trim().toLowerCase()).filter(Boolean))];
 const tagNodes = tags => (tags || []).map(t => h('span', { class: 'tag' }, t));
 
+// ---------- reachability history (30-day strips and the fleet line) ----------
+// One request is shared by every strip on screen; it is refreshed at most once a minute.
+async function loadUptime(force) {
+  if (!force && S.uptime && Date.now() - S.uptimeAt < 60000) return S.uptime;
+  try { S.uptime = await api('GET', '/api/uptime'); S.uptimeAt = Date.now(); } catch (e) { S.uptime = S.uptime || { days: 30, strips: {}, fleet: [] }; }
+  return S.uptime;
+}
+const UP_LABEL = { u: 'reachable all day', d: 'some downtime', x: 'mostly offline', n: 'no data' };
+function ustrip(id) {
+  const box = h('span', { class: 'ustrip', role: 'img', 'aria-label': 'Last 30 days' });
+  const paint = u => {
+    const s = (u.strips && u.strips[id]) || ''.padEnd(u.days || 30, 'n'), day = 86400000;
+    clear(box).append(...[...s].map((c, i) => h('i', { class: c, style: { '--i': i }, title: new Date(Date.now() - (s.length - 1 - i) * day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ': ' + UP_LABEL[c] })));
+  };
+  if (S.uptime) paint(S.uptime); else { paint({ strips: {} }); loadUptime().then(paint); }
+  return box;
+}
+
 // ---------- theme (light / dark) ----------
 const currentTheme = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 // The look is kept in this browser (so it applies before sign-in) and mirrored to the account, so it follows you to other devices.
@@ -373,12 +391,12 @@ function syncLook() {
 }
 function setTheme(t) { store.set('theme', t); helmApplyLook(); syncLook(); }
 function setLook(patch) { store.set('look', Object.assign({}, store.get('look', {}), patch)); helmApplyLook(); syncLook(); }
-function applyWholeLook(l) { store.set('theme', l.mode); store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav }); helmApplyLook(); syncLook(); }
+function applyWholeLook(l) { store.set('theme', l.mode); store.set('look', Object.assign({}, store.get('look', {}), { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav })); helmApplyLook(); syncLook(); } // motion and colour-blind choices are kept: they are needs, not taste
 // After sign-in, adopt the look saved on the account (if any).
 function adoptSavedLook(p) {
   const l = p && p.look; if (!l || typeof l !== 'object') return;
   if (['dark', 'light', 'system'].includes(l.mode)) store.set('theme', l.mode);
-  store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav }); helmApplyLook();
+  store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav, motion: l.motion, status: l.status }); helmApplyLook();
 }
 function themeButton() {
   const b = h('button', { class: 'iconbtn', type: 'button' });
@@ -697,6 +715,7 @@ async function boot() {
 function boot2() {
   navigate();
   loadPrefs();
+  loadUptime();
   api('GET', '/api/maker-logos').then(m => { S.makerLogos = m || {}; if (Object.keys(S.makerLogos).length && !S.logosPainted) { S.logosPainted = true; navigate(); } }).catch(() => { });
   if (!S.version) api('GET', '/api/info').then(i => { S.version = i.version || ''; const v = $('#ver'); if (i.brand) { S.brand = i.brand; paintBrand(); }
     if (v && S.version) { v.textContent = 'v' + S.version; if (unseenVersion()) v.append(h('i', { id: 'verdot', class: 'verdot' })); } maybeShowWhatsNew(); }).catch(() => { /* optional */ });
@@ -832,6 +851,7 @@ function viewDevices() {
         deviceArt(d, 38),
         h('span', { class: 'pc-name' }, h('b', null, d.name), h('span', { class: 'muted small-text' }, [who, makeText(d) || KIND_LABEL[deviceKind(d)], osText(d)].filter(Boolean).join(' · ')))),
       h('div', { class: 'pc-tags' }, d.group ? h('span', { class: 'tag group' }, d.group) : null, tagNodes(d.tags)),
+      h('div', { class: 'pc-strip' }, ustrip(d.id)),
       h('div', { class: 'pc-load' }, live.cpu, live.mem, live.seen),
       h('div', { class: 'pc-score' }, scoreBadge(d.security))));
     if (open) item.append(pcDetail(d));
@@ -886,7 +906,7 @@ function viewDevices() {
     } else {
       content.append(h('div', { class: 'pclist fadein' },
         h('div', { class: 'pchead' }, h('label', { class: 'pc-check' }, h('input', { type: 'checkbox', checked: allOn, 'aria-label': 'Select all', onchange: e => { r.forEach(d => e.target.checked ? selected.add(d.id) : selected.delete(d.id)); renderBulk(); draw(true); } })),
-          h('span', { class: 'pc-main' }, plural(r.length, 'PC')), h('span', { class: 'pc-tags' }, 'Group'), h('span', { class: 'pc-load' }, 'Live'), h('span', { class: 'pc-score' }, 'Security')),
+          h('span', { class: 'pc-main' }, plural(r.length, 'PC')), h('span', { class: 'pc-tags' }, 'Group'), h('span', { class: 'pc-strip' }, 'Last 30 days'), h('span', { class: 'pc-load' }, 'Live'), h('span', { class: 'pc-score' }, 'Security')),
         parts.map(x => x.head !== undefined ? groupHead(x.head) : listRow(x.d))));
     }
   };

@@ -186,6 +186,8 @@ type dbData struct {
 	Runs       []*Run                                `json:"runs"`
 	Alerts     []*Alert                              `json:"alerts"`
 	Prefs      map[string]map[string]json.RawMessage `json:"prefs,omitempty"`      // user -> setting -> value
+	Uptime     map[string][]dayCount                 `json:"uptime,omitempty"`     // device -> one counter per day, newest last
+	FleetHours []hourCount                           `json:"fleetHours,omitempty"` // fleet reachability, one counter per hour, newest last
 	AlertRules []*AlertRule                          `json:"alertRules,omitempty"` // custom alert rules
 	Scans      map[string]*Scan                      `json:"scans"`
 	Packages   map[string]*Package                   `json:"packages"`

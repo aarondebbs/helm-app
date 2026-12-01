@@ -30,7 +30,9 @@ function appearancePanel() {
       h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Accent colour')), sw),
       h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Row spacing'), h('span', { class: 'muted small-text' }, 'Compact fits more PCs on a screen.')), seg([['comfortable', 'Comfortable'], ['compact', 'Compact']], cur.density, v => setLook({ density: v }))),
       h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Corners')), seg([['round', 'Rounded'], ['sharp', 'Square']], cur.shape, v => setLook({ shape: v }))),
-      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Menu'), h('span', { class: 'muted small-text' }, 'Dark ink, or paper that matches the page.')), seg([['ink', 'Ink'], ['paper', 'Paper']], cur.nav, v => setLook({ nav: v }))));
+      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Menu'), h('span', { class: 'muted small-text' }, 'Dark ink, or paper that matches the page.')), seg([['ink', 'Ink'], ['paper', 'Paper']], cur.nav, v => setLook({ nav: v }))),
+      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Animations'), h('span', { class: 'muted small-text' }, 'Strips fill in, lines draw, panels rise. Reduced and Off keep everything still.')), seg([['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], cur.motion, v => setLook({ motion: v }))),
+      h('div', { class: 'setrow' }, h('div', null, h('b', null, 'Colour-blind safe status colours'), h('span', { class: 'muted small-text' }, 'Blue and orange instead of green and red on the status strips.')), seg([['default', 'Standard'], ['safe', 'Safe']], cur.status, v => setLook({ status: v }))));
   };
   draw();
   return panel('Theme', 'Saved to your account, so it follows you to other devices', null, root);
