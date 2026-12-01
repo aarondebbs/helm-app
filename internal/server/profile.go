@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -55,14 +56,15 @@ func cleanProfile(p *Profile) (*Profile, error) {
 	return &c, nil
 }
 
-// configFrame builds the deploy-profile frame sent to an agent when it connects.
+// configFrame builds the config frame sent to an agent when it connects. The name, logo and colour always come from
+// the console's branding, so the agent on a PC looks like the portal; only tray and support choices are per PC.
 func (s *Server) configFrame(r *http.Request, d Device) proto.Frame {
 	cfg := proto.Config{ShowTray: true, AllowSupport: true}
 	if p := d.Profile; p != nil {
-		cfg.Org, cfg.SupportText, cfg.ShowTray, cfg.AllowSupport = p.Org, p.SupportText, !p.HideTray, !p.NoSupportBtn
-		cfg.Accent = p.Accent
-		cfg.Logo = strings.TrimPrefix(p.Logo, logoPrefix)
+		cfg.SupportText, cfg.ShowTray, cfg.AllowSupport = p.SupportText, !p.HideTray, !p.NoSupportBtn
 	}
+	br := s.db.settings().Brand
+	cfg.Org, cfg.Accent, cfg.Logo = br.Name, br.Accent, strings.TrimPrefix(br.Logo, logoPrefix)
 	b, _ := json.Marshal(cfg)
 	return proto.Frame{T: proto.TConfig, Data: b}
 }
@@ -87,4 +89,58 @@ func (s *Server) supportRequest(id, msg, ip string) {
 	s.audit.add(AuditEntry{IP: ip, Action: "support_requested", Device: id, Detail: msg})
 	supportReqs.Store(id, supportEntry{time.Now(), msg})
 	go s.evalAlerts()
+}
+
+// agentSettings are the installer's tray and support settings, editable per PC after it is onboarded. The look comes from the console's branding.
+type agentSettings struct {
+	SupportText  string `json:"supportText"`
+	HideTray     bool   `json:"hideTray"`
+	NoSupportBtn bool   `json:"noSupportBtn"`
+}
+
+// handleAgentSettings saves new agent settings for one PC and sends them to the agent at once when it is online.
+func (s *Server) handleAgentSettings(w http.ResponseWriter, r *http.Request, sess *session) {
+	id := r.PathValue("id")
+	var req agentSettings
+	if !readJSON(w, r, &req) {
+		return
+	}
+	var dev Device
+	err := s.st.update(func(d *data) error {
+		x := d.Devices[id]
+		if x == nil {
+			return errors.New("no such device")
+		}
+		p := Profile{}
+		if x.Profile != nil {
+			p = *x.Profile
+		}
+		p.SupportText, p.HideTray, p.NoSupportBtn = req.SupportText, req.HideTray, req.NoSupportBtn
+		c, err := cleanProfile(&p)
+		if err != nil {
+			return err
+		}
+		x.Profile = c
+		dev = *x
+		return nil
+	})
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	applied := false
+	if a := s.hub.online(id); a != nil {
+		applied = a.send(s.configFrame(r, dev)) == nil
+	}
+	s.record(r, "agent_settings", id, fmt.Sprintf("hideTray=%v noSupportBtn=%v", req.HideTray, req.NoSupportBtn))
+	writeJSON(w, 200, map[string]any{"ok": true, "applied": applied, "profile": dev.Profile})
+}
+
+// pushConfigs sends the current settings to every PC that is online, e.g. after the console logo changed.
+func (s *Server) pushConfigs(r *http.Request) {
+	for id, a := range s.hub.onlineIDs() {
+		if d, ok := s.st.device(id); ok {
+			_ = a.send(s.configFrame(r, d))
+		}
+	}
 }

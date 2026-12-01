@@ -264,6 +264,22 @@ function tabPlan(body, dev, id) {
       os === 'linux' ? h('label', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } }, rt, h('span', null, h('b', null, 'Real-time antivirus (ClamAV on-access)'), h('span', { class: 'muted' }, '  Scans files in /home and /tmp when they are opened. Uses about 1 GB of memory, so leave it off on small PCs; scheduled scans cover those.'))) : null,
       actionButton('Save options', async () => { await api('POST', `/api/devices/${id}/options`, { fastStartupOff: fs.checked, linuxRealtime: rt.checked }); dev.opts = { fastStartupOff: fs.checked, linuxRealtime: rt.checked }; S.devices = null; toast(dev.online ? 'Saved. Applying it on the PC now.' : 'Saved. It is applied when the PC next connects.', 'ok'); })));
   }
+  {
+    // The installer's tray and support settings, for a PC that is already onboarded. The look comes from the console's branding.
+    const pr = dev.profile || {};
+    const sup = h('input', { type: 'text', maxLength: 200, value: pr.supportText || '', placeholder: 'e.g. IT desk: it@example.com, ext 4400' });
+    const tray = h('input', { type: 'checkbox', checked: !pr.hideTray }), btn = h('input', { type: 'checkbox', checked: !pr.noSupportBtn });
+    body.append(h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Agent settings'),
+      h('p', { class: 'muted', style: { margin: 0 } }, 'The settings you can also choose in the installer. The name, logo and colour come from Settings > Look > Branding. Changes reach this PC right away when it is online, or when it next connects.'),
+      h('label', { class: 'field' }, h('span', null, 'Support contact'), sup, h('span', { class: 'hint' }, 'Shown in the tray menu and flyout on the PC.')),
+      h('label', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } }, tray, h('span', null, h('b', null, 'Show the Helm icon in the tray'), h('span', { class: 'muted' }, '  The icon next to the clock, with the connection status and the support contact.'))),
+      h('label', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } }, btn, h('span', null, h('b', null, 'Show the Request support button'), h('span', { class: 'muted' }, '  Lets the person at the PC ask you for help from the tray.'))),
+      actionButton('Save agent settings', async () => {
+        const r = await api('POST', `/api/devices/${id}/agent-settings`, { supportText: sup.value.trim(), hideTray: !tray.checked, noSupportBtn: !btn.checked });
+        dev.profile = r.profile || undefined; S.devices = null;
+        toast(r.applied ? 'Saved and sent to the PC.' : 'Saved. The PC gets it when it next connects.', 'ok');
+      }, 'primary')));
+  }
   if (dev.online) body.append(h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Set up this PC'), h('p', { class: 'muted', style: { margin: 0 } }, 'Installs what the plan needs (antivirus engine, firewall tool) and turns on Wake-on-LAN on the network card so Helm can wake this PC. Runs by itself when a plan is saved.'), setupButton(dev, id, dev.modules || ['rmm'])));
   body.append(h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Plan & modules'),
     h('p', { class: 'muted', style: { margin: 0 } }, 'The agent on the PC is always the same. Switching a module on or off only changes what this console is allowed to do with it.'), pick.node,

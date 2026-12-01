@@ -15,7 +15,13 @@ import (
 type Brand struct {
 	Name string `json:"name,omitempty"`
 	Logo string `json:"logo,omitempty"` // PNG as a data URL, at most 64 KB
+	// Accent is the brand colour (#rrggbb) the agents wear; AccentKey is the console's matching accent name.
+	// PCs inherit the name, logo and colour from here, so the console and the agents always match.
+	Accent    string `json:"accent,omitempty"`
+	AccentKey string `json:"accentKey,omitempty"`
 }
+
+var reAccentKey = regexp.MustCompile(`^[a-z]{0,20}$`)
 
 // checkPNGLogo validates a PNG data URL; an empty string is fine (no logo).
 func checkPNGLogo(logo string) error {
@@ -51,8 +57,13 @@ func (s *Server) handleBrandPut(w http.ResponseWriter, r *http.Request, sess *se
 		writeErr(w, 400, err.Error())
 		return
 	}
+	if (req.Accent != "" && !reAccent.MatchString(req.Accent)) || !reAccentKey.MatchString(req.AccentKey) {
+		writeErr(w, 400, "the brand colour is not valid")
+		return
+	}
 	s.db.update(func(d *dbData) { d.Settings.Brand = req })
-	writeJSON(w, 200, map[string]any{"name": req.Name, "logo": req.Logo != ""})
+	s.pushConfigs(r)
+	writeJSON(w, 200, map[string]any{"name": req.Name, "logo": req.Logo != "", "accent": req.Accent, "accentKey": req.AccentKey})
 }
 
 // handleBrandLogo serves the logo to the sign-in page, which has no session yet.

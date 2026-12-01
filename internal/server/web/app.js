@@ -727,7 +727,7 @@ function boot2() {
   loadPrefs();
   loadUptime();
   api('GET', '/api/maker-logos').then(m => { S.makerLogos = m || {}; if (Object.keys(S.makerLogos).length && !S.logosPainted) { S.logosPainted = true; navigate(); } }).catch(() => { });
-  if (!S.version) api('GET', '/api/info').then(i => { S.version = i.version || ''; const v = $('#ver'); if (i.brand) { S.brand = i.brand; paintBrand(); }
+  if (!S.version) api('GET', '/api/info').then(i => { S.version = i.version || ''; const v = $('#ver'); if (i.brand) { S.brand = i.brand; window.HELM_BRAND_ACCENT = i.brand.accentKey || ''; helmApplyLook(); paintBrand(); }
     if (v && S.version) { v.textContent = 'v' + S.version; if (unseenVersion()) v.append(h('i', { id: 'verdot', class: 'verdot' })); } maybeShowWhatsNew(); }).catch(() => { /* optional */ });
 }
 window.addEventListener('hashchange', () => { if (S.csrf) navigate(); });
@@ -963,41 +963,19 @@ function viewEnroll() {
   const consent = h('select', null, [['prompt_if_present', 'Ask the person at the PC if someone is using it (recommended)'], ['always_prompt', 'Always ask before a remote screen session'], ['unattended', 'Never ask (unattended access)']].map(([v, l]) => h('option', { value: v }, l)));
   // Deploy profile: what the installer should set up on the PC before anyone installs it.
   const pGroup = h('input', { type: 'text', placeholder: 'e.g. Reception', maxLength: 40 }), pTags = h('input', { type: 'text', placeholder: 'comma separated, e.g. office, laptop' });
-  const pPrefix = h('input', { type: 'text', placeholder: 'e.g. HQ-', maxLength: 20 }), pOrg = h('input', { type: 'text', placeholder: 'Shown in the tray menu and chat', maxLength: 60, oninput: () => paintPreview() });
+  const pPrefix = h('input', { type: 'text', placeholder: 'e.g. HQ-', maxLength: 20 });
   const pSupport = h('input', { type: 'text', placeholder: 'e.g. IT desk: it@example.com, ext 4400', maxLength: 200 });
   const preset = modulePicker(['rmm']), presetBox = h('div', { class: 'hidden' }, h('p', { class: 'muted small-text' }, 'PCs installed from this file skip the onboarding screen and get this plan.'), preset.node);
   const pApprove = h('select', { onchange: () => presetBox.classList.toggle('hidden', pApprove.value !== 'auto') }, [['manual', 'I pick the plan for each PC when it connects (recommended)'], ['auto', 'Skip onboarding: give every PC this plan']].map(([v, l]) => h('option', { value: v }, l)));
   const pTray = h('input', { type: 'checkbox', checked: true }), pBtn = h('input', { type: 'checkbox', checked: true });
-  // Branding: a PNG logo and a colour. They show in the chat window on the PC.
-  let logoData = '';
-  const pAccent = h('input', { type: 'color', value: '#0d7a70', 'aria-label': 'Brand colour' }), pAccentOn = h('input', { type: 'checkbox' });
-  const pLogoFile = h('input', { type: 'file', accept: 'image/png' }), pLogoClear = h('button', { type: 'button', class: 'small ghost hidden' }, 'Remove logo');
-  const prev = { logo: h('img', { alt: '', class: 'pvlogo hidden' }), name: h('b', null, 'Chat with support'), msg: h('span', { class: 'pvmsg' }, 'Hello, how can we help?'), btn: h('span', { class: 'pvbtn' }, 'Send') };
-  const paintPreview = () => {
-    const c = pAccentOn.checked ? pAccent.value : '#0d7a70', n = parseInt(c.slice(1), 16), lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-    prev.btn.style.background = c; prev.btn.style.color = lum > 150 ? '#10181a' : '#fff'; prev.msg.style.borderLeftColor = c;
-    prev.name.textContent = (pOrg.value.trim() ? pOrg.value.trim() + ' support' : 'Chat with support');
-    prev.logo.classList.toggle('hidden', !logoData); if (logoData) prev.logo.src = logoData; pLogoClear.classList.toggle('hidden', !logoData);
-  };
-  pLogoFile.addEventListener('change', () => {
-    const f = pLogoFile.files[0]; if (!f) return;
-    if (f.type !== 'image/png') { toast('The logo must be a PNG file', 'bad'); pLogoFile.value = ''; return; }
-    if (f.size > 64 * 1024) { toast('The logo is over 64 KB. Use a smaller PNG (about 200 px wide).', 'bad'); pLogoFile.value = ''; return; }
-    const rd = new FileReader(); rd.onload = () => { logoData = String(rd.result); paintPreview(); }; rd.readAsDataURL(f);
-  });
-  pLogoClear.addEventListener('click', () => { logoData = ''; pLogoFile.value = ''; paintPreview(); });
-  pAccent.addEventListener('input', () => { pAccentOn.checked = true; paintPreview(); }); pAccentOn.addEventListener('change', paintPreview);
-  const profile = () => ({ accent: pAccentOn.checked ? pAccent.value : '', logo: logoData, group: pGroup.value.trim(), tags: pTags.value.split(',').map(x => x.trim()).filter(Boolean), namePrefix: pPrefix.value.trim(), autoApprove: pApprove.value === 'auto',
-    org: pOrg.value.trim(), supportText: pSupport.value.trim(), hideTray: !pTray.checked, noSupportBtn: !pBtn.checked, modules: pApprove.value === 'auto' ? preset.get() : [] });
-  const custom = h('details', { class: 'notice' }, h('summary', null, h('b', null, 'Customize the installer'), h('span', { class: 'muted' }, '  logo, colour, name, group, tags and approval')),
+  const profile = () => ({ group: pGroup.value.trim(), tags: pTags.value.split(',').map(x => x.trim()).filter(Boolean), namePrefix: pPrefix.value.trim(), autoApprove: pApprove.value === 'auto',
+    supportText: pSupport.value.trim(), hideTray: !pTray.checked, noSupportBtn: !pBtn.checked, modules: pApprove.value === 'auto' ? preset.get() : [] });
+  const custom = h('details', { class: 'notice' }, h('summary', null, h('b', null, 'Customize the installer'), h('span', { class: 'muted' }, '  group, tags, approval and what shows on the PC')),
     h('div', { class: 'stack', style: { marginTop: '12px' } },
       h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Put the PC in group'), pGroup), h('label', { class: 'field' }, h('span', null, 'Tags'), pTags), h('label', { class: 'field' }, h('span', null, 'Name prefix'), pPrefix)),
       h('label', { class: 'field' }, h('span', null, 'Onboarding'), pApprove), presetBox,
-      h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Organisation name'), pOrg), h('label', { class: 'field' }, h('span', null, 'Support contact'), pSupport)),
-      h('div', { class: 'brandrow' }, h('div', { class: 'stack' },
-        h('label', { class: 'field' }, h('span', null, 'Logo (PNG, up to 64 KB)'), h('span', { class: 'row' }, pLogoFile, pLogoClear)),
-        h('label', { class: 'row' }, pAccentOn, 'Use a brand colour', pAccent)),
-        h('div', { class: 'pvwrap', 'aria-label': 'Preview of the chat window on the PC' }, h('div', { class: 'pvhead' }, prev.logo, prev.name), h('div', { class: 'pvbody' }, prev.msg), h('div', { class: 'pvfoot' }, h('span', { class: 'pvinput' }, 'Type a message'), prev.btn))),
+      h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Support contact'), pSupport)),
+      h('p', { class: 'muted small-text', style: { margin: 0 } }, 'The agent on the PC uses the name, logo and colour from Settings > Look > Branding.'),
       h('label', { class: 'row' }, pTray, 'Show the Helm icon in the taskbar on the PC'),
       h('label', { class: 'row' }, pBtn, 'Let the person at the PC press “Request support”')));
   let info = { baseUrl: location.origin, msi: false, releases: {} };
