@@ -102,9 +102,26 @@ function overviewTop(dev, id) {
   const list = h('div', { class: 'fixlist' });
   const draw = () => { const fx = suggestedFixes(dev, id); clear(list).append(fx.length ? fx.map(f => h('div', { class: 'fix ' + f.tone }, h('span', { class: 'edge' }), h('div', { class: 'fmain' }, h('b', null, f.title), h('span', { class: 'muted small-text' }, f.why)), h('div', { class: 'wacts' }, f.acts.filter(Boolean)))) : h('p', { class: 'muted', style: { margin: 0 } }, dev.approved ? 'Nothing needs fixing on this PC.' : 'Approve this PC to start monitoring it.')); };
   draw(); loadUptime().then(() => { draw(); });
-  return h('div', { class: 'otop' },
+  return h('div', { class: 'ocol' }, vitals(dev), h('div', { class: 'otop' },
     h('div', { class: 'panel stack' }, h('div', { class: 'row spread' }, h('h3', { style: { margin: 0 } }, 'Last 30 days'), tally), h('div', { class: 'bigstrip' }, strip)),
-    h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Suggested fixes'), list));
+    h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Suggested fixes'), list)));
+}
+
+// Live vitals of an online PC: one tile per measure with a bar that turns amber and red as it fills.
+function vitals(dev) {
+  const st = dev.stats;
+  if (!dev.online || !st) return null;
+  const tone = p => p >= 90 ? ' bad' : p >= 75 ? ' warn' : '';
+  const tile = (label, pct, big, sub) => h('div', { class: 'meter' + (pct == null ? '' : tone(pct)) },
+    h('div', { class: 'mlabel' }, label), h('div', { class: 'mval' }, big),
+    pct == null ? null : h('div', { class: 'mbar', role: 'progressbar', 'aria-valuenow': Math.round(pct), 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: { width: Math.max(2, Math.min(100, pct)) + '%' } })),
+    h('div', { class: 'msub' }, sub || '\u00a0'));
+  const memPct = st.memTotal ? st.memUsed / st.memTotal * 100 : 0;
+  return h('div', { class: 'meters' },
+    tile('Processor', st.cpu, Math.round(st.cpu) + '%', 'in use now'),
+    tile('Memory', memPct, Math.round(memPct) + '%', fmtBytes(st.memUsed) + ' of ' + fmtBytes(st.memTotal)),
+    ...(st.disks || []).map(d => { const used = d.total ? (d.total - d.free) / d.total * 100 : 0; return tile('Drive ' + d.name, used, Math.round(used) + '%', fmtBytes(d.free) + ' free of ' + fmtBytes(d.total)); }),
+    tile('Running for', null, fmtDur(st.uptimeSec), 'since the last start'));
 }
 
 // Readable hardware/OS summary of an inventory result (falls back to a raw tree for unexpected shapes).
@@ -162,10 +179,6 @@ function tabOverview(body, dev, id) {
         h('dt', null, 'Addresses'), h('dd', null, (hello.ips || []).join(', ') || '–'),
         h('dt', null, 'MAC'), h('dd', null, (hello.macs || []).join(', ') || '–'),
         h('dt', null, 'Remote screen'), h('dd', null, { prompt_if_present: 'Asks first if someone is signed in', always_prompt: 'Always asks first', unattended: 'Unattended (no prompt)' }[hello.consentMode] || hello.consentMode || '–'),
-        h('dt', null, 'Uptime'), h('dd', null, st ? fmtDur(st.uptimeSec) : '–'),
-        h('dt', null, 'CPU'), h('dd', null, st ? Math.round(st.cpu) + '%' : '–'),
-        h('dt', null, 'Memory'), h('dd', null, st ? `${fmtBytes(st.memUsed)} of ${fmtBytes(st.memTotal)}` : '–'),
-        h('dt', null, 'Disks'), h('dd', null, st && st.disks ? st.disks.map(d => `${d.name} ${fmtBytes(d.free)} free of ${fmtBytes(d.total)}`).join('\n') : '–'),
         h('dt', null, 'Enrolled'), h('dd', null, fmtTime(dev.createdAt) + ' via "' + dev.via + '"'))),
       h('div', { class: 'panel stack' }, h('h3', null, 'Power'),
         dev.online ? [
