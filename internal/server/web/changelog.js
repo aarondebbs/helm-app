@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.23', date: '2026-12-01', title: 'Authenticator codes from 1Password now work', fixed: [
+    'Changing or turning off two-step verification, and signing in, rejected codes copied from 1Password and some other apps. They show the code as "123 456" and the box cut it off or the space made it invalid. Codes are now accepted with spaces or a dash, however they were copied.',
+  ] },
   { v: '1.0.22', date: '2026-12-01', title: 'Helm Viewer: a native remote screen app', new: [
     'Helm Viewer is a Windows app for administrators. On a PC\'s Remote screen tab choose Open in Helm Viewer: it opens its own window, signs in with a one-time link (nothing to type), and controls the PC with the Windows key, Alt+Tab, full screen (Ctrl+Alt+Break), several displays, clipboard, and quality and frame rate settings. Download it once from the Remote screen tab.',
   ], better: [

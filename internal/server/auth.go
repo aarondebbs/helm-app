@@ -102,7 +102,13 @@ func totpCode(secret string, step int64) (string, error) {
 // verifyTOTP checks code against the secret allowing +-1 step of clock drift.
 // It returns the matched step (to be stored for replay protection).
 func verifyTOTP(secret, code string, now time.Time, lastStep int64) (int64, bool) {
-	code = strings.TrimSpace(code)
+	// authenticator apps show "123 456" (1Password, Google) or "123-456"; accept the code however it was copied
+	code = strings.Map(func(r rune) rune {
+		if r == ' ' || r == '-' || r == '\u00a0' || r == '\u2009' || r == '\u202f' {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(code))
 	if len(code) != 6 {
 		return 0, false
 	}
