@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.25', date: '2026-12-01', title: 'Helm Viewer shows what limits the speed', better: [
+    'The Helm Viewer title bar now also shows how long the PC takes to capture and encode a picture, the connection delay, how many pictures are in flight and the target frame rate, so a slow session can be traced to the PC, the picture or the link.',
+  ] },
   { v: '1.0.24', date: '2026-12-01', title: 'Autofilled authenticator codes', fixed: [
     'Code boxes now keep only the digits you type or autofill, so a code filled in by a password manager as "123 456" can no longer be cut short or rejected.',
   ] },

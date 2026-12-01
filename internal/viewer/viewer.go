@@ -74,6 +74,8 @@ type Stats struct {
 	Grab   float64 // ms the PC spends capturing
 	Enc    float64 // ms encoding
 	Target int     // frames per second the PC is aiming for
+	Win    int     // pictures the PC allows in flight
+	Net    int     // the connection's own delay in ms
 }
 
 // Events are the callbacks a front end provides. They are called from the reader goroutine and must not block.
@@ -100,8 +102,8 @@ type Session struct {
 	frames, bytes int
 	since         time.Time
 	perf          struct {
-		grab, enc float64
-		target    int
+		grab, enc        float64
+		target, win, net int
 	}
 	live bool
 }
@@ -174,6 +176,8 @@ func (s *Session) Run() error {
 			Grab   float64   `json:"grab"`
 			Enc    float64   `json:"enc"`
 			Target int       `json:"target"`
+			Win    int       `json:"win"`
+			Net    int       `json:"net"`
 		}
 		if json.Unmarshal(d, &m) != nil {
 			continue
@@ -189,7 +193,7 @@ func (s *Session) Run() error {
 			}
 			s.tick()
 		case "perf":
-			s.perf.grab, s.perf.enc, s.perf.target = m.Grab, m.Enc, m.Target
+			s.perf.grab, s.perf.enc, s.perf.target, s.perf.win, s.perf.net = m.Grab, m.Enc, m.Target, m.Win, m.Net
 		case "monitors":
 			if s.ev.Monitors != nil {
 				s.ev.Monitors(m.List, m.Cur)
@@ -235,7 +239,7 @@ func (s *Session) tick() {
 		return
 	}
 	if s.ev.Stats != nil {
-		s.ev.Stats(Stats{FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target})
+		s.ev.Stats(Stats{FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net})
 	}
 	s.frames, s.bytes, s.since = 0, 0, time.Now()
 }
