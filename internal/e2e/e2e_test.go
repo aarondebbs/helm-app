@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"helm/internal/viewer"
 	"io"
 	"log"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -764,4 +766,96 @@ func TestDeployProfileAndSupport(t *testing.T) {
 	if !ok {
 		t.Fatalf("no support alert: %s", b)
 	}
+}
+
+func TestViewerTicket(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	id := e.enrolled(t)
+
+	st, b := e.do("POST", "/api/viewer-ticket", map[string]any{"device": "nope"})
+	if st != 404 {
+		t.Fatalf("ticket for unknown device: %d %s", st, b)
+	}
+	st, b = e.do("POST", "/api/viewer-ticket", map[string]any{"device": id})
+	if st != 200 {
+		t.Fatalf("ticket: %d %s", st, b)
+	}
+	var tk struct{ Ticket string }
+	_ = json.Unmarshal(b, &tk)
+	if tk.Ticket == "" {
+		t.Fatal("empty ticket")
+	}
+	dial := func(ticket string) (*ws.Conn, error) {
+		u := "ws" + strings.TrimPrefix(e.ts.URL, "http") + "/ws/viewer?ticket=" + url.QueryEscape(ticket)
+		return ws.Dial(context.Background(), u, ws.DialOptions{})
+	}
+	// no cookie, no origin: the ticket alone must be enough, and only once
+	c, err := dial(tk.Ticket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotTiles := false
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) && !gotTiles {
+		m, ok := readText(t, c, 5*time.Second)
+		if !ok {
+			break
+		}
+		if m["t"] == "binary" {
+			gotTiles = true
+		}
+	}
+	c.Close(ws.CloseNormal, "")
+	if !gotTiles {
+		t.Fatal("no frames over the viewer socket")
+	}
+	if _, err := dial(tk.Ticket); err == nil {
+		t.Fatal("a ticket worked twice")
+	}
+	if _, err := dial("garbage"); err == nil {
+		t.Fatal("a made-up ticket worked")
+	}
+}
+
+func TestViewerCore(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	id := e.enrolled(t)
+	_, b := e.do("POST", "/api/viewer-ticket", map[string]any{"device": id})
+	var tk struct{ Ticket string }
+	_ = json.Unmarshal(b, &tk)
+	l := viewer.Link{Server: e.ts.URL, Ticket: tk.Ticket}
+	var gotSize atomic.Bool
+	s, err := viewer.Dial(context.Background(), l.WSURL(), viewer.Events{
+		Resized: func(w, h int) { gotSize.Store(w == 256 && h == 128) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	done := make(chan error, 1)
+	go func() { done <- s.Run() }()
+	hasPixels := func() (ok bool) {
+		s.WithPixels(func(pix []byte, w, h int) {
+			for _, v := range pix[:64*4] {
+				if v != 0 {
+					ok = true
+				}
+			}
+		})
+		return
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) && !(gotSize.Load() && hasPixels()) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !gotSize.Load() {
+		t.Fatal("the screen size was not announced")
+	}
+	if !hasPixels() {
+		t.Fatal("tiles arrived but nothing was drawn")
+	}
+	s.Key(0x1E, false, false)
+	s.Move(0.5, 0.5)
 }

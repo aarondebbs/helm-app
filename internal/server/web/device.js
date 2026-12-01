@@ -495,6 +495,15 @@ function tabScreen(body, dev, id) {
     catch (e) { toast('Your browser did not allow reading the clipboard', 'bad'); }
   };
 
+  // The native Helm Viewer app: it gets a one-time ticket through a helm:// link, so nothing secret is typed or saved.
+  const openViewer = actionButton('Open in Helm Viewer', async () => {
+    await ensureStepUp();
+    const r = await api('POST', '/api/viewer-ticket', { device: id, viewOnly: vo.checked });
+    const href = 'helm://viewer?server=' + encodeURIComponent(location.origin) + '&ticket=' + encodeURIComponent(r.ticket) + '&name=' + encodeURIComponent(dev.name) + (vo.checked ? '&viewonly=1' : '');
+    const a = h('a', { href, style: { display: 'none' } }); document.body.append(a); a.click(); a.remove();
+    status.className = 'notice'; status.textContent = 'Opening Helm Viewer. If nothing opens, download it once from the link below, run it, then try again.';
+  });
+  const viewerLink = h('a', { href: '/dl/Helm-Viewer.exe', download: 'Helm-Viewer.exe', class: 'muted small-text' }, 'Download Helm Viewer for Windows');
   const connect = actionButton('Connect', async () => {
     stop(); status.className = 'notice'; status.textContent = 'Connecting… waiting for permission on the PC if someone is signed in.';
     await ensureStepUp();
@@ -563,13 +572,14 @@ function tabScreen(body, dev, id) {
   canvas.addEventListener('keydown', key('kd')); canvas.addEventListener('keyup', key('ku'));
 
   body.append(h('div', { class: 'panel stack' },
-    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => stop(), 'small'), h('label', null, vo, ' View only'), q, fps, scale, mon,
+    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => stop(), 'small'), openViewer, h('label', null, vo, ' View only'), q, fps, scale, mon,
       h('button', { class: 'small', onclick: () => send({ t: 'cad' }) }, 'Ctrl+Alt+Del'),
       h('button', { class: 'small', onclick: () => send({ t: 'refresh' }) }, 'Refresh'),
       h('button', { class: 'small', onclick: sendClip }, 'Send my clipboard'),
       h('button', { class: 'small', onclick: () => send({ t: 'clipget' }) }, 'Get PC clipboard'), dropHint,
       h('button', { class: 'small', onclick: () => { if (box.requestFullscreen) box.requestFullscreen(); } }, 'Full screen'), stats),
     status, box,
+    h('p', { class: 'muted' }, 'For the smoothest control use Helm Viewer: a Windows app with full screen, the Windows key and Alt+Tab sent to the PC, and a faster picture. Run it once so Windows knows the link, then use Open in Helm Viewer. ', viewerLink),
     h('p', { class: 'muted' }, 'Streams the PC\'s console session (including the sign-in screen). The frame rate and quality you pick are the most it will use; Helm measures how long each frame takes to reach you and lowers them by itself when the connection is slow, then raises them again when it recovers. Text and menus are sent exactly (lossless), pictures as JPEG, and anything that was sent softly sharpens a moment after it stops moving. Clipboard transfer is text only. For a full-speed session use an RDP tunnel from the Tools tab.')));
 }
 

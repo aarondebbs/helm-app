@@ -1,6 +1,11 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.22', date: '2026-12-01', title: 'Helm Viewer: a native remote screen app', new: [
+    'Helm Viewer is a Windows app for administrators. On a PC\'s Remote screen tab choose Open in Helm Viewer: it opens its own window, signs in with a one-time link (nothing to type), and controls the PC with the Windows key, Alt+Tab, full screen (Ctrl+Alt+Break), several displays, clipboard, and quality and frame rate settings. Download it once from the Remote screen tab.',
+  ], better: [
+    'The PC end now takes exact hardware key presses from the viewer, works the same on Windows and Mac PCs, and lets go of any held key (Alt, Windows) if the viewer disconnects.',
+  ] },
   { v: '1.0.21', date: '2026-11-30', title: 'Taskbar flyout fix', fixed: [
     'The taskbar flyout from 1.0.20 did not appear: it was placed above the top of the screen because the screen position was passed to Windows the wrong way. It now opens right above the taskbar.',
   ] },

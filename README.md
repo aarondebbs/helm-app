@@ -16,7 +16,7 @@ management (**RMM**), **Antivirus** and **EDR**, in any mix per PC.
 ## What you can do
 
 * **RMM:** live CPU, memory and disk · inventory with maker and model · Windows Update and winget · power actions ·
-  terminal · files · processes, services, event logs · pop-up messages and two-way chat · remote screen in the browser
+  terminal · files · processes, services, event logs · pop-up messages and two-way chat · remote screen in the browser or in the native Helm Viewer app
   (Windows) · RDP tunnel · Wake-on-LAN (the agent turns it on in the network card) · bulk actions · scripts, schedules and
   patch windows · software deployment · network scan and remote install.
 * **Antivirus:** Helm drives the engine the OS already has (Microsoft Defender, ClamAV, XProtect), installs it where it is
@@ -214,6 +214,10 @@ TLS on 465; plain port 25 works only without a password), a From address and up 
 e-mail*. Passwords are only sent over an encrypted connection. A new **Restart pending** rule raises an alert when a PC is
 waiting for a restart, and the PC's Overview shows a banner with a *Restart in 1 minute* button.
 
+**Helm Viewer** (Windows, `Helm-Viewer.exe`, downloaded from the Remote screen tab) is the native app for administrators. Run it once, then choose
+**Open in Helm Viewer** on a PC's Remote screen tab: the console hands it a one-time ticket (30 seconds, single use, one PC) through a `helm://` link, so
+there is no second sign-in. It sends the Windows key, Alt+Tab and every other key as exact hardware scan codes, has full screen (Ctrl+Alt+Break),
+display switching, clipboard transfer and quality / frame-rate / half-size settings, and works against Windows and Mac PCs.
 On the Remote screen tab you can drag a file onto the picture to send it to the PC (default: the shared Public Desktop).
 
 ## Chat with the person at a PC
