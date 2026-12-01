@@ -332,7 +332,7 @@ func connect() {
 			pPostMessage.Call(hwnd, msgClip, 0, 0)
 		},
 		Stats: func(st viewer.Stats) {
-			titleStats.Store(fmt.Sprintf("%.0f fps · %.0f KB/s", st.FPS, st.KBps))
+			titleStats.Store(fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · link %d ms · window %d · target %d", st.FPS, st.KBps, st.Grab, st.Enc, st.Net, st.Win, st.Target))
 			pPostMessage.Call(hwnd, msgTitle, 0, 0)
 		},
 	})
