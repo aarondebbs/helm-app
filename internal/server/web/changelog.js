@@ -1,6 +1,15 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.31', date: '2026-12-01', title: 'A fully customizable Home', new: [
+    'Keep several dashboards on Home, each with its own name and widgets, and switch between them with tabs. Customize can add, rename, duplicate and delete them.',
+    'Drag a widget row to move it. The arrow buttons still work, and each widget can now be one third, half, two thirds or the full width, and fit its content, be short and scroll, or be tall.',
+    'Every widget has Options: how many rows it shows, the time range, a single group of PCs, which key numbers appear, and more. You can add the same widget more than once.',
+    'Four new widgets: Uptime strips (30 days for every PC or one group), Pinned PCs, Quick actions, and Notes. There is also a Status board starting layout.',
+    'Layouts you saved before carry over as your first dashboard.',
+  ], fixed: [
+    'On Home, the number in tiles such as "2 of 4" was drawn smaller than the rest of the figure. It is now the same size.',
+  ] },
   { v: '1.0.30', date: '2026-12-01', title: 'More movement between pages', new: [
     'Pages now ease in when you open them: the heading first, then the panels, with lists and tables arriving row by row.',
     'Figures on Home count up to their value, the menu marker grows in on the page you are on, and notices slide in from the side and leave the same way.',
