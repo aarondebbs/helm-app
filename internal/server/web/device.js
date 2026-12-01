@@ -530,8 +530,13 @@ function tabScreen(body, dev, id) {
     await ensureStepUp();
     const r = await api('POST', '/api/viewer-ticket', { device: id, viewOnly: vo.checked });
     const href = 'helm://viewer?server=' + encodeURIComponent(location.origin) + '&ticket=' + encodeURIComponent(r.ticket) + '&name=' + encodeURIComponent(dev.name) + (vo.checked ? '&viewonly=1' : '');
+    // Browsers only hand a helm:// link to another program when a person clicked it, and some block it silently when the
+    // click came a moment earlier. So the link is tried once automatically, and shown as a real link to click as well.
     const a = h('a', { href, style: { display: 'none' } }); document.body.append(a); a.click(); a.remove();
-    status.className = 'notice'; status.textContent = 'Opening Helm Viewer. If nothing opens, download it once from the link below, run it, then try again.';
+    status.className = 'notice';
+    clear(status).append('Opening Helm Viewer… If nothing opened, ', h('a', { href, class: 'btn small primary' }, 'Open Helm Viewer'), ' ',
+      h('button', { type: 'button', class: 'small', onclick: async () => { try { await navigator.clipboard.writeText(href); toast('Link copied. Paste it in the Windows Run box (Win+R).', 'ok'); } catch (e) { toast('Your browser did not allow copying', 'bad'); } } }, 'Copy link'),
+      h('div', { class: 'muted small-text', style: { marginTop: '6px' } }, 'The link works for 30 seconds. Still nothing? Press Win+R, type helm://test and press Enter: a message from Helm Viewer means it is installed and your browser is blocking the link (allow it in the browser prompt, or in the site settings under "Insecure content / Protocol handlers"). No message means the installer did not register it, so run the installer again.'));
   });
   const viewerLink = h('span', null, h('a', { href: '/dl/Helm-Viewer-Setup.msi', download: 'Helm-Viewer-Setup.msi' }, 'Download the installer'), h('span', { class: 'muted' }, ' (Start menu entry, removable from Settings > Apps) or '), h('a', { href: '/dl/Helm-Viewer.exe', download: 'Helm-Viewer.exe' }, 'the portable app'), '.');
   const connect = actionButton('Connect', async () => {
