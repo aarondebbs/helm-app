@@ -712,9 +712,13 @@ func TestNetworkSources(t *testing.T) {
 func TestDeployProfileAndSupport(t *testing.T) {
 	e := newEnv(t)
 	e.login()
+	// the agent wears the console's own name, so it is set once in the portal's branding
+	if st, b := e.do("PUT", "/api/brand", map[string]any{"name": "Acme Ltd", "logo": ""}); st != 200 {
+		t.Fatalf("set branding: %d %s", st, b)
+	}
 	// the person deploying customises the installer in the portal
 	st, b := e.do("POST", "/api/tokens", map[string]any{"label": "hq", "hours": 1, "maxUses": 1, "profile": map[string]any{
-		"group": "Reception", "tags": []string{"office", "laptop"}, "namePrefix": "HQ-", "autoApprove": true, "org": "Acme Ltd", "supportText": "IT desk: it@acme.test"}})
+		"group": "Reception", "tags": []string{"office", "laptop"}, "namePrefix": "HQ-", "autoApprove": true, "supportText": "IT desk: it@acme.test"}})
 	if st != 200 {
 		t.Fatalf("create token: %d %s", st, b)
 	}

@@ -1,6 +1,19 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.1.0', date: '2026-12-01', title: 'A livelier Updates page, agent settings per PC, more colours', new: [
+    'Settings > Updates is rebuilt: a status card that says whether you are up to date, how long ago Helm checked, how many PCs already run the latest agent (with the ones still waiting), the agent builds ready to roll out, and a version timeline with the log of each release.',
+    'Each PC has an Agent settings panel (PC > Plan & modules). It holds the tray icon, Request support button and support contact. Changes reach the PC right away when it is online.',
+    'Helm can now update itself on a schedule: choose days, a start time and a window in Settings > Updates. It waits while a remote screen or terminal is open.',
+    'Eight more accent colours: Green, Lime, Sky, Indigo, Fuchsia, Red, Orange and Copper.',
+  ], improved: [
+    'Agents on PCs now always use the name, logo and brand colour of this console, and follow it when you change them. The installer no longer asks for a logo, colour or organisation name.',
+    'Settings > Look > Branding has a Brand colour. It becomes the default accent of the console and the colour of the agent on every PC.',
+    'Maker logos now lists the three systems (Windows, macOS, Linux) instead of every maker.',
+  ], fixed: [
+    'Helm Viewer no longer drops the session when the screen changes a lot, for example when you move many windows. The server also says why a session ended instead of a bare closed (1000).',
+    'Open in Helm Viewer shows a clickable link, a Copy link button and a two-step check when the browser does nothing.',
+  ] },
   { v: '1.0.36', date: '2026-12-01', title: 'Helm Viewer no longer drops when the screen changes a lot', fixed: [
     'Moving many windows at once could produce a picture too big for the relay, which ended the session with Disconnected: ws: closed (1000). Large pictures now go through.',
     'When the PC ends a session, the viewer now says so instead of a bare closed (1000).',

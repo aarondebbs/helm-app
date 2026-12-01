@@ -44,6 +44,11 @@ function brandPanel() {
   (async () => {
     let info; try { info = await api('GET', '/api/info'); } catch (e) { clear(box).append(h('div', { class: 'notice bad' }, e.message)); return; }
     let logo = null, remove = false; // logo: a new data URL
+    let accKey = (info.brand && info.brand.accentKey) || '';
+    const accBody = () => ({ accent: accKey && HELM_ACCENTS[accKey] ? HELM_ACCENTS[accKey].l[0] : '', accentKey: accKey });
+    const sw = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Brand colour' });
+    const drawSw = () => clear(sw).append(...Object.entries(HELM_ACCENTS).map(([k, a]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === accKey), 'aria-label': a.name, title: a.name, class: 'swatch' + (k === accKey ? ' on' : ''), style: { '--sw': a.l[0] }, onclick: () => { accKey = accKey === k ? '' : k; drawSw(); } })));
+    drawSw();
     const name = h('input', { type: 'text', maxLength: 40, value: (info.brand && info.brand.name) || '', placeholder: 'e.g. Acme IT' });
     const file = h('input', { type: 'file', accept: 'image/png' });
     const cur = h('img', { class: 'brandprev' + (info.brand && info.brand.logo ? '' : ' hidden'), alt: 'Current logo', src: '/api/brand/logo?x=' + Date.now() });
@@ -55,17 +60,18 @@ function brandPanel() {
     clear(box).append(
       h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Shown on the sign-in page and at the top of the menu for everyone who uses this console.'),
       h('label', { class: 'field' }, h('span', null, 'Name'), name),
+      h('div', { class: 'field' }, h('span', null, 'Brand colour'), sw, h('span', { class: 'hint' }, 'The default accent of this console and the colour of the Helm agent on every PC. Each person can still pick their own accent for their screen. Select the chosen colour again to go back to the default.')),
       h('label', { class: 'field' }, h('span', null, 'Logo (PNG, up to 64 KB, a square or wide image on a transparent background works best)'), h('span', { class: 'row' }, file, cur)),
       h('div', { class: 'row' },
         actionButton('Save branding', async () => {
           const keep = info.brand && info.brand.logo && !logo && !remove;
-          let body = { name: name.value.trim(), logo: logo || '' };
+          let body = { name: name.value.trim(), logo: logo || '', ...accBody() };
           if (keep) { const r = await fetch('/api/brand/logo'); const b = await r.blob(); body.logo = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(String(rd.result)); rd.readAsDataURL(b); }); }
-          const r = await api('PUT', '/api/brand', body); S.brand = r; toast('Branding saved', 'ok'); paintBrand();
+          const r = await api('PUT', '/api/brand', body); S.brand = r; window.HELM_BRAND_ACCENT = r.accentKey || ''; helmApplyLook(); toast('Branding saved', 'ok'); paintBrand();
         }, 'primary'),
-        info.brand && info.brand.logo ? h('button', { type: 'button', onclick: async () => { await api('PUT', '/api/brand', { name: name.value.trim(), logo: '' }); S.brand = { name: name.value.trim(), logo: false }; cur.classList.add('hidden'); toast('Logo removed', 'ok'); paintBrand(); } }, 'Remove logo') : null));
+        info.brand && info.brand.logo ? h('button', { type: 'button', onclick: async () => { await api('PUT', '/api/brand', { name: name.value.trim(), logo: '', ...accBody() }); S.brand = { name: name.value.trim(), logo: false, ...accBody() }; cur.classList.add('hidden'); toast('Logo removed', 'ok'); paintBrand(); } }, 'Remove logo') : null));
   })();
-  return panel('Branding', 'Your name and logo in the console', null, box);
+  return panel('Branding', 'Name, logo and colour for the console and the agents', null, box);
 }
 
 // ---------- Google sign-in ----------
@@ -540,50 +546,107 @@ async function viewSettings() {
   const nvd = h('input', { type: 'password', autocomplete: 'off', placeholder: s.nvdKeySet ? '•••••••• (saved)' : 'Optional NVD API key' });
   let clearTok = false, clearNvd = false;
   const manualAgents = toggle(!s.manualAgentUpdates);
-  const updBox = h('div', { class: 'stack' }, h('span', { class: 'spinner' }));
+  const updBox = h('div', { class: 'updbox' }, h('span', { class: 'spinner' }));
+  const PLAT = { windows: 'Windows', darwin: 'macOS', linux: 'Linux' }, ARCH = { amd64: 'x64', arm64: 'ARM64' };
+  const platName = (k) => { const [o, a] = k.split('-'); return (PLAT[o] || o) + ' ' + (ARCH[a] || a); };
+  const vnorm = (v) => String(v || '').replace(/^v/, '');
   const drawUpd = async () => {
     let u; try { u = await api('GET', '/api/update'); } catch (e) { clear(updBox).append(h('div', { class: 'notice bad' }, e.message)); return; }
-    const rel = Object.entries(u.agentReleases || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || 'none';
-    clear(updBox).append(
-      h('div', { class: 'row spread' }, h('span', null, 'Latest release'), h('b', null, u.latest || 'not checked yet')),
-      h('div', { class: 'row spread' }, h('span', null, 'Agent updates ready to roll out'), h('b', null, rel)),
-      !u.keyConfigured ? h('div', { class: 'notice warn' }, 'This server was built without a release key, so cloud updates are switched off. Install a build made with build.sh.') : null,
-      u.error ? h('div', { class: 'notice bad' }, u.error) : null,
-      u.serverNewer ? h('div', { class: 'notice' }, h('b', null, 'Version ' + u.latest + ' is available. '), u.notes || '') : (u.latest ? h('div', { class: 'notice ok' }, 'This server is up to date.') : null),
-      h('div', { class: 'row' },
-        actionButton('Check now', async () => { await save(true); await api('POST', '/api/update/check', {}); drawUpd(); }),
-        actionButton('Update PCs now', async () => { await save(true); await api('POST', '/api/update/agents', {}); toast('Agent releases imported. PCs update themselves within minutes.', 'ok'); drawUpd(); }),
-        u.canApply && u.serverNewer ? actionButton('Update this server to ' + u.latest, async () => {
+    let devs = []; try { devs = (await getDevices()).filter(d => d.approved); } catch (e) {}
+    const rel = Object.entries(u.agentReleases || {});
+    const latest = vnorm(u.latest || u.current);
+    const behind = devs.filter(d => vnorm(d.hello && d.hello.version) !== latest);
+    const upTo = devs.length - behind.length;
+    const state = u.error ? 'err' : u.serverNewer ? 'new' : u.latest ? 'ok' : 'idle';
+    const checked = h('span', { class: 'updago' }, u.latest ? 'Checked ' + fmtAgo(u.checked) : 'Not checked yet');
+    const tick = setInterval(() => { if (!checked.isConnected) return clearInterval(tick); checked.textContent = u.latest ? 'Checked ' + fmtAgo(u.checked) : 'Not checked yet'; }, 30000);
+    const headline = { ok: 'Up to date', new: 'Version ' + u.latest + ' is available', err: 'Could not check for updates', idle: 'Not checked yet' }[state];
+    const hero = h('div', { class: 'updhero ' + state },
+      h('div', { class: 'updmark' }, brandMark()[0]),
+      h('div', { class: 'updmain' },
+        h('div', { class: 'updtitle' }, h('b', null, 'Helm'), h('span', { class: 'updver' }, 'Version ' + (u.current || S.version || '…'))),
+        h('div', { class: 'updstate' }, h('span', { class: 'sdot ' + (state === 'ok' ? 'ok' : state === 'err' ? 'bad' : 'wait') }), h('b', null, headline)), h('div', { class: 'updago muted' }, checked)),
+      h('div', { class: 'updacts' },
+        u.canApply && u.serverNewer ? actionButton('Update to ' + u.latest, async () => {
           if (!(await confirmDialog('Install ' + u.latest + ' and restart the server? PCs reconnect automatically in a few seconds.', 'Update server'))) return;
           await save(true); const r = await api('POST', '/api/update/server', {}); toast('Installed ' + r.version + '. Restarting…', 'ok'); setTimeout(() => location.reload(), 6000);
-        }, 'primary') : null),
-      versionsBox(u));
+        }, 'primary') : null,
+        actionButton('Check now', async () => { await save(true); await api('POST', '/api/update/check', {}); drawUpd(); })));
+    const note = u.serverNewer && u.notes ? h('div', { class: 'notice' }, u.notes) : null;
+    const pct = devs.length ? Math.round(upTo / devs.length * 100) : 0;
+    const fleet = h('section', { class: 'updsec' },
+      h('div', { class: 'updsechead' }, h('b', null, 'PCs on the latest agent'), h('span', { class: 'updnum' }, devs.length ? upTo + ' of ' + devs.length : 'No PCs yet')),
+      h('div', { class: 'updbar' + (devs.length && !behind.length ? ' full' : ''), role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: { width: pct + '%' } })),
+      devs.length && behind.length ? h('div', { class: 'updbehind' }, h('span', { class: 'muted' }, 'Waiting to update:'),
+        ...behind.slice(0, 8).map(d => h('a', { class: 'chip ' + (d.online ? 'on' : 'off'), href: '#/d/' + d.id, title: (d.online ? 'Online' : 'Offline') + ' · agent ' + ((d.hello && d.hello.version) || 'unknown') }, d.name)),
+        behind.length > 8 ? h('span', { class: 'muted' }, '+' + (behind.length - 8) + ' more') : null,
+        h('span', { class: 'muted small-text' }, 'Offline PCs update when they reconnect.')) : null);
+    const plat = h('section', { class: 'updsec' },
+      h('div', { class: 'updsechead' }, h('b', null, 'Agent builds ready to roll out')),
+      rel.length ? h('div', { class: 'updplat' }, rel.map(([k, v]) => h('span', { class: 'updchip' }, h('span', { class: 'sdot ok' }), platName(k), h('b', null, v)))) : h('div', { class: 'muted' }, 'None imported yet. Press Update PCs now.'),
+      h('div', { class: 'updsetrow' },
+        h('div', null, h('b', null, 'Roll agent updates out automatically'), h('div', { class: 'muted small-text' }, 'New agent versions install on PCs without you pressing anything.')),
+        manualAgents),
+      h('div', { class: 'row' }, actionButton('Update PCs now', async () => { await save(true); await api('POST', '/api/update/agents', {}); toast('Agent releases imported. PCs update themselves within minutes.', 'ok'); drawUpd(); })));
+    clear(updBox).append(hero,
+      !u.keyConfigured ? h('div', { class: 'notice warn' }, 'This server was built without a release key, so cloud updates are switched off. Install a build made with build.sh.') : null,
+      u.error ? h('div', { class: 'notice bad' }, u.error) : null, note, fleet, plat, serverWindowBox(u), versionsBox(u));
   };
-  // Every release of the repository with its release log; any version can be installed (or rolled back to).
+  // Scheduled server updates: Helm installs a newer release of itself inside this window, never during a remote session.
+  const serverWindowBox = (u) => {
+    const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const box = h('section', { class: 'updsec' }, h('div', { class: 'updsechead' }, h('b', null, 'Update this server automatically')), h('span', { class: 'spinner' }));
+    (async () => {
+      let w; try { w = await api('GET', '/api/server-update-window'); } catch (e) { box.lastChild.replaceWith(h('div', { class: 'notice bad' }, e.message)); return; }
+      const st = { enabled: w.enabled, days: new Set(w.days), startHour: w.startHour, hours: w.hours || 2 };
+      const en = toggle(st.enabled, v => { st.enabled = v; });
+      const dayRow = h('div', { class: 'pills' }, DAYS.map((d, i) => {
+        const b = h('button', { type: 'button', class: 'pill' + (st.days.has(i) ? ' on' : ''), 'aria-pressed': String(st.days.has(i)) }, d);
+        b.addEventListener('click', () => { st.days.has(i) ? st.days.delete(i) : st.days.add(i); b.classList.toggle('on', st.days.has(i)); b.setAttribute('aria-pressed', String(st.days.has(i))); });
+        return b;
+      }));
+      const start = h('select', null, Array.from({ length: 24 }, (_, i) => h('option', { value: i, selected: i === st.startHour }, String(i).padStart(2, '0') + ':00')));
+      const len = h('select', null, [1, 2, 3, 4, 6, 8, 12].map(n => h('option', { value: n, selected: n === st.hours }, n + (n === 1 ? ' hour' : ' hours'))));
+      box.lastChild.replaceWith(h('div', { class: 'stack' },
+        !w.canApply ? h('div', { class: 'notice warn' }, 'This server cannot replace itself (it needs a release build on Linux or Windows), so it cannot update on a schedule.') : null,
+        h('div', { class: 'updsetrow', style: { borderTop: 0, paddingTop: 0 } }, h('div', null, h('b', null, 'Install new versions of Helm in this window'), h('div', { class: 'muted small-text' }, 'The server restarts for a few seconds and PCs reconnect by themselves. It waits while someone has a remote screen or terminal open.')), en),
+        h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Days'), dayRow)),
+        h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Starts at'), start), h('label', { class: 'field' }, h('span', null, 'Window length'), len)),
+        h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Times are the server\'s local time.'),
+        h('div', { class: 'row' }, actionButton('Save schedule', async () => {
+          await api('PUT', '/api/server-update-window', { enabled: st.enabled, days: [...st.days].sort(), startHour: Number(start.value), hours: Number(len.value) });
+          toast(st.enabled ? 'Scheduled. Helm updates itself inside this window.' : 'Saved. Automatic server updates are off.', 'ok');
+        }))));
+    })();
+    return box;
+  };
+  // Release timeline: the newest versions at a glance with their logs; any version can be installed (or rolled back to).
   const versionsBox = (u) => {
-    const box = h('div', { class: 'stack' });
-    const load = async () => {
-      clear(box).append(h('span', { class: 'spinner' }));
-      let r; try { r = await api('GET', '/api/update/releases'); } catch (e) { clear(box).append(h('div', { class: 'notice bad' }, e.message)); return; }
+    const box = h('section', { class: 'updsec' }, h('div', { class: 'updsechead' }, h('b', null, 'Versions')), h('span', { class: 'spinner' }));
+    (async () => {
+      let r; try { r = await api('GET', '/api/update/releases'); } catch (e) { box.lastChild.replaceWith(h('div', { class: 'notice bad' }, e.message)); return; }
       const when = (t) => t ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
-      const rows = r.releases.map((x, i) => {
+      const item = (x, i) => {
         const tags = [x.current ? h('span', { class: 'badge ok' }, 'running') : null, i === 0 && !x.prerelease ? h('span', { class: 'badge info' }, 'latest') : null,
           x.prerelease ? h('span', { class: 'badge warning' }, 'pre-release') : null, !x.hasServer ? h('span', { class: 'badge' }, 'no ' + r.platform + ' build') : null];
         const can = u.canApply && !x.current && x.hasServer;
-        const btn = can ? actionButton(x.newer ? 'Install' : 'Roll back to this', async () => {
+        const btn = can ? actionButton(x.newer ? 'Install' : 'Roll back', async () => {
           const msg = x.newer ? 'Install ' + x.tag + ' and restart the server? PCs reconnect automatically in a few seconds.'
             : x.tag + ' is older than the version you run. A backup is taken first, but an older version may not understand newer data. Go back to ' + x.tag + '?';
           if (!(await confirmDialog(msg, x.newer ? 'Install version' : 'Roll back'))) return;
           const res = await api('POST', '/api/update/server', { version: x.tag });
           toast('Installed ' + res.version + '. Restarting…', 'ok'); setTimeout(() => location.reload(), 6000);
         }, x.newer ? 'primary' : '') : null;
-        return h('details', { class: 'release' },
-          h('summary', null, h('b', null, x.tag), h('span', { class: 'muted' }, when(x.published)), ...tags, h('span', { class: 'grow' }), btn),
-          relBody(x));
-      });
-      clear(box).append(rows.length ? h('div', { class: 'releases' }, ...rows) : h('div', { class: 'muted' }, 'No releases with a Helm manifest were found in this repository.'));
-    };
-    return h('details', { class: 'fold' }, h('summary', { onclick: (e) => { if (!box.dataset.loaded) { box.dataset.loaded = '1'; load(); } } }, 'Versions and release logs'), h('div', { style: { padding: '12px 18px 16px' } }, box));
+        return h('li', { class: 'tlitem' + (x.current ? ' now' : '') }, h('span', { class: 'tldot' }),
+          h('details', { class: 'tlbody' },
+            h('summary', null, h('b', null, x.tag), h('span', { class: 'muted' }, when(x.published)), ...tags, h('span', { class: 'grow' }), btn), relBody(x)));
+      };
+      const list = r.releases;
+      const ul = h('ol', { class: 'timeline' }, list.slice(0, 5).map(item));
+      const more = list.length > 5 ? h('button', { class: 'small', onclick: () => { more.remove(); list.slice(5).forEach((x, i) => ul.append(item(x, i + 5))); } }, 'Show ' + (list.length - 5) + ' older versions') : null;
+      box.lastChild.replaceWith(list.length ? h('div', null, ul, more) : h('div', { class: 'muted' }, 'No releases with a Helm manifest were found in this repository.'));
+    })();
+    return box;
   };
   setTimeout(drawUpd, 0);
   const save = async (quiet) => {
@@ -596,9 +659,7 @@ async function viewSettings() {
   clear(host).append(
     h('div', { class: 'grid two' },
       h('div', { class: 'stack' },
-        panel('Updates', 'About this Helm and new versions', null, h('div', { class: 'stack' }, aboutBlock(),
-          h('div', { class: 'row spread' }, h('span', null, 'Roll agent updates out to PCs automatically'), manualAgents),
-          updBox)),
+        panel('Updates', 'About this Helm and new versions', null, updBox),
         backupPanel(),
         panel('Telegram notifications', 'Get alerts on your phone', null, h('div', { class: 'stack' },
           h('div', { class: 'row spread' }, h('span', null, 'Send alerts to Telegram'), tgOn),
@@ -862,13 +923,6 @@ async function viewNetwork() {
 }
 
 // Like winver: the logo, the product name and the exact version this server is running.
-function aboutBlock() {
-  const box = h('div', { class: 'about' }, h('div', { class: 'aboutmark brand' }, ...brandMark()),
-    h('div', { class: 'aboutinfo' }, h('div', { class: 'aboutname' }, 'Helm'), h('div', { class: 'aboutver' }, 'Version ' + (S.version || '…')), h('div', { class: 'muted' }, 'Remote management, antivirus and EDR from one console')));
-  api('GET', '/api/update').then(u => { box.querySelector('.aboutver').textContent = 'Version ' + u.current; }).catch(() => {});
-  return box;
-}
-
 // The change log of one release: the console's own entry when it has one, otherwise the notes GitHub holds.
 function relBody(x) {
   const e = typeof CHANGELOG !== 'undefined' && CHANGELOG.find(c => c.v === x.version);
@@ -884,20 +938,19 @@ function makerLogosPanel() {
     let logos = {}, devs = [];
     try { [logos, devs] = await Promise.all([api('GET', '/api/maker-logos'), getDevices()]); } catch (e) { clear(box).append(h('div', { class: 'notice bad' }, e.message)); return; }
     S.makerLogos = logos;
-    const keys = new Set(Object.keys(logos));
-    devs.forEach(d => { const hh = d.hello || {}; if (hh.vendor) keys.add(hh.vendor.toLowerCase()); const o = ({ windows: 'windows', linux: 'linux', darwin: 'macos', macos: 'macos' })[String(hh.os || '').toLowerCase()]; if (o) keys.add(o); });
+    const keys = new Set(['windows', 'macos', 'linux']);
     const label = k => ({ windows: 'Windows', linux: 'Linux', macos: 'macOS' })[k] || k.replace(/\b\w/g, c => c.toUpperCase());
     const draw = () => {
-      clear(box).append(h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Helm does not include any company logos. Upload the official PNG from each maker (up to 64 KB, transparent background works best) and it replaces the drawing for those PCs. A maker\'s logo wins over the system logo.'),
-        table(['Maker or system', 'Logo', ''].map(x => ({ label: x })), [...keys].sort().map(k => {
+      clear(box).append(h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Helm does not include any company logos. Upload the official PNG for each system (up to 64 KB, transparent background works best) and it replaces the drawing for those PCs.'),
+        table(['System', 'Logo', ''].map(x => ({ label: x })), [...keys].sort().map(k => {
           const file = h('input', { type: 'file', accept: 'image/png', class: 'hidden' });
           const set = async data => { await api('PUT', '/api/maker-logos', { key: k, logo: data }); if (data) logos[k] = data; else delete logos[k]; S.makerLogos = logos; draw(); };
           file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; if (f.type !== 'image/png' || f.size > 64 * 1024) { toast('Use a PNG of at most 64 KB', 'bad'); return; } const rd = new FileReader(); rd.onload = () => set(String(rd.result)).catch(e => toast(e.message, 'bad')); rd.readAsDataURL(f); });
           return h('tr', null, h('td', null, label(k)), h('td', null, logos[k] ? h('img', { src: logos[k], alt: '', style: { height: '28px', maxWidth: '90px', objectFit: 'contain' } }) : h('span', { class: 'muted' }, 'none')),
             h('td', null, h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => file.click() }, logos[k] ? 'Replace' : 'Upload'), file, logos[k] ? h('button', { type: 'button', class: 'danger', onclick: () => set('').catch(e => toast(e.message, 'bad')) }, 'Remove') : null)));
-        }), { empty: 'Makers appear here once your PCs report them.' }));
+        }), {}));
     };
     draw();
   })();
-  return panel('Maker logos', 'Show a maker or system logo on its PCs', null, box);
+  return panel('Maker logos', 'Show a system logo on its PCs', null, box);
 }

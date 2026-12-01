@@ -231,7 +231,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request, sess *sessio
 		}
 	}
 	writeJSON(w, 200, map[string]any{"version": s.cfg.Version, "baseUrl": s.baseURL(r), "msi": msiErr == nil, "installer": tplErr == nil,
-		"releases": s.listReleases(), "dist": dist, "brand": map[string]any{"name": s.db.settings().Brand.Name, "logo": s.db.settings().Brand.Logo != ""}})
+		"releases": s.listReleases(), "dist": dist, "brand": map[string]any{"name": s.db.settings().Brand.Name, "logo": s.db.settings().Brand.Logo != "", "accent": s.db.settings().Brand.Accent, "accentKey": s.db.settings().Brand.AccentKey}})
 }
 
 // ---- devices ----

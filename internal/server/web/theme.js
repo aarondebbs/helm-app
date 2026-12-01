@@ -7,6 +7,14 @@ var HELM_ACCENTS = {
   rose:     { name: 'Rose',     l: ['#c2305a', '#a02449', '#fbe6ec', '#ffffff', '#efb4c5'], d: ['#ff8aa8', '#ffa8be', '#3a1520', '#2e0612', '#7a2d44'] },
   amber:    { name: 'Amber',    l: ['#a8620a', '#874f07', '#f9edd8', '#ffffff', '#e5c58f'], d: ['#f2b84b', '#f7cc78', '#352509', '#2a1a00', '#7a5a1f'] },
   graphite: { name: 'Graphite', l: ['#3d4a52', '#2b363d', '#e6eaec', '#ffffff', '#b9c3c8'], d: ['#b8c7d0', '#d3dee5', '#222b31', '#10181c', '#46555e'] },
+  green:    { name: 'Green',    l: ['#1f7a3d', '#176031', '#dff3e5', '#ffffff', '#a9d9b8'], d: ['#6fd68b', '#95e4a8', '#12301c', '#04200e', '#25683a'] },
+  lime:     { name: 'Lime',     l: ['#4d7c0f', '#3f6410', '#e9f3d8', '#ffffff', '#c3dd9a'], d: ['#b4e05a', '#c9ec82', '#26300e', '#1a2404', '#587a22'] },
+  sky:      { name: 'Sky',      l: ['#0b6fa8', '#095887', '#dcedf8', '#ffffff', '#a8cfe8'], d: ['#6cc4f2', '#96d6f7', '#10293a', '#04202e', '#215b7c'] },
+  indigo:   { name: 'Indigo',   l: ['#4338ca', '#352da3', '#e6e5fa', '#ffffff', '#bdb9ef'], d: ['#9a9cff', '#b8baff', '#1c1d44', '#0a0b30', '#3b3e8a'] },
+  fuchsia:  { name: 'Fuchsia',  l: ['#a21caf', '#82158d', '#f7e4f9', '#ffffff', '#e2b0e8'], d: ['#f08cf5', '#f5aff8', '#361238', '#2a0630', '#7d2f85'] },
+  red:      { name: 'Red',      l: ['#c42b2b', '#a12020', '#fbe5e5', '#ffffff', '#f0b3b3'], d: ['#ff8f8f', '#ffadad', '#3b1616', '#2e0808', '#7e3030'] },
+  orange:   { name: 'Orange',   l: ['#b8520a', '#954108', '#fbe9dc', '#ffffff', '#ecc19e'], d: ['#ff9d57', '#ffb783', '#3a2010', '#2a1204', '#80481f'] },
+  copper:   { name: 'Copper',   l: ['#8a5a3c', '#6f4830', '#f3e8e0', '#ffffff', '#d9bda8'], d: ['#e0a77f', '#ebbf9f', '#33241a', '#261406', '#7a5539'] },
 };
 /* Ready-made looks. Each sets all five choices at once; any of them can still be changed afterwards. */
 var HELM_LOOKS = {
@@ -17,7 +25,7 @@ var HELM_LOOKS = {
   watch:    { name: 'Night watch', note: 'Low glare, amber signals, small type for a second screen.', mode: 'dark',  accent: 'amber',    density: 'compact',     shape: 'sharp', nav: 'ink' },
 };
 function helmLook() {
-  var look = { mode: 'dark', accent: 'teal', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default', text: 'default' };
+  var look = { mode: 'dark', accent: (window.HELM_BRAND_ACCENT && HELM_ACCENTS[window.HELM_BRAND_ACCENT]) ? window.HELM_BRAND_ACCENT : 'teal', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default', text: 'default' };
   try {
     var t = JSON.parse(localStorage.getItem('helm.theme')); if (t === 'dark' || t === 'light' || t === 'system') look.mode = t;
     var l = JSON.parse(localStorage.getItem('helm.look')) || {};

@@ -34,6 +34,8 @@ type Settings struct {
 	Google GoogleSettings `json:"google"`
 	// Patch window: when approved devices install pending updates on their own.
 	Patch PatchSettings `json:"patch"`
+	// ServerUpdate: when this server installs a newer release of itself (only Days, StartHour and Hours are used).
+	ServerUpdate PatchSettings `json:"serverUpdate"`
 }
 
 // GoogleSettings holds the OAuth client of the Google Cloud project and the one address allowed to sign in.
