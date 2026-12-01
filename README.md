@@ -16,7 +16,7 @@ management (**RMM**), **Antivirus** and **EDR**, in any mix per PC.
 ## What you can do
 
 * **RMM:** live CPU, memory and disk · inventory with maker and model · Windows Update and winget · power actions ·
-  terminal · files · processes, services, event logs · pop-up messages and two-way chat · remote screen in the browser or in the native Helm Viewer app
+  terminal · files · processes, services, event logs · pop-up messages and two-way chat · remote screen in the browser
   (Windows) · RDP tunnel · Wake-on-LAN (the agent turns it on in the network card) · bulk actions · scripts, schedules and
   patch windows · software deployment · network scan and remote install.
 * **Antivirus:** Helm drives the engine the OS already has (Microsoft Defender, ClamAV, XProtect), installs it where it is
@@ -214,13 +214,6 @@ TLS on 465; plain port 25 works only without a password), a From address and up 
 e-mail*. Passwords are only sent over an encrypted connection. A new **Restart pending** rule raises an alert when a PC is
 waiting for a restart, and the PC's Overview shows a banner with a *Restart in 1 minute* button.
 
-**Helm Viewer** (Windows; installer `Helm-Viewer-Setup.msi` or the portable `Helm-Viewer.exe`, both on the Remote screen tab) is the native app for administrators. Run it once, then choose
-**Open in Helm Viewer** on a PC's Remote screen tab: the console hands it a one-time ticket (30 seconds, single use, one PC) through a `helm://` link, so
-there is no second sign-in. It sends the Windows key, Alt+Tab and every other key as exact hardware scan codes, has full screen (Ctrl+Alt+Break),
-display switching, clipboard transfer and quality / frame-rate / half-size settings, and works against Windows and Mac PCs.
-**Custom alert rules** (Alerts page): your own rules on CPU / memory / free disk / days since restart (with a hold time), PC offline for N minutes, a program
-installed or missing, or a service not running. Each covers all PCs, a group or a tag, has a severity, and can also go to Telegram / e-mail and to a
-webhook (Slack, Teams, Discord or any JSON receiver; loopback and link-local addresses are refused).
 On the Remote screen tab you can drag a file onto the picture to send it to the PC (default: the shared Public Desktop).
 
 ## Chat with the person at a PC
@@ -260,12 +253,8 @@ could lock you out of a remote server (SSH settings, disk encryption) is offered
 
 With several monitors a picker lets you choose which one to watch and control. Send my clipboard and Get PC clipboard
 move plain text between your browser and the PC. The frame rate and quality you choose are ceilings: Helm lowers them by
-itself while the connection is slow and raises them again when it recovers. These features run on Windows and, since
-1.0.14, on macOS (no multi-monitor picker there yet); neither has been tried on real hardware, see
-docs/WINDOWS-TEST-CHECKLIST.md.
-
-Since 1.0.15 the number of frames in flight is no longer fixed at two: it grows with the connection's round trip, so a
-distant link is no longer capped near 5 frames per second, and Helm slows down only when a queue builds up.
+itself while the connection is slow and raises them again when it recovers. These features run only on Windows and have
+not yet been tried on real hardware; see docs/WINDOWS-TEST-CHECKLIST.md.
 
 Since 0.11.0 the viewer acknowledges every frame it draws, and the PC never has more than two frames in flight, so a slow
 link can no longer build up a queue of stale frames. Helm now measures the real round trip to your browser (not the local
@@ -291,12 +280,7 @@ backups, updating this server, and the sign-in and account settings.
 Hardware/OS inventory is collected from each online PC daily, stored on the server and shown on the device Overview (*Collect full inventory* refreshes). *Reports -> Hardware inventory* exports CSV.
 
 ## macOS agent (new, untested on real hardware)
-See `docs/MACOS.md`. Add a PC -> macOS gives a personalised script or a .pkg plus `helm-enroll.conf`. Download the
-enrollment file first, then open the package; without it the package installs but nothing enrolls (it now says so on the
-Mac). The package also installs a menu-bar icon that opens a status window, and **Remote screen** (needs Screen Recording
-and Accessibility allowed for Helm once, System Settings -> Privacy & Security). Without ClamAV, scans use Gatekeeper and
-XProtect on apps and installers. Wake-on-LAN works from sleep only, and wired is dependable where Wi-Fi often is not.
-There is no RDP on a Mac. iOS is not supported (it would need an Apple MDM push certificate).
+See `docs/MACOS.md`. Add a PC -> macOS gives a personalised script or a .pkg plus `helm-enroll.conf`.
 
 ## Antivirus false positives
 See `docs/ANTIVIRUS.md`.
@@ -309,8 +293,7 @@ Toggle in the top bar; follows the system setting until you choose.
 *Tools → Open RDP tunnel* opens a single-use listener on the Pi (ports 33890-33899, default bind `127.0.0.1`).
 To use it from your own machine either start the server with `-rdp-bind <Pi tailscale IP>` and point `mstsc` at
 `<that IP>:<port>`, or `ssh -L 3389:127.0.0.1:<port> pi@pi` and connect to `localhost`. The agent only ever forwards to the
-PC's own RDP port. Windows Home cannot host RDP – use the in-browser screen there. After opening the tunnel,
-**Download .rdp file** gives a ready file for Windows Remote Desktop; it is the fastest way to work on a PC.
+PC's own RDP port. Windows Home cannot host RDP – use the in-browser screen there.
 
 ## Security notes
 

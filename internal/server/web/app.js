@@ -365,8 +365,21 @@ const tagNodes = tags => (tags || []).map(t => h('span', { class: 'tag' }, t));
 
 // ---------- theme (light / dark) ----------
 const currentTheme = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-function setTheme(t) { store.set('theme', t); helmApplyLook(); }
-function setLook(patch) { store.set('look', Object.assign({}, store.get('look', {}), patch)); helmApplyLook(); }
+// The look is kept in this browser (so it applies before sign-in) and mirrored to the account, so it follows you to other devices.
+let lookSaveTimer = 0;
+function syncLook() {
+  clearTimeout(lookSaveTimer);
+  lookSaveTimer = setTimeout(() => { if (S.csrf) api('PUT', '/api/prefs', { look: helmLook() }).catch(() => { /* the local copy still applies */ }); }, 600);
+}
+function setTheme(t) { store.set('theme', t); helmApplyLook(); syncLook(); }
+function setLook(patch) { store.set('look', Object.assign({}, store.get('look', {}), patch)); helmApplyLook(); syncLook(); }
+function applyWholeLook(l) { store.set('theme', l.mode); store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav }); helmApplyLook(); syncLook(); }
+// After sign-in, adopt the look saved on the account (if any).
+function adoptSavedLook(p) {
+  const l = p && p.look; if (!l || typeof l !== 'object') return;
+  if (['dark', 'light', 'system'].includes(l.mode)) store.set('theme', l.mode);
+  store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav }); helmApplyLook();
+}
 function themeButton() {
   const b = h('button', { class: 'iconbtn', type: 'button' });
   const draw = () => { clear(b).append(icon(currentTheme() === 'dark' ? 'sun' : 'moon')); b.title = currentTheme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', b.title); };
@@ -683,6 +696,7 @@ async function boot() {
 }
 function boot2() {
   navigate();
+  loadPrefs();
   api('GET', '/api/maker-logos').then(m => { S.makerLogos = m || {}; if (Object.keys(S.makerLogos).length && !S.logosPainted) { S.logosPainted = true; navigate(); } }).catch(() => { });
   if (!S.version) api('GET', '/api/info').then(i => { S.version = i.version || ''; const v = $('#ver'); if (i.brand) { S.brand = i.brand; paintBrand(); }
     if (v && S.version) { v.textContent = 'v' + S.version; if (unseenVersion()) v.append(h('i', { id: 'verdot', class: 'verdot' })); } maybeShowWhatsNew(); }).catch(() => { /* optional */ });
