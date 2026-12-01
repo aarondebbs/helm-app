@@ -1,6 +1,10 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.2.0', date: '2026-12-01', title: 'Alerts on your phone', new: [
+    'Settings > Alerts > Phone notifications turns on lock-screen alerts for this phone or browser. They are the same alerts Telegram and e-mail get, delivered with the screen off. It works from the installed app (Add to Home Screen); on an iPhone it only works from the Home Screen app.',
+    'A Send a test button shows how an alert will look on the device, and Turn off removes it.',
+  ] },
   { v: '1.1.0', date: '2026-12-01', title: 'A livelier Updates page, agent settings per PC, more colours', new: [
     'Settings > Updates is rebuilt: a status card that says whether you are up to date, how long ago Helm checked, how many PCs already run the latest agent (with the ones still waiting), the agent builds ready to roll out, and a version timeline with the log of each release.',
     'Each PC has an Agent settings panel (PC > Plan & modules). It holds the tray icon, Request support button and support contact. Changes reach the PC right away when it is online.',

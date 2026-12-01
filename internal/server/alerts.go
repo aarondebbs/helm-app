@@ -45,6 +45,7 @@ func sendTelegram(ctx context.Context, token, chat, text string) error {
 // notify sends a message to every configured channel (Telegram, e-mail). It never blocks the caller.
 func (s *Server) notify(text string) {
 	set := s.db.settings()
+	s.pushAll(text)
 	if set.Telegram.Enabled && set.Telegram.Token != "" && set.Telegram.ChatID != "" {
 		s.wg.Add(1)
 		go func() {

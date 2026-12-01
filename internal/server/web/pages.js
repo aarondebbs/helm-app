@@ -698,9 +698,10 @@ async function viewSettings() {
     by['Theme'] = appearancePanel();
     if (S.role !== 'viewer') { by['Branding'] = brandPanel(); by['Maker logos'] = makerLogosPanel(); }
     by['Patch window'] = patchWindowPanel();
+    by['Phone notifications'] = pushPanel();
     const groups = [['look', 'Look', 'Theme, density, branding', ['Theme', 'Branding', 'Maker logos']],
       ['updates', 'Updates', 'Versions and patching', ['Updates', 'Patch window']],
-      ['alerts', 'Alerts', 'Rules, thresholds, Telegram, e-mail', ['Alert rules', 'Thresholds', 'Telegram notifications', 'E-mail notifications']],
+      ['alerts', 'Alerts', 'Rules, thresholds, phone, Telegram, e-mail', ['Alert rules', 'Thresholds', 'Phone notifications', 'Telegram notifications', 'E-mail notifications']],
       ['scanning', 'Scanning', 'Vulnerability database', ['Vulnerability scanning']],
       ['signin', 'Sign-in', 'Google', ['Google sign-in']],
       ['backups', 'Backups and health', 'Restore points, self-check', ['Backups and health']]];
@@ -929,6 +930,43 @@ function relBody(x) {
   if (e) return changeBlock(e, 'h4');
   const notes = (x.notes || '').replace(/\*\*Full Changelog\*\*:.*$/m, '').trim();
   return h('pre', { class: 'relnotes' }, notes || 'No release log was written for this version.');
+}
+
+// Phone notifications: this browser or the installed app asks for alerts, delivered with the screen off.
+function pushPanel() {
+  const box = h('div', { class: 'stack' }, h('span', { class: 'spinner' }));
+  const u8 = (b) => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const label = () => (ios ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'Browser') + ' · ' + new Date().toLocaleDateString();
+  const draw = async () => {
+    const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    if (!supported) {
+      clear(box).append(h('div', { class: 'notice warn' }, ios && !standalone ? 'On an iPhone or iPad, add Helm to the Home Screen first (Share, then Add to Home Screen), open it from there, and come back to this page.' : 'This browser cannot receive notifications. Use a current Chrome, Edge, Firefox or Safari, over https.'));
+      return;
+    }
+    let reg, sub = null, st = { devices: 0, here: false };
+    try { reg = await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription(); st = await api('GET', '/api/push/status' + (sub ? '?endpoint=' + encodeURIComponent(sub.endpoint) : '')); } catch (e) { clear(box).append(h('div', { class: 'notice bad' }, e.message)); return; }
+    const denied = Notification.permission === 'denied', on = !!sub && st.here;
+    clear(box).append(
+      h('div', { class: 'updsetrow', style: { borderTop: 0, paddingTop: 0 } },
+        h('div', null, h('b', null, on ? 'Notifications are on for this device' : 'Notifications are off for this device'),
+          h('div', { class: 'muted small-text' }, denied ? 'The browser has blocked notifications for this site. Allow them in the site settings, then try again.' : 'New alerts appear on the lock screen, the same ones Telegram and e-mail get. ' + (st.devices ? st.devices + ' device' + (st.devices === 1 ? '' : 's') + ' of yours receive them.' : ''))),
+        on ? null : actionButton('Turn on', async () => {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') throw new Error('Notifications were not allowed.');
+          const key = (await api('GET', '/api/push/key')).key;
+          const s2 = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+          const j = s2.toJSON();
+          await api('POST', '/api/push/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, label: label() });
+          toast('Notifications are on for this device.', 'ok'); draw();
+        }, 'primary')),
+      on ? h('div', { class: 'row' },
+        actionButton('Send a test', async () => { const r = await api('POST', '/api/push/test', {}); toast('Test sent to ' + r.sent + ' device' + (r.sent === 1 ? '' : 's') + '.', 'ok'); }),
+        actionButton('Turn off', async () => { await api('POST', '/api/push/unsubscribe', { endpoint: sub.endpoint }); try { await sub.unsubscribe(); } catch (e) { /* already gone */ } toast('Notifications are off for this device.', 'ok'); draw(); }, 'danger')) : null,
+      ios && !standalone ? h('div', { class: 'notice' }, 'On an iPhone or iPad, notifications only work from the app on the Home Screen (Share, then Add to Home Screen).') : null);
+  };
+  draw();
+  return panel('Phone notifications', 'Alerts on your phone, even with the screen off', null, box);
 }
 
 // Logos you upload for PC makers and systems. Helm does not ship any: use the files the makers publish for this.

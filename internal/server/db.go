@@ -202,6 +202,7 @@ type dbData struct {
 	Tasks      []TaskRec                             `json:"tasks,omitempty"`    // finished tasks of the last week
 	Patched    map[string]string                     `json:"patched,omitempty"`  // device id -> date (YYYY-MM-DD) of its last window run
 	Chat       map[string][]ChatMsg                  `json:"chat,omitempty"`     // device id -> conversation (kept 30 days)
+	Push       PushState                             `json:"push,omitempty"`     // phone notifications (Web Push)
 }
 
 // AcceptRec records a finding the administrator has chosen to live with.
