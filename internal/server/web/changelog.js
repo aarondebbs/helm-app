@@ -1,6 +1,11 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.32', date: '2026-12-01', title: 'Uptime on every PC, a command bar and a clearer Alerts page', new: [
+    'Each PC\'s Overview now opens with its last 30 days of uptime and a Suggested fixes list built from what Helm knows: offline, low disk space, high memory or processor use, serious findings, no scan yet, or dropping out often. Each fix has a button to the right place.',
+    'Press Ctrl K (Cmd K on a Mac, or / outside a field) to open the command bar: jump to any PC or page, or run an action such as Scan all PCs or switching to dark mode.',
+    'The Alerts page has summary figures, a filter by level, Acknowledge all, the PC\'s 30-day strip on each alert, and the same layout as Home.',
+  ] },
   { v: '1.0.31', date: '2026-12-01', title: 'A fully customizable Home', new: [
     'Keep several dashboards on Home, each with its own name and widgets, and switch between them with tabs. Customize can add, rename, duplicate and delete them.',
     'Drag a widget row to move it. The arrow buttons still work, and each widget can now be one third, half, two thirds or the full width, and fit its content, be short and scroll, or be tall.',
