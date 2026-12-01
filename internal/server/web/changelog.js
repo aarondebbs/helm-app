@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.2.2', date: '2026-12-02', title: 'Phone screen fixes', improved: [
+    'On a phone the PC page, side menu and drawers now start below the status bar instead of being cut off at the top.',
+  ] },
   { v: '1.2.1', date: '2026-12-01', title: 'Live vitals on every PC', new: [
     'The top of each PC page now shows processor, memory, each drive and uptime as meters that turn amber and red as they fill up.',
     'Macs now show the Remote screen tab, and Open in Helm Viewer works on them. The Mac needs Screen Recording and Accessibility permission for Helm.',
