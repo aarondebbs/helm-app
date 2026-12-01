@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.35', date: '2026-12-01', title: 'Open in Helm Viewer is easier to get working', improved: [
+    'If Open in Helm Viewer seems to do nothing, the console now shows an Open Helm Viewer link you can click yourself, a Copy link button, and a two-step check (Win+R, helm://test) that tells you whether the problem is the browser or the install.',
+  ] },
   { v: '1.0.34', date: '2026-12-01', title: 'Built for the phone, and three more look options', new: [
     'On a phone, PC names now have room to read, the key-number tiles sit apart with a gap, filters scroll sideways instead of wrapping, and the Settings sections scroll in one row.',
     'Tapping the search box on a phone opens the command bar full screen, so you can jump to a PC or page, or run an action, with the keyboard up.',
