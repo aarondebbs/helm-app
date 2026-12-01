@@ -247,7 +247,9 @@ var (
 func main() {
 	pSetDPIAware.Call()
 	exe, _ := os.Executable()
-	registerProtocol(exe)
+	if !installedCopy(exe) {
+		registerProtocol(exe) // a copy run from anywhere else registers itself for this user
+	}
 
 	if len(os.Args) < 2 || !strings.HasPrefix(strings.ToLower(os.Args[1]), "helm:") {
 		box("Helm Viewer is ready.\n\nOpen a PC in the Helm console, go to its Remote screen tab and choose “Open in Helm Viewer”.", "Helm Viewer", 0x40)
@@ -278,6 +280,18 @@ func main() {
 	if hook != 0 {
 		pUnhook.Call(hook)
 	}
+}
+
+// installedCopy reports whether the program runs from Program Files, where the installer owns the helm:// registration
+// (and removes it again on uninstall).
+func installedCopy(exe string) bool {
+	low := strings.ToLower(exe)
+	for _, v := range []string{"ProgramFiles", "ProgramW6432"} {
+		if p := strings.ToLower(os.Getenv(v)); p != "" && strings.HasPrefix(low, p+`\`) {
+			return true
+		}
+	}
+	return false
 }
 
 func box(text, title string, flags uintptr) {

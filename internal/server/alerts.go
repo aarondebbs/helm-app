@@ -185,6 +185,7 @@ func (s *Server) evalAlerts() {
 			active = append(active, c)
 		}
 	}
+	active = append(active, s.customConditions(time.Now())...)
 	keys := map[string]bool{}
 	for _, c := range active {
 		keys[c.key] = true
@@ -219,6 +220,10 @@ func (s *Server) evalAlerts() {
 		}
 	})
 	for _, a := range opened {
+		if a.Rule == RuleCustom {
+			s.notifyCustom(*a, "opened")
+			continue
+		}
 		msg := sevEmoji[a.Severity] + " " + a.Title
 		if a.Detail != "" {
 			msg += "\n" + a.Detail
@@ -226,6 +231,10 @@ func (s *Server) evalAlerts() {
 		s.notify("Helm: " + msg)
 	}
 	for _, a := range cleared {
+		if a.Rule == RuleCustom {
+			s.notifyCustom(a, "resolved")
+			continue
+		}
 		if a.Rule == RuleOffline || a.Rule == RuleDiskLow {
 			s.notify("Helm: ✅ Resolved: " + a.Title)
 		}

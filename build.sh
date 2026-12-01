@@ -53,6 +53,8 @@ done
 # Helm Viewer: the native remote-screen app for administrators (Windows; it also runs on Windows-on-ARM through emulation).
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w -X main.version=$VERSION" -o "$OUT/server-data/dist/Helm-Viewer.exe" ./cmd/helm-viewer
 sign_pe "$OUT/server-data/dist/Helm-Viewer.exe"
+installer/build-viewer-msi.sh "$VERSION" "$OUT/server-data/dist/Helm-Viewer.exe" "$OUT/server-data/dist/Helm-Viewer-Setup.msi"
+sign_pe "$OUT/server-data/dist/Helm-Viewer-Setup.msi"
 
 for arch in arm64 amd64; do
   GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION -X main.updatePubKey=$PUB" -o "$OUT/helm-server-linux-$arch" ./cmd/helm-server
@@ -90,7 +92,7 @@ REL="$OUT/release"; mkdir -p "$REL"
 cp "$OUT"/agent/helm-agent-* "$REL/"
 cp "$OUT"/helm-server-linux-* "$OUT"/helm-server-windows-*.exe "$REL/"
 cp deploy/windows/Install-HelmServer.ps1 "$REL/"
-cp "$OUT"/server-data/dist/{Helm-Agent.msi,Helm-Agent.template.msi,Helm-Viewer.exe,helm-agent.service,install-linux.sh,install-macos.sh,com.helm.agent.plist} "$REL/"
+cp "$OUT"/server-data/dist/{Helm-Agent.msi,Helm-Agent.template.msi,Helm-Viewer.exe,Helm-Viewer-Setup.msi,helm-agent.service,install-linux.sh,install-macos.sh,com.helm.agent.plist} "$REL/"
 cp "$OUT"/server-data/dist/*.deb "$REL/"
 for extra in "$OUT"/server-data/dist/*.pkg; do [[ -f $extra ]] && cp "$extra" "$REL/"; done
 "$OUT/helm-sign" manifest -key keys/release.key -version "$VERSION" -dir "$REL" -notes "${RELEASE_NOTES:-Helm $VERSION}"

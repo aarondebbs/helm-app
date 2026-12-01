@@ -304,6 +304,99 @@ function affectedDialog(x) {
     h('div', { class: 'stack', style: { gap: '6px' } }, x.devices.map(d => h('a', { href: '#/d/' + d.id + '/security', onclick: () => { document.querySelector('#modal-root .backdrop')?.remove(); } }, d.name)))));
 }
 
+
+// ---------- custom alert rules ----------
+const RULE_TEMPLATES = [
+  { label: 'CPU stuck high', r: { name: 'CPU stuck high', kind: 'metric', metric: 'cpu', op: '>', value: 90, forMin: 10, severity: 'warning' } },
+  { label: 'Low memory', r: { name: 'Low memory', kind: 'metric', metric: 'mem', op: '>', value: 90, forMin: 10, severity: 'warning' } },
+  { label: 'Disk almost full', r: { name: 'Disk almost full', kind: 'metric', metric: 'disk_free', op: '<', value: 10, forMin: 0, severity: 'critical' } },
+  { label: 'Not restarted in a month', r: { name: 'Not restarted in 30 days', kind: 'metric', metric: 'uptime_days', op: '>', value: 30, forMin: 0, severity: 'info' } },
+  { label: 'Server offline 5 minutes', r: { name: 'Server offline', kind: 'offline', minutes: 5, severity: 'critical' } },
+  { label: 'Print spooler stopped', r: { name: 'Print spooler stopped', kind: 'service', service: 'Spooler', severity: 'warning' } },
+  { label: 'Antivirus not installed', r: { name: 'Antivirus missing', kind: 'software', software: 'antivirus', present: false, severity: 'warning' } },
+];
+
+async function ruleDialog(rule) {
+  const isNew = !rule.id;
+  const r = Object.assign({ name: '', enabled: true, kind: 'metric', metric: 'cpu', op: '>', value: 90, forMin: 10, minutes: 30, software: '', present: false, service: '', target: { all: true }, severity: 'warning', telegram: true, webhook: '' }, rule);
+  const devs = await getDevices().catch(() => []);
+  const groups = [...new Set(devs.map(d => d.group).filter(Boolean))], tags = [...new Set(devs.flatMap(d => d.tags || []))];
+  const sel = (opts, val) => h('select', null, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(val) }, l)));
+  const name = h('input', { type: 'text', maxLength: 80, value: r.name, placeholder: 'e.g. Reception CPU stuck high' });
+  const kind = sel([['metric', 'A measurement goes over or under a limit'], ['offline', 'A PC has not been seen for a while'], ['software', 'A program is installed or missing'], ['service', 'A service is not running']], r.kind);
+  const metric = sel([['cpu', 'CPU use (%)'], ['mem', 'Memory use (%)'], ['disk_free', 'Free disk space (%)'], ['uptime_days', 'Days since last restart']], r.metric);
+  const op = sel([['>', 'goes above'], ['<', 'drops below']], r.op);
+  const value = h('input', { type: 'number', min: 0, step: 'any', value: r.value, style: { width: '6em' } });
+  const forMin = h('input', { type: 'number', min: 0, max: 1440, value: r.forMin, style: { width: '6em' } });
+  const minutes = h('input', { type: 'number', min: 1, value: r.minutes, style: { width: '6em' } });
+  const soft = h('input', { type: 'text', maxLength: 80, value: r.software, placeholder: 'part of the name, e.g. Chrome' });
+  const present = sel([['true', 'is installed'], ['false', 'is not installed']], String(!!r.present));
+  const service = h('input', { type: 'text', maxLength: 120, value: r.service, placeholder: 'service name, e.g. Spooler' });
+  const tkind = r.target.group ? 'group' : r.target.tag ? 'tag' : 'all';
+  const scope = sel([['all', 'All PCs'], ['group', 'One group'], ['tag', 'PCs with a tag']], tkind);
+  const scopeVal = h('input', { type: 'text', list: 'rulescopelist', value: r.target.group || r.target.tag || '', placeholder: 'name' });
+  const scopeList = h('datalist', { id: 'rulescopelist' });
+  const sev = sel([['info', 'Information'], ['warning', 'Warning'], ['critical', 'Critical']], r.severity);
+  const tg = h('input', { type: 'checkbox', checked: !!r.telegram });
+  const hook = h('input', { type: 'url', maxLength: 500, value: r.webhook || '', placeholder: 'https://hooks.slack.com/… (optional)' });
+  const secs = { metric: h('div', { class: 'row' }, metric, op, value, h('span', { class: 'muted' }, 'for'), forMin, h('span', { class: 'muted' }, 'min (0 = at once)')),
+    offline: h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Not seen for'), minutes, h('span', { class: 'muted' }, 'minutes')),
+    software: h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Alert when'), soft, present, h('span', { class: 'muted' }, '(from the last software scan)')),
+    service: h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Service'), service, h('span', { class: 'muted' }, 'is stopped or failed (checked every few minutes)')) };
+  const sync = () => {
+    for (const k in secs) secs[k].classList.toggle('hidden', k !== kind.value);
+    scopeVal.classList.toggle('hidden', scope.value === 'all');
+    scopeList.replaceChildren(...(scope.value === 'group' ? groups : tags).map(x => h('option', { value: x })));
+  };
+  kind.addEventListener('change', sync); scope.addEventListener('change', sync);
+  const fill = t => {
+    const x = Object.assign({}, r, t.r); name.value = x.name; kind.value = x.kind; metric.value = x.metric || 'cpu'; op.value = x.op || '>'; value.value = x.value ?? 90; forMin.value = x.forMin ?? 0;
+    minutes.value = x.minutes || 30; soft.value = x.software || ''; present.value = String(!!x.present); service.value = x.service || ''; sev.value = x.severity; sync();
+  };
+  const body = h('div', { class: 'stack' },
+    isNew ? h('div', null, h('div', { class: 'muted small-text', style: { marginBottom: '6px' } }, 'Start from an example'), h('div', { class: 'row tight' }, RULE_TEMPLATES.map(t => h('button', { type: 'button', class: 'small', onclick: () => fill(t) }, t.label)))) : null,
+    h('label', { class: 'field' }, h('span', null, 'Name'), name),
+    h('label', { class: 'field' }, h('span', null, 'Alert when'), kind), secs.metric, secs.offline, secs.software, secs.service,
+    h('div', { class: 'field' }, h('span', null, 'Applies to'), h('div', { class: 'row' }, scope, scopeVal, scopeList)),
+    h('label', { class: 'field' }, h('span', null, 'How serious'), sev),
+    h('label', { class: 'row tight' }, tg, ' Also send to Telegram and e-mail (when they are set up in Settings)'),
+    h('label', { class: 'field' }, h('span', null, 'Webhook (Slack, Teams, Discord or any address that accepts a JSON post)'), hook),
+    h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Every rule shows in the Alerts list. The alert closes by itself when the condition clears.'));
+  sync();
+  const ok = await modal(isNew ? 'New alert rule' : 'Edit alert rule', body, [{ label: 'Cancel', value: false }, { label: 'Save rule', value: true, cls: 'primary' }], { wide: true });
+  if (!ok) return false;
+  const target = scope.value === 'group' ? { group: scopeVal.value.trim() } : scope.value === 'tag' ? { tag: scopeVal.value.trim().toLowerCase() } : { all: true };
+  const out = { name: name.value, enabled: r.enabled, kind: kind.value, target, severity: sev.value, telegram: tg.checked, webhook: hook.value.trim() };
+  if (out.kind === 'metric') Object.assign(out, { metric: metric.value, op: op.value, value: Number(value.value), forMin: Number(forMin.value) || 0 });
+  if (out.kind === 'offline') out.minutes = Number(minutes.value);
+  if (out.kind === 'software') Object.assign(out, { software: soft.value, present: present.value === 'true' });
+  if (out.kind === 'service') out.service = service.value;
+  try { await api(isNew ? 'POST' : 'PUT', isNew ? '/api/alert-rules' : '/api/alert-rules/' + r.id, out); toast('Rule saved', 'ok'); return true; }
+  catch (e) { toast(e.message, 'bad'); return ruleDialog(Object.assign({}, rule, out)); }
+}
+
+function customRulesPanel(onChange) {
+  const host = h('div', { class: 'panel flush', style: { marginTop: '16px' } });
+  const load = async () => {
+    let rules;
+    try { rules = (await api('GET', '/api/alert-rules')).rules; } catch (e) { clear(host).append('Could not load rules: ' + e.message); return; }
+    const row = x => h('div', { class: 'finding', style: { gridTemplateColumns: '1fr auto' } },
+      h('div', null, h('div', { class: 'ft' }, x.name, ' ', sevBadge(x.severity), x.open ? h('span', { class: 'muted' }, '  · ' + x.open + ' open') : null),
+        h('div', { class: 'fd' }, x.summary + ' · ' + (x.target.group ? 'group ' + x.target.group : x.target.tag ? 'tag ' + x.target.tag : 'all PCs') + (x.webhook ? ' · webhook' : '') + (x.telegram ? ' · Telegram/e-mail' : '')),
+        x.enabled ? null : h('div', { class: 'muted small-text' }, 'Switched off')),
+      h('div', { class: 'row tight' },
+        actionButton(x.enabled ? 'Switch off' : 'Switch on', async () => { const { open, summary, created, ...body } = x; await api('PUT', '/api/alert-rules/' + x.id, Object.assign(body, { enabled: !x.enabled })); load(); onChange && onChange(); }, 'small'),
+        x.webhook || x.telegram ? actionButton('Send test', async () => { await api('POST', `/api/alert-rules/${x.id}/test`, {}); toast('Test message sent', 'ok'); }, 'small') : null,
+        h('button', { class: 'small', onclick: async () => { if (await ruleDialog(x)) { load(); onChange && onChange(); } } }, 'Edit'),
+        actionButton('Delete', async () => { if (await confirmDialog('Delete the rule "' + x.name + '"? Its open alerts close.', 'Delete', true)) { await api('DELETE', '/api/alert-rules/' + x.id); load(); onChange && onChange(); } }, 'small')));
+    clear(host).append(
+      h('div', { class: 'phead' }, h('h3', null, 'Your rules'), h('button', { class: 'primary small', onclick: async () => { if (await ruleDialog({})) { load(); onChange && onChange(); } } }, 'New rule')),
+      rules.length ? rules.map(row) : emptyState('🔔', 'No custom rules yet', 'Add a rule for what matters to you: a PC stuck at high CPU, a service that stopped, a program that should be installed. Start from an example or build your own.'));
+  };
+  load();
+  return host;
+}
+
 // ---------- alerts ----------
 route(/^\/alerts$/, viewAlerts);
 async function viewAlerts() {
@@ -311,6 +404,7 @@ async function viewAlerts() {
   shell('alerts', [pageHead('Alerts', 'Problems that need your attention', [h('a', { class: 'btn', href: '#/settings' }, 'Alert settings'),
     actionButton('Clear resolved', async () => { await api('POST', '/api/alerts/clear', {}); load(); })]), host]);
   const my = routeToken;
+  const rulesPanel = customRulesPanel(() => load());
   const load = async () => {
     let list;
     try { list = await api('GET', '/api/alerts'); } catch (e) { clear(host).append('Could not load: ' + e.message); return; }
@@ -326,7 +420,8 @@ async function viewAlerts() {
     clear(host).append(
       h('div', { class: 'panel flush' }, h('div', { class: 'phead' }, h('h3', null, 'Open'), h('span', { class: 'muted' }, String(open.length))),
         open.length ? open.map(row) : emptyState('🎉', 'All clear', 'No open alerts. Helm checks continuously and can message you on Telegram when something breaks.')),
-      done.length ? h('details', { class: 'panel flush fold', style: { marginTop: '16px' } }, h('summary', null, 'Resolved (' + done.length + ')'), done.slice(0, 100).map(row)) : null);
+      done.length ? h('details', { class: 'panel flush fold', style: { marginTop: '16px' } }, h('summary', null, 'Resolved (' + done.length + ')'), done.slice(0, 100).map(row)) : null,
+      rulesPanel);
   };
   load(); every(10000, load);
 }

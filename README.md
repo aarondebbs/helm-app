@@ -214,10 +214,13 @@ TLS on 465; plain port 25 works only without a password), a From address and up 
 e-mail*. Passwords are only sent over an encrypted connection. A new **Restart pending** rule raises an alert when a PC is
 waiting for a restart, and the PC's Overview shows a banner with a *Restart in 1 minute* button.
 
-**Helm Viewer** (Windows, `Helm-Viewer.exe`, downloaded from the Remote screen tab) is the native app for administrators. Run it once, then choose
+**Helm Viewer** (Windows; installer `Helm-Viewer-Setup.msi` or the portable `Helm-Viewer.exe`, both on the Remote screen tab) is the native app for administrators. Run it once, then choose
 **Open in Helm Viewer** on a PC's Remote screen tab: the console hands it a one-time ticket (30 seconds, single use, one PC) through a `helm://` link, so
 there is no second sign-in. It sends the Windows key, Alt+Tab and every other key as exact hardware scan codes, has full screen (Ctrl+Alt+Break),
 display switching, clipboard transfer and quality / frame-rate / half-size settings, and works against Windows and Mac PCs.
+**Custom alert rules** (Alerts page): your own rules on CPU / memory / free disk / days since restart (with a hold time), PC offline for N minutes, a program
+installed or missing, or a service not running. Each covers all PCs, a group or a tag, has a severity, and can also go to Telegram / e-mail and to a
+webhook (Slack, Teams, Discord or any JSON receiver; loopback and link-local addresses are refused).
 On the Remote screen tab you can drag a file onto the picture to send it to the PC (default: the shared Public Desktop).
 
 ## Chat with the person at a PC

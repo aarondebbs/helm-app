@@ -180,22 +180,23 @@ type SessionRec struct {
 }
 
 type dbData struct {
-	Settings  Settings             `json:"settings"`
-	Scripts   map[string]*Script   `json:"scripts"`
-	Schedules map[string]*Schedule `json:"schedules"`
-	Runs      []*Run               `json:"runs"`
-	Alerts    []*Alert             `json:"alerts"`
-	Scans     map[string]*Scan     `json:"scans"`
-	Packages  map[string]*Package  `json:"packages"`
-	Sessions  []*SessionRec        `json:"sessions"`
-	Seen      map[string]time.Time `json:"seen,omitempty"`
-	Inventory map[string]*InvRec   `json:"inventory,omitempty"`
-	AV        map[string]*AVRec    `json:"av,omitempty"`       // device id -> antivirus intelligence state
-	Accepted  map[string]AcceptRec `json:"accepted,omitempty"` // finding key -> accepted risk
-	NoFix     map[string]time.Time `json:"noFix,omitempty"`    // "deviceID|software" -> when an update was found to be unavailable
-	Tasks     []TaskRec            `json:"tasks,omitempty"`    // finished tasks of the last week
-	Patched   map[string]string    `json:"patched,omitempty"`  // device id -> date (YYYY-MM-DD) of its last window run
-	Chat      map[string][]ChatMsg `json:"chat,omitempty"`     // device id -> conversation (kept 30 days)
+	Settings   Settings             `json:"settings"`
+	Scripts    map[string]*Script   `json:"scripts"`
+	Schedules  map[string]*Schedule `json:"schedules"`
+	Runs       []*Run               `json:"runs"`
+	Alerts     []*Alert             `json:"alerts"`
+	AlertRules []*AlertRule         `json:"alertRules,omitempty"` // custom alert rules
+	Scans      map[string]*Scan     `json:"scans"`
+	Packages   map[string]*Package  `json:"packages"`
+	Sessions   []*SessionRec        `json:"sessions"`
+	Seen       map[string]time.Time `json:"seen,omitempty"`
+	Inventory  map[string]*InvRec   `json:"inventory,omitempty"`
+	AV         map[string]*AVRec    `json:"av,omitempty"`       // device id -> antivirus intelligence state
+	Accepted   map[string]AcceptRec `json:"accepted,omitempty"` // finding key -> accepted risk
+	NoFix      map[string]time.Time `json:"noFix,omitempty"`    // "deviceID|software" -> when an update was found to be unavailable
+	Tasks      []TaskRec            `json:"tasks,omitempty"`    // finished tasks of the last week
+	Patched    map[string]string    `json:"patched,omitempty"`  // device id -> date (YYYY-MM-DD) of its last window run
+	Chat       map[string][]ChatMsg `json:"chat,omitempty"`     // device id -> conversation (kept 30 days)
 }
 
 // AcceptRec records a finding the administrator has chosen to live with.
