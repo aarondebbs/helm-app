@@ -1,0 +1,30 @@
+name: viewer-mac
+# Builds Helm Viewer for Mac on request. It is separate from the release so that a problem here can never hold up a release.
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache: false }
+      - name: Build the viewer for both kinds of Mac
+        working-directory: cmd/helm-viewer-mac
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          VERSION="$(tr -d '[:space:]' < ../../VERSION)"
+          go mod tidy
+          mkdir -p ../../bin
+          for arch in arm64 amd64; do
+            GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-X main.version=$VERSION" -o ../../bin/helm-viewer-$arch .
+          done
+          lipo -create -output ../../bin/helm-viewer ../../bin/helm-viewer-arm64 ../../bin/helm-viewer-amd64
+      - name: Make the app
+        run: |
+          mkdir -p extra
+          installer/build-viewer-mac.sh "$(tr -d '[:space:]' < VERSION)" bin/helm-viewer extra/Helm-Viewer-macos.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: Helm-Viewer-macos, path: extra/Helm-Viewer-macos.zip }
