@@ -283,6 +283,7 @@ type macSession struct {
 	prev     []byte
 	soft     SoftRegions
 	changed  time.Time
+	mods     ModTracker // modifier keys held by the viewer (raw scan codes carry no flags)
 }
 
 func (s *macSession) handle(m InputMsg) {
@@ -340,6 +341,14 @@ func (s *macSession) handle(m InputMsg) {
 			return
 		}
 		s.io.send("%s %d %d", m.T, code, macFlags(m, false))
+	case "ks": // raw scan code from the native viewer
+		km, ok := s.mods.KeyMsg(m)
+		if !ok {
+			return
+		}
+		if code, ok := macKeys[km.Code]; ok {
+			s.io.send("%s %d %d", km.T, code, macFlags(km, s.mods.Shift))
+		}
 	case "txt":
 		if m.Text != "" {
 			s.io.send("txt %s", hex.EncodeToString([]byte(m.Text)))

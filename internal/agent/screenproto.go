@@ -87,6 +87,9 @@ type InputMsg struct {
 	Q     int     `json:"q,omitempty"`     // JPEG quality 20..90
 	FPS   int     `json:"fps,omitempty"`   // 1..15
 	Scale int     `json:"scale,omitempty"` // 1 or 2 (downscale divisor)
+	Scan  int     `json:"sc,omitempty"`    // "ks": a raw hardware scan code (native viewer)
+	Ext   bool    `json:"ex,omitempty"`    // "ks": extended-key flag
+	Up    bool    `json:"up,omitempty"`    // "ks": key released
 	N     int     `json:"n,omitempty"`     // "ack": the frame number the viewer has finished drawing
 	// "mon" selects monitor number B; "clipset" puts Text on the PC's clipboard; "clipget" asks for the PC's clipboard text.
 }
@@ -126,6 +129,64 @@ var jsScan = map[string]scanKey{
 	"PageUp": {0x49, true}, "ArrowLeft": {0x4B, true}, "ArrowRight": {0x4D, true}, "End": {0x4F, true},
 	"ArrowDown": {0x50, true}, "PageDown": {0x51, true}, "Insert": {0x52, true}, "Delete": {0x53, true},
 	"MetaLeft": {0x5B, true}, "MetaRight": {0x5C, true}, "ContextMenu": {0x5D, true},
+}
+
+var scanCodes = func() map[uint16]string {
+	m := make(map[uint16]string, len(jsScan))
+	for code, k := range jsScan {
+		key := k.Scan
+		if k.Ext {
+			key |= 0x100
+		}
+		m[key] = code
+	}
+	return m
+}()
+
+// CodeFromScan is the browser-style key name for a raw hardware scan code, the inverse of the table above. The native
+// viewer sends scan codes; platforms that identify keys by name (the Mac helper) translate them back with this.
+func CodeFromScan(scan int, ext bool) (string, bool) {
+	k := uint16(scan)
+	if ext {
+		k |= 0x100
+	}
+	c, ok := scanCodes[k]
+	return c, ok
+}
+
+// ModTracker follows which modifier keys the viewer is holding. Raw scan codes carry no modifier flags of their own, but
+// the Mac injects shortcuts as a key plus flags, so the helper keeps the state itself.
+type ModTracker struct{ Ctrl, Alt, Meta, Shift bool }
+
+// Apply records a modifier going down or up; other keys are ignored.
+func (t *ModTracker) Apply(code string, up bool) {
+	switch code {
+	case "ControlLeft", "ControlRight":
+		t.Ctrl = !up
+	case "AltLeft", "AltRight":
+		t.Alt = !up
+	case "MetaLeft", "MetaRight":
+		t.Meta = !up
+	case "ShiftLeft", "ShiftRight":
+		t.Shift = !up
+	}
+}
+
+// Reset releases everything, for when a viewer disappears with keys held.
+func (t *ModTracker) Reset() { *t = ModTracker{} }
+
+// KeyMsg builds the equivalent browser-style key event for a scan code, with the modifiers currently held.
+func (t *ModTracker) KeyMsg(m InputMsg) (InputMsg, bool) {
+	code, ok := CodeFromScan(m.Scan, m.Ext)
+	if !ok {
+		return InputMsg{}, false
+	}
+	t.Apply(code, m.Up)
+	typ := "kd"
+	if m.Up {
+		typ = "ku"
+	}
+	return InputMsg{T: typ, Code: code, Ctrl: t.Ctrl, Alt: t.Alt, Meta: t.Meta}, true
 }
 
 // KeyAction is what the helper should inject for a keyboard event.

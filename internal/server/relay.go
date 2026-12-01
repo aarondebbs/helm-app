@@ -58,6 +58,12 @@ func (s *Server) handleUIChannel(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, "device is offline or not approved")
 		return
 	}
+	s.serveChannel(w, r, kind, device, q.Get("viewOnly") == "1", q.Get("shell"))
+}
+
+// serveChannel pairs an operator's WebSocket (the browser, or the native viewer after a ticket check) with an agent data
+// channel and relays between them until either side ends.
+func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, device string, viewOnly bool, shell string) {
 	key := device + "/" + kind
 	if _, busy := activeSessions.LoadOrStore(key, struct{}{}); busy {
 		writeErr(w, 409, "a "+kind+" session is already open for this device")
@@ -74,10 +80,9 @@ func (s *Server) handleUIChannel(w http.ResponseWriter, r *http.Request) {
 	c.KeepAlive(25 * time.Second)
 	defer c.Close(ws.CloseNormal, "")
 
-	viewOnly := q.Get("viewOnly") == "1"
 	args := proto.OpenArgs{ViewOnly: viewOnly}
 	if kind == proto.KindTerminal {
-		args.Shell = q.Get("shell")
+		args.Shell = shell
 	}
 	sendStatus(c, "status", "contacting the PC (waiting for permission if someone is using it)…")
 	ac, err := s.hub.openChannel(device, kind, args, 80*time.Second)

@@ -345,6 +345,7 @@ type bitmapInfoHeader struct {
 type capturer struct {
 	perfGrab, perfEnc, perfN atomic.Int64 // nanoseconds spent capturing / encoding and frames counted, for the stats line
 	deskName                 string
+	held                     map[uint16]bool // scan codes the viewer is holding down, released if the session ends
 	deskH                    uintptr
 	w, h                     int // native screen size
 	sw, sh                   int // streamed size
@@ -545,6 +546,7 @@ func captureLoop(ctx context.Context, c *ws.Conn, in <-chan InputMsg, viewOnly b
 	cp := &capturer{scale: 1, force: true, flow: NewFlowControl()}
 	cp.ad.SetCeiling(30, 55)
 	defer cp.freeDIB()
+	defer cp.releaseHeld()
 	var sendMu sync.Mutex
 	cp.send = func(v any) { sendMu.Lock(); defer sendMu.Unlock(); _ = sendJSON(c, v) }
 
@@ -914,6 +916,35 @@ func typeRune(r rune) {
 	}
 }
 
+// key injects a scan-code key event and remembers which keys are down.
+func (cp *capturer) key(scan uint16, flags uint32) {
+	if cp.held == nil {
+		cp.held = map[uint16]bool{}
+	}
+	id := scan
+	if flags&0x1 != 0 {
+		id |= 0x100
+	}
+	if flags&0x2 != 0 {
+		delete(cp.held, id)
+	} else {
+		cp.held[id] = true
+	}
+	sendKey(scan, flags)
+}
+
+// releaseHeld lifts any key still down when the viewer goes away, so Alt or the Windows key cannot stay stuck on the PC.
+func (cp *capturer) releaseHeld() {
+	for id := range cp.held {
+		flags := uint32(0x8 | 0x2)
+		if id&0x100 != 0 {
+			flags |= 0x1
+		}
+		sendKey(id&0xFF, flags)
+	}
+	cp.held = nil
+}
+
 func (cp *capturer) handle(m InputMsg, viewOnly bool) {
 	switch m.T {
 	case "ack":
@@ -1029,7 +1060,19 @@ func (cp *capturer) handle(m InputMsg, viewOnly bool) {
 		if ka.Up {
 			flags |= 0x2
 		}
-		sendKey(ka.Scan, flags)
+		cp.key(ka.Scan, flags)
+	case "ks":
+		if m.Scan <= 0 || m.Scan > 0xFF {
+			return
+		}
+		flags := uint32(0x8)
+		if m.Ext {
+			flags |= 0x1
+		}
+		if m.Up {
+			flags |= 0x2
+		}
+		cp.key(uint16(m.Scan), flags)
 	case "txt":
 		for _, r := range m.Text {
 			typeRune(r)

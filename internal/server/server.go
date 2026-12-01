@@ -299,6 +299,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/packages/{id}", s.authed(s.handlePackageDelete, true))
 	mux.HandleFunc("POST /api/deploy", s.authed(s.handleDeploy, true))
 	mux.HandleFunc("GET /ws/ui", s.handleUIChannel)
+	mux.HandleFunc("POST /api/viewer-ticket", s.authed(s.handleViewerTicket, true))
+	mux.HandleFunc("GET /ws/viewer", s.handleViewerWS)
 
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 	sub, _ := fs.Sub(webFS, "web")
