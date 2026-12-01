@@ -30,10 +30,10 @@
     if (open) { close(); return; }
     if (!S.user) return; // not signed in
     const back = document.activeElement;
-    const input = h('input', { type: 'text', placeholder: 'Jump to a PC or page, or run an action', 'aria-label': 'Command bar', autocomplete: 'off', spellcheck: 'false' });
+    const input = h('input', { type: 'text', placeholder: matchMedia('(pointer: fine)').matches ? 'Jump to a PC or page, or run an action' : 'Search or run an action', 'aria-label': 'Command bar', autocomplete: 'off', spellcheck: 'false' });
     const list = h('div', { class: 'cmdlist', role: 'listbox' });
     const root = h('div', { class: 'cmdback', onmousedown: e => { if (e.target === root) close(); } },
-      h('div', { class: 'cmd', role: 'dialog', 'aria-label': 'Command bar' }, h('div', { class: 'cmdin' }, svg('svg', { viewBox: '0 0 24 24' }, svg('path', { d: ICON.search })), input, h('kbd', null, 'esc')), list,
+      h('div', { class: 'cmd', role: 'dialog', 'aria-label': 'Command bar' }, h('div', { class: 'cmdin' }, svg('svg', { viewBox: '0 0 24 24' }, svg('path', { d: ICON.search })), input, h('button', { type: 'button', class: 'cmdclose', onclick: () => close() }, matchMedia('(pointer: fine)').matches ? 'esc' : 'Close')), list,
         h('div', { class: 'cmdfoot muted small-text' }, h('span', null, '↑↓ to move'), h('span', null, 'Enter to open'))));
     document.body.append(root); requestAnimationFrame(() => root.classList.add('in'));
     open = { root, back }; document.addEventListener('keydown', open_keys, true);
@@ -64,5 +64,7 @@
     if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); show(); }
     else if (k === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('#modal-root > *')) { e.preventDefault(); show(); }
   });
+  // on a phone, tapping the search box opens the full-screen command bar instead of a tiny dropdown
+  document.addEventListener('focusin', e => { const t = e.target; if (t && t.matches && t.matches('.gsearch input') && matchMedia('(pointer: coarse)').matches) { t.blur(); show(); } });
   window.openCommandBar = show;
 })();

@@ -406,7 +406,7 @@ function applyWholeLook(l) { store.set('theme', l.mode); store.set('look', Objec
 function adoptSavedLook(p) {
   const l = p && p.look; if (!l || typeof l !== 'object') return;
   if (['dark', 'light', 'system'].includes(l.mode)) store.set('theme', l.mode);
-  store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav, motion: l.motion, status: l.status }); helmApplyLook();
+  store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav, motion: l.motion, status: l.status, text: l.text }); helmApplyLook();
 }
 function themeButton() {
   const b = h('button', { class: 'iconbtn', type: 'button' });
@@ -452,7 +452,7 @@ async function refreshAlertCount() {
 }
 
 function globalSearch() {
-  const input = h('input', { type: 'search', placeholder: 'Search PCs, tags, groups… (Ctrl K for more)', 'aria-label': 'Search' });
+  const input = h('input', { type: 'search', placeholder: matchMedia('(pointer: fine)').matches ? 'Search PCs, tags, groups… (Ctrl K for more)' : 'Search PCs or jump to a page', 'aria-label': 'Search' });
   const box = h('div', { class: 'gsearch' }, svg('svg', { viewBox: '0 0 24 24' }, svg('path', { d: ICON.search })), input);
   let results = null, items = [], idx = -1;
   const close = () => { if (results) { results.remove(); results = null; } items = []; idx = -1; };
