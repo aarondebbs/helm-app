@@ -614,3 +614,18 @@ html[data-text] .inbox { height: calc((100vh - 230px) / var(--z, 1)); }
 .updsetrow button { white-space: nowrap; flex: none; }
 
 .oslabel { display: inline-flex; align-items: center; gap: 7px; } .oslogo { height: 16px; width: auto; max-width: 28px; object-fit: contain; } .osemoji { font-size: 15px; line-height: 1; }
+
+/* PC overview vitals */
+.ocol { display: flex; flex-direction: column; gap: 16px; }
+.meters { display: flex; flex-wrap: wrap; gap: 12px; }
+.meter { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); min-width: 0; flex: 1 1 170px; }
+.mlabel { font-size: 13px; color: var(--muted); } .mval { font-size: 26px; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.mbar { height: 6px; border-radius: 99px; background: var(--panel2); overflow: hidden; } .mbar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); animation: updgrow .9s cubic-bezier(.2,.7,.2,1) both; transition: width .6s; }
+.meter.warn .mbar i { background: var(--sev-m); } .meter.bad .mbar i { background: var(--bad); } .meter.bad .mval { color: var(--bad); }
+.msub { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .mbar i { animation: none; transition: none; } }
+
+/* Installed app: keep the top bar below the status bar / notch (a later height rule had cancelled this). */
+@media (display-mode: standalone), (max-width: 900px) {
+  .topbar { box-sizing: border-box; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); }
+}

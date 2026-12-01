@@ -1,6 +1,13 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.2.1', date: '2026-12-01', title: 'Live vitals on every PC', new: [
+    'The top of each PC page now shows processor, memory, each drive and uptime as meters that turn amber and red as they fill up.',
+  ], improved: [
+    'Installer tabs show the Windows, Mac and Linux logos.',
+    'The top bar no longer slides under the status bar when Helm is installed on a phone.',
+    'The Status list no longer repeats the numbers the meters already show.',
+  ] },
   { v: '1.2.0', date: '2026-12-01', title: 'Alerts on your phone', new: [
     'Settings > Alerts > Phone notifications turns on lock-screen alerts for this phone or browser. They are the same alerts Telegram and e-mail get, delivered with the screen off. It works from the installed app (Add to Home Screen); on an iPhone it only works from the Home Screen app.',
     'A Send a test button shows how an alert will look on the device, and Turn off removes it.',
