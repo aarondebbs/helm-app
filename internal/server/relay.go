@@ -94,6 +94,9 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, devi
 	}
 	defer ac.Close(ws.CloseNormal, "")
 	ac.SetIdleTimeout(2 * time.Minute)
+	// A burst of screen change (dragging windows around) makes one very large frame; the 1 MB default
+	// dropped the whole session on those, so allow what the agent is allowed to send.
+	ac.SetReadLimit(32 << 20)
 	started := time.Now()
 	s.record(r, kind+"_start", device, fmt.Sprintf("viewOnly=%v", viewOnly))
 	recID := s.sessionStart(r, device, kind, viewOnly)
@@ -103,21 +106,23 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, devi
 	}()
 	sendStatus(c, "status", "connected")
 
-	done := make(chan struct{}, 2)
+	done := make(chan string, 2)
 	go func() { // agent -> browser
-		defer func() { done <- struct{}{} }()
+		why := "The PC ended the session. Someone may have clicked the red banner on it, or the PC restarted, went to sleep or lost its connection."
+		defer func() { done <- why }()
 		for {
 			op, d, err := ac.ReadMessage()
 			if err != nil {
 				return
 			}
 			if c.WriteMessage(op, d) != nil {
+				why = ""
 				return
 			}
 		}
 	}()
 	go func() { // browser -> agent
-		defer func() { done <- struct{}{} }()
+		defer func() { done <- "" }()
 		for {
 			op, d, err := c.ReadMessage()
 			if err != nil {
@@ -134,7 +139,10 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, devi
 			}
 		}
 	}()
-	<-done
+	// Tell the person why it ended when the PC's side did; otherwise the viewer only sees a bare "closed (1000)".
+	if why := <-done; why != "" {
+		sendStatus(c, "error", why)
+	}
 }
 
 // viewOnlyAllowed permits only display-tuning messages in view-only mode.

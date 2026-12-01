@@ -1,6 +1,10 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.0.36', date: '2026-12-01', title: 'Helm Viewer no longer drops when the screen changes a lot', fixed: [
+    'Moving many windows at once could produce a picture too big for the relay, which ended the session with Disconnected: ws: closed (1000). Large pictures now go through.',
+    'When the PC ends a session, the viewer now says so instead of a bare closed (1000).',
+  ] },
   { v: '1.0.35', date: '2026-12-01', title: 'Open in Helm Viewer is easier to get working', improved: [
     'If Open in Helm Viewer seems to do nothing, the console now shows an Open Helm Viewer link you can click yourself, a Copy link button, and a two-step check (Win+R, helm://test) that tells you whether the problem is the browser or the install.',
   ] },
