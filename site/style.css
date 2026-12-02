@@ -342,4 +342,8 @@ code{font-family:var(--mono)}
 .archive .release{grid-template-columns:1fr;border-top:0;padding-top:0}.archive .release h2,.archive .release .reldate,.archive .release h4,.archive .release ul{grid-column:1}
 .archive .release h2{font-size:1.6rem;margin-bottom:4px}.archive .release ul{margin-top:2px}
 .arch-js .archive .release{display:none}.arch-js .archive .release.on{display:block}
-@media(max-width:860px){.vers ul{max-height:none;flex-wrap:wrap}.vers a span{display:none}}
+@media(max-width:860px){.vers{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -4px;padding:6px 4px;border-bottom:1px solid var(--line)}.vers ul{max-height:none;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;border:0}.vers li{flex:none}.vers a{border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin:0}.vers a.on{border-color:var(--accent)}.vers a span{display:none}}
+.archhead{padding-top:44px;padding-bottom:4px}.archhead h1{font-size:clamp(2rem,4vw,2.6rem);margin:0 0 6px}.archhead p{margin:0;color:var(--text2)}
+.archive{padding-top:28px}.vers ul{color-scheme:dark;scrollbar-color:var(--line2) transparent}
+@media(max-width:860px){.archive{padding-top:16px}.vers{top:60px}}
+@media(max-width:860px){.docgrid.archive{grid-template-columns:minmax(0,1fr)}.vers{min-width:0;max-width:100%}}

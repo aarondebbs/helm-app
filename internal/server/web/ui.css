@@ -762,3 +762,15 @@ html[data-motion="off"] .stbar { animation: none; }
 .plantabs button.on { color: var(--text); border-bottom-color: var(--accent); }
 .plantabs button:disabled { opacity: .4; cursor: not-allowed; }
 .plangrid > * { margin: 0 !important; }
+
+/* sign-in on a phone: a slim header so the whole form fits above the keyboard */
+@media (max-width: 860px) {
+  .loginpage.split { min-height: 100vh; min-height: 100dvh; }
+  .loginart { padding: 16px 20px 14px; gap: 10px; }
+  .loginpitch h2 { font-size: 1.55rem; line-height: 1.1; margin: 0; max-width: none; }
+  .loginart .strip-login { display: none; }
+  .loginpage.split .login { width: calc(100% - 40px); padding: 22px 0 calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .loginpage.split .login h1 { font-size: 1.7rem; }
+  .loginpage.split .tagline { margin-bottom: 18px; }
+  .loginpage.split .themefloat { top: 12px; right: 14px; }
+}

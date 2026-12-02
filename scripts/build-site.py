@@ -356,7 +356,7 @@ def release(e, cls=''):
 new = pagehead("What's new", f'The latest release is {html.escape(entries[0]["v"])}. Each one is also on <a href="{REPO}/releases">GitHub</a>.')
 new += '<div class="wrap releases">' + release(entries[0], ' latest') + f'<p class="olderlink">Looking for an earlier version? <a href="archive.html">Browse the archive of all {len(entries)} releases</a>.</p></div>\n'
 side = ''.join(f'<li><a href="#v{html.escape(e["v"])}"><b>{html.escape(e["v"])}</b><span>{html.escape(e["title"])}</span></a></li>' for e in entries)
-archive = pagehead('Archive', 'Every Helm release. Pick a version on the left to read what changed in it.')
+archive = '<div class="wrap archhead"><h1>Archive</h1><p>Every Helm release. Pick a version to read what changed in it.</p></div>'
 archive += f'<div class="wrap docgrid archive"><nav class="toc vers" aria-label="Versions"><ul>{side}</ul></nav><div class="archmain">' + ''.join(release(e) for e in entries) + '</div></div>\n'
 
 out = {
