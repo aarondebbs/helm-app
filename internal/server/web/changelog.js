@@ -1,6 +1,11 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.4.0', date: '2026-12-02', title: 'Windows server installer', new: [
+    'The Windows server now has a normal installer, Helm-Server.msi. It sets up the service, then Start menu > Helm > Helm server setup creates the administrator. No PowerShell needed.',
+  ], improved: [
+    'Release notes on GitHub now include the Improved list.',
+  ] },
   { v: '1.3.0', date: '2026-12-02', title: 'App store', new: [
     'Software now opens on an App store: about 65 common apps with their real logos, grouped by category. Tick as many as you like and install or remove them on any PCs, a group or a tag.',
     'Search everything finds any app in winget (Windows) or Homebrew (Mac) and installs it the same way.',

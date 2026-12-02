@@ -87,15 +87,20 @@ installer/build-msi.sh "$VERSION" "$OUT/agent/helm-agent-windows-amd64.exe" "$OU
 
 sign_pe "$OUT/server-data/dist/Helm-Agent.msi"; sign_pe "$OUT/server-data/dist/Helm-Agent.template.msi"
 
+# Windows server installer (also runs on Windows-on-ARM through emulation, so it carries the x64 server).
+mkdir -p "$OUT/installers"
+installer/build-server-msi.sh "$VERSION" "$OUT/helm-server-windows-amd64.exe" "$OUT/installers/Helm-Server.msi"
+sign_pe "$OUT/installers/Helm-Server.msi"
+
 # ---- GitHub release bundle: everything the cloud updater needs, signed with the release key ----
 REL="$OUT/release"; mkdir -p "$REL"
 cp "$OUT"/agent/helm-agent-* "$REL/"
 cp "$OUT"/helm-server-linux-* "$OUT"/helm-server-windows-*.exe "$REL/"
-cp deploy/windows/Install-HelmServer.ps1 "$REL/"
+cp deploy/windows/Install-HelmServer.ps1 "$OUT/installers/Helm-Server.msi" "$REL/"
 cp "$OUT"/server-data/dist/{Helm-Agent.msi,Helm-Agent.template.msi,Helm-Viewer.exe,Helm-Viewer-Setup.msi,helm-agent.service,install-linux.sh,install-macos.sh,com.helm.agent.plist} "$REL/"
 cp "$OUT"/server-data/dist/*.deb "$REL/"
 for extra in "$OUT"/server-data/dist/*.pkg; do [[ -f $extra ]] && cp "$extra" "$REL/"; done
 "$OUT/helm-sign" manifest -key keys/release.key -version "$VERSION" -dir "$REL" -notes "${RELEASE_NOTES:-Helm $VERSION}"
 
-( cd "$OUT" && sha256sum helm-server-linux-* agent/* server-data/dist/*.deb server-data/dist/Helm-Agent.msi > SHA256SUMS )
+( cd "$OUT" && sha256sum helm-server-linux-* agent/* server-data/dist/*.deb server-data/dist/Helm-Agent.msi installers/Helm-Server.msi > SHA256SUMS )
 echo; echo "Done. Version $VERSION, update public key $PUB"; ls -la "$OUT" "$OUT/server-data/releases"/*

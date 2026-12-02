@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!--
+    Helm server installer for Windows 10 / 11 and Windows Server 2012 R2 or newer.
+    Installs helm-server.exe to C:\Program Files\Helm Server, registers the HelmServer service (starts at boot,
+    restarts itself, runs as LocalService, listens on 127.0.0.1:8787 only) and adds a Start-menu item
+    "Helm server setup" that creates the administrator on first run. Data lives in C:\ProgramData\Helm
+    and is kept when the program is uninstalled.
+    Build variables: -D VERSION=x.y.z  -D ServerExe=path\to\helm-server.exe
+  -->
+  <Product Id="*" Name="Helm Server" Language="1033" Version="$(var.VERSION)" Manufacturer="Helm"
+           UpgradeCode="8C2E5B71-4D3A-4F86-B0E9-6A7D1C93F2A4">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
+             Description="Helm management server and web console" Comments="Runs as a Windows service named HelmServer" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Helm Server is already installed." />
+    <Media Id="1" Cabinet="helmsrv.cab" EmbedCab="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Helm Server" />
+      </Directory>
+      <Directory Id="CommonAppDataFolder">
+        <Directory Id="DATADIR" Name="Helm" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="MENUDIR" Name="Helm" />
+      </Directory>
+    </Directory>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="ServerExe" Guid="5D8A3F20-7B41-4C69-A2E5-0F9B6C1D8E73" Win64="yes">
+        <File Id="HelmServerExe" Name="helm-server.exe" Source="$(var.ServerExe)" KeyPath="yes" />
+        <ServiceInstall Id="HelmServerSvc" Name="HelmServer" DisplayName="Helm server"
+                        Description="Helm management server: web console and agent hub."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="NT AUTHORITY\LocalService"
+                        Arguments="serve -listen 127.0.0.1:8787 -update-repo aarondebbs/helm-app" Vital="yes" />
+        <ServiceControl Id="HelmServerCtl" Name="HelmServer" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="DATADIR">
+      <Component Id="DataDir" Guid="9B4C7E15-2A60-4D83-8F1B-3E5A9D0C6B28" Win64="yes">
+        <CreateFolder />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Helm\Server" Name="ProductCode" Type="string" Value="[ProductCode]" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="MENUDIR">
+      <Component Id="MenuSetup" Guid="2E7F1A94-6C03-4B58-9D2A-8B4E0F5C3A61" Win64="yes">
+        <Shortcut Id="SetupShortcut" Name="Helm server setup" Description="Create the administrator and finish setting up Helm"
+                  Target="[INSTALLDIR]helm-server.exe" Arguments="setup" WorkingDirectory="INSTALLDIR" Advertise="no" />
+        <RemoveFolder Id="RemoveMenuDir" On="uninstall" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Helm\Server" Name="MenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Title="Helm Server" Level="1">
+      <ComponentRef Id="ServerExe" />
+      <ComponentRef Id="DataDir" />
+      <ComponentRef Id="MenuSetup" />
+    </Feature>
+  </Product>
+</Wix>
