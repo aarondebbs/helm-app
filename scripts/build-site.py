@@ -87,17 +87,17 @@ for i, sc in enumerate(scores):
 cells = '\n          '.join(cells)
 
 home = f'''<section class="hero" id="top">
-  <div class="wrap herogrid">
-    <div class="herotext">
-      <h1>Every PC, one calm screen.</h1>
-      <p class="lead">Helm is a small agent and a web console you host yourself. See every Windows PC, Mac and Linux machine you look after, fix problems from a browser or your phone, and keep them patched and safe.</p>
-      <div class="cta">
-        <a class="btn primary" href="download.html">Download Helm</a>
-        <a class="btn" href="features.html">See what it does</a>
-      </div>
-      <p class="fine">Free and open source under the GPL. Runs on a Raspberry Pi.</p>
+  <div class="wrap herocenter">
+    <h1><span class="ln"><span>Every PC,</span></span> <span class="ln"><span>one calm screen.</span></span></h1>
+    <p class="lead rise">Helm is a small agent and a web console you host yourself. See every Windows PC, Mac and Linux machine you look after, fix problems from a browser or your phone, and keep them patched and safe.</p>
+    <div class="cta rise">
+      <a class="btn primary big" href="download.html">Download Helm</a>
+      <a class="btn big" href="features.html">See what it does</a>
     </div>
-    <div class="fleet" role="img" aria-label="A map of 32 PCs, each shown as a square with its security score. Two are offline and hatched.">
+    <p class="fine rise">Free and open source under the GPL. Runs on a Raspberry Pi.</p>
+  </div>
+  <div class="wrap">
+    <div class="fleet wide" role="img" aria-label="A map of 32 PCs, each shown as a square with its security score. Two are offline and hatched.">
       <div class="cells" aria-hidden="true">
           {cells}
       </div>
@@ -121,16 +121,6 @@ home = f'''<section class="hero" id="top">
     <div><h2>Manage every machine</h2><p>Live CPU, memory and disk for each PC. Windows Update and winget, power actions, scripts, schedules and patch windows. Remote screen, terminal and files open right in your browser.</p></div>
     <div><h2>Keep protection running</h2><p>Helm drives the antivirus a PC already has: Microsoft Defender, ClamAV or XProtect. It installs one where it is missing and keeps definitions fresh. Helm ships no signature database of its own.</p></div>
     <div><h2>Contain a problem fast</h2><p>Process, network and start-up telemetry flags suspicious programs. Cut a PC off from the network in one click. The isolation lifts itself after the time you choose.</p></div>
-  </div>
-</section>
-
-<section class="tryit">
-  <div class="wrap">
-    <h2>Try it</h2>
-    <p class="sublead">A small working copy of the console. Click a PC, fix a finding, install some apps. It runs in your browser with made-up data.</p>
-    <div id="demo" class="demo" aria-label="Interactive demo of the Helm console">
-      <noscript><img src="img/home.png" width="1440" height="900" alt="The Helm home screen."></noscript>
-    </div>
   </div>
 </section>
 
@@ -211,7 +201,7 @@ features += '''<section class="story" id="story">
 features += '''<section class="motion">
   <div class="wrap">
     <h2>See it in motion</h2>
-    <p class="sublead">Short clips recorded from the interactive demo on the <a href="index.html#demo">home page</a>. The data is made up.</p>
+    <p class="sublead">Short clips of a simulated console. The data is made up.</p>
     <div class="clips">
       <figure class="clip"><video muted loop playsinline preload="none" poster="video/fleet.jpg" aria-label="Opening PCs and clearing temporary files from the suggested fix"><source src="video/fleet.mp4" type="video/mp4"></video><figcaption>Open a PC, see its vitals, clear temp files with one click</figcaption></figure>
       <figure class="clip"><video muted loop playsinline preload="none" poster="video/security.jpg" aria-label="Fixing four security findings and watching the fleet score rise"><source src="video/security.mp4" type="video/mp4"></video><figcaption>Fix findings and watch the fleet score climb</figcaption></figure>
@@ -374,5 +364,5 @@ out = {
  'whats-new.html': ("What's new: Helm", 'Every Helm release and what changed in it.', new),
 }
 for f, (t, d, b) in out.items():
-    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra='<script src="demo.js" defer></script>\n<script src="custom.js" defer></script>' if f == 'index.html' else ''))
+    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra='<script src="custom.js" defer></script>' if f == 'index.html' else ''))
 print('wrote', ', '.join(out), '-', len(entries), 'releases')
