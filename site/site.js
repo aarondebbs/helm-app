@@ -1,0 +1,15 @@
+(function(){
+  document.querySelectorAll('.tabs').forEach(function(tabs){
+    var btns=[].slice.call(tabs.querySelectorAll('[role=tab]'));
+    function pick(b){btns.forEach(function(x){var on=x===b;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;
+      var p=document.getElementById(x.getAttribute('aria-controls'));if(p)p.hidden=!on;});}
+    btns.forEach(function(b,i){b.addEventListener('click',function(){pick(b)});
+      b.addEventListener('keydown',function(e){var n=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!n)return;
+        var t=btns[(i+n+btns.length)%btns.length];t.focus();pick(t);});});
+  });
+  document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){
+    var code=document.getElementById(b.dataset.copy).querySelector('code').innerText;
+    var done=function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)};
+    if(navigator.clipboard)navigator.clipboard.writeText(code).then(done,function(){});
+  })});
+})();
