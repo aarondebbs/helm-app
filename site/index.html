@@ -77,11 +77,15 @@
     </div>
   </div>
   <div class="wrap">
-    <figure class="shot hero-shot">
+    <figure class="shot hero-shot" data-scale>
       <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
       <img src="img/home.png" width="1440" height="900" alt="The Helm home screen: three things need attention, seven of eight PCs online, an average security score of 94, and a list of alerts.">
     </figure>
   </div>
+</section>
+
+<section class="statement" aria-label="What Helm is">
+  <div class="wrap"><p data-words>Looking after other people's computers should not mean a dozen tools and a pile of passwords. Helm puts every PC on one screen, tells you what needs you, and lets you fix it from wherever you are.</p></div>
 </section>
 
 <section class="three">
@@ -89,6 +93,43 @@
     <div><h2>Manage every machine</h2><p>Live CPU, memory and disk for each PC. Windows Update and winget, power actions, scripts, schedules and patch windows. Remote screen, terminal and files open right in your browser.</p></div>
     <div><h2>Keep protection running</h2><p>Helm drives the antivirus a PC already has: Microsoft Defender, ClamAV or XProtect. It installs one where it is missing and keeps definitions fresh. Helm ships no signature database of its own.</p></div>
     <div><h2>Contain a problem fast</h2><p>Process, network and start-up telemetry flags suspicious programs. Cut a PC off from the network in one click. The isolation lifts itself after the time you choose.</p></div>
+  </div>
+</section>
+
+<section class="tryit">
+  <div class="wrap">
+    <h2>Try it</h2>
+    <p class="sublead">A small working copy of the console. Click a PC, fix a finding, install some apps. It runs in your browser with made-up data.</p>
+    <div id="demo" class="demo" aria-label="Interactive demo of the Helm console">
+      <noscript><img src="img/home.png" width="1440" height="900" alt="The Helm home screen."></noscript>
+    </div>
+  </div>
+</section>
+
+<section class="custom" id="custom">
+  <div class="wrap">
+    <h2>Make it yours</h2>
+    <p class="sublead">The console follows your taste, and your clients'. Pick a look, an accent, a name. The preview changes as you go.</p>
+    <div class="customgrid">
+      <div class="controls" role="group" aria-label="Customize the console">
+        <div class="ctl"><span class="ctl-l">Look</span><div class="chips" data-ctl="look"></div></div>
+        <div class="ctl"><span class="ctl-l">Accent</span><div class="swatches" data-ctl="accent"></div></div>
+        <div class="ctl"><span class="ctl-l">Mode</span><div class="seg" data-ctl="mode"></div></div>
+        <div class="ctl"><span class="ctl-l">Density</span><div class="seg" data-ctl="density"></div></div>
+        <div class="ctl"><span class="ctl-l">Corners</span><div class="seg" data-ctl="shape"></div></div>
+        <div class="ctl"><label class="ctl-l" for="brandname">Your name on it</label><input id="brandname" class="brandin" type="text" maxlength="22" value="Acme IT" autocomplete="off"></div>
+        <p class="codenote">The same choices live under Settings, Appearance. A name and logo set there show on the sign-in page and in the menu for everyone.</p>
+      </div>
+      <div class="pv" id="pv" aria-label="Live preview of the customized console">
+        <aside class="pv-side"><div class="pv-brand"><span class="pv-logo" id="pv-logo">A</span><b id="pv-name">Acme IT</b></div><span class="pv-nav on">Home</span><span class="pv-nav">PCs</span><span class="pv-nav">Security</span><span class="pv-nav">Software</span><span class="pv-nav">Settings</span></aside>
+        <div class="pv-main">
+          <h3>3 things need you.</h3>
+          <div class="pv-cards"><div><b>7 of 8</b><small>PCs online</small></div><div><b>94</b><small>Security score</small></div><div><b>3</b><small>Open alerts</small></div></div>
+          <div class="pv-list"><div><i class="bad"></i><span>Disk almost full</span><em>WAREHOUSE-PC</em></div><div><i class="warn"></i><span>Processor busy for 20 minutes</span><em>WAREHOUSE-PC</em></div><div><i></i><span>Offline for 5 hours</span><em>DANA-LAPTOP</em></div></div>
+          <span class="pv-btn">Scan all PCs</span>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -128,5 +169,7 @@
   </div>
 </footer>
 <script src="site.js"></script>
+<script src="scroll.js" defer></script><script src="demo.js" defer></script>
+<script src="custom.js" defer></script>
 </body>
 </html>
