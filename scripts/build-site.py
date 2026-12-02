@@ -97,7 +97,7 @@ home = f'''<section class="hero" id="top">
     <p class="fine rise">Free and open source under the GPL. Runs on a Raspberry Pi.</p>
   </div>
   <div class="wrap">
-    <div class="fleet wide" role="img" aria-label="A map of 32 PCs, each shown as a square with its security score. Two are offline and hatched.">
+    <div class="fleet mini" role="img" aria-label="A map of 32 PCs, each shown as a square with its security score. Two are offline and hatched.">
       <div class="cells" aria-hidden="true">
           {cells}
       </div>
@@ -112,8 +112,22 @@ home = f'''<section class="hero" id="top">
   </div>
 </section>
 
-<section class="statement" aria-label="What Helm is">
-  <div class="wrap"><p data-words>Looking after other people's computers should not mean a dozen tools and a pile of passwords. Helm puts every PC on one screen, tells you what needs you, and lets you fix it from wherever you are.</p></div>
+<section class="seeit light" id="video">
+  <div class="wrap">
+    <h2>See it work.</h2>
+    <p class="sublead">Three things you do every day, in a few seconds each.</p>
+    <div class="vtabs" role="tablist" aria-label="Videos">
+      <button role="tab" id="vt-0" aria-selected="true" aria-controls="vp-0" type="button"><b>Fix a PC</b><span>Open it, see why it is slow, clear the disk</span></button>
+      <button role="tab" id="vt-1" aria-selected="false" aria-controls="vp-1" type="button" tabindex="-1"><b>Close the gaps</b><span>Fix findings and watch the score rise</span></button>
+      <button role="tab" id="vt-2" aria-selected="false" aria-controls="vp-2" type="button" tabindex="-1"><b>Install apps</b><span>Pick apps, install on every online PC</span></button>
+    </div>
+    <div class="vstage">
+      <div class="vpanel" role="tabpanel" id="vp-0" aria-labelledby="vt-0"><video muted loop playsinline preload="metadata" poster="video/fleet.jpg" aria-label="Opening a PC, seeing its vitals and clearing temporary files"><source src="video/fleet.mp4" type="video/mp4"></video></div>
+      <div class="vpanel" role="tabpanel" id="vp-1" aria-labelledby="vt-1" hidden><video muted loop playsinline preload="none" poster="video/security.jpg" aria-label="Fixing four security findings and watching the fleet score rise"><source src="video/security.mp4" type="video/mp4"></video></div>
+      <div class="vpanel" role="tabpanel" id="vp-2" aria-labelledby="vt-2" hidden><video muted loop playsinline preload="none" poster="video/store.jpg" aria-label="Picking four apps and installing them on seven PCs"><source src="video/store.mp4" type="video/mp4"></video></div>
+    </div>
+    <p class="fine center">Clips of a simulated console with made-up data.</p>
+  </div>
 </section>
 
 <section class="three">
@@ -124,7 +138,7 @@ home = f'''<section class="hero" id="top">
   </div>
 </section>
 
-<section class="custom" id="custom">
+<section class="custom light" id="custom">
   <div class="wrap">
     <h2>Make it yours</h2>
     <p class="sublead">The console follows your taste, and your clients'. Pick a look, an accent, a name. The preview changes as you go.</p>
@@ -151,7 +165,7 @@ home = f'''<section class="hero" id="top">
   </div>
 </section>
 
-<section class="explore">
+<section class="explore light">
   <div class="wrap">
     <h2>Find your way around</h2>
     <div class="cards">
@@ -195,18 +209,6 @@ features += '''<section class="story" id="story">
     <div class="steps-col">''' + steps + '''</div>
     <div class="media-col"><figure class="shot stickyshot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><div class="layers">''' + layers + '''</div></figure>
       <div class="dots" aria-hidden="true">''' + dots + '''</div></div>
-  </div>
-</section>
-'''
-features += '''<section class="motion">
-  <div class="wrap">
-    <h2>See it in motion</h2>
-    <p class="sublead">Short clips of a simulated console. The data is made up.</p>
-    <div class="clips">
-      <figure class="clip"><video muted loop playsinline preload="none" poster="video/fleet.jpg" aria-label="Opening PCs and clearing temporary files from the suggested fix"><source src="video/fleet.mp4" type="video/mp4"></video><figcaption>Open a PC, see its vitals, clear temp files with one click</figcaption></figure>
-      <figure class="clip"><video muted loop playsinline preload="none" poster="video/security.jpg" aria-label="Fixing four security findings and watching the fleet score rise"><source src="video/security.mp4" type="video/mp4"></video><figcaption>Fix findings and watch the fleet score climb</figcaption></figure>
-      <figure class="clip"><video muted loop playsinline preload="none" poster="video/store.jpg" aria-label="Picking four apps and installing them on seven PCs with progress bars"><source src="video/store.mp4" type="video/mp4"></video><figcaption>Pick apps, install them on every online PC</figcaption></figure>
-    </div>
   </div>
 </section>
 '''

@@ -9,12 +9,6 @@
 
   /* big screenshot: tilts back and grows into place as it scrolls in */
   var scaleEls = [].slice.call(document.querySelectorAll('[data-scale]'));
-  /* statement: words light up as you read down the page */
-  var wordBlocks = [].slice.call(document.querySelectorAll('[data-words]')).map(function (p) {
-    var words = p.textContent.trim().split(/\s+/); p.textContent = '';
-    var spans = words.map(function (w, i) { var s = document.createElement('span'); s.className = 'w'; s.textContent = w; p.appendChild(s); if (i < words.length - 1) p.appendChild(document.createTextNode(' ')); return s; });
-    return { p: p, spans: spans };
-  });
   /* story: a sticky picture that follows the steps */
   var stories = [].slice.call(document.querySelectorAll('.story')).map(function (s) {
     return { el: s, steps: [].slice.call(s.querySelectorAll('.step')), layers: [].slice.call(s.querySelectorAll('.layer')), dots: [].slice.call(s.querySelectorAll('.dots i')), cur: 0 };
@@ -29,12 +23,6 @@
       var e = 1 - Math.pow(1 - p, 3);
       el.style.transform = 'perspective(1600px) rotateX(' + ((1 - e) * 14).toFixed(2) + 'deg) scale(' + (0.84 + 0.16 * e).toFixed(4) + ')';
       el.style.opacity = (0.35 + 0.65 * e).toFixed(3);
-    });
-    wordBlocks.forEach(function (b) {
-      var r = b.p.getBoundingClientRect();
-      var p = reduce ? 1 : clamp((H * 0.88 - r.top) / (H * 0.88 - H * 0.38 + r.height * 0.4), 0, 1);
-      var n = Math.round(p * b.spans.length);
-      b.spans.forEach(function (s, i) { s.classList.toggle('lit', i < n); });
     });
     stories.forEach(function (st) {
       var mid = H * 0.5, best = 0, bd = 1e9;
@@ -53,15 +41,22 @@
   window.addEventListener('resize', onScroll);
   frame();
 
-  /* clips play only while on screen */
+  /* clips play only while on screen, and only the visible one */
   var vids = [].slice.call(document.querySelectorAll('video'));
+  var onScreen = new Set();
+  function sync() { vids.forEach(function (v) { var hidden = v.closest('[hidden]'); if (!hidden && onScreen.has(v) && !reduce) { v.play().catch(function () {}); } else { v.pause(); } }); }
   if (vids.length) {
     if (reduce || !('IntersectionObserver' in window)) { vids.forEach(function (v) { v.controls = true; v.preload = 'metadata'; }); }
     else {
-      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { var v = e.target; if (e.isIntersecting) { v.play().catch(function () {}); } else v.pause(); }); }, { threshold: 0.4 });
+      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) onScreen.add(e.target); else onScreen.delete(e.target); }); sync(); }, { threshold: 0.35 });
       vids.forEach(function (v) { io.observe(v); });
     }
   }
+  [].forEach.call(document.querySelectorAll('.vtabs'), function (tabs) {
+    var btns = [].slice.call(tabs.querySelectorAll('[role=tab]'));
+    function pick(b) { btns.forEach(function (x) { var on = x === b; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; var p = document.getElementById(x.getAttribute('aria-controls')); if (p) { p.hidden = !on; if (on) { var v = p.querySelector('video'); if (v) { v.preload = 'auto'; v.currentTime = 0; } } } }); setTimeout(sync, 30); }
+    btns.forEach(function (b, i) { b.addEventListener('click', function () { pick(b); }); b.addEventListener('keydown', function (e) { var n = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!n) return; var t = btns[(i + n + btns.length) % btns.length]; t.focus(); pick(t); }); });
+  });
 
   /* hero map: scores drift, and now and then one PC goes red and is fixed */
   var cells = [].slice.call(document.querySelectorAll('.cells .cell:not(.off)'));
