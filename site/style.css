@@ -322,3 +322,8 @@ code{font-family:var(--mono)}
 .custom.light{padding-bottom:60px}
 .pv{min-height:520px;position:sticky;top:90px}
 @media (max-width:900px){.pv{position:static;min-height:0}}
+
+.fleet.mini{max-width:340px;margin:32px auto 0;padding:10px}
+.fleet.mini .cells{gap:3px}
+.fleet.mini .cell{border-radius:3px}
+.fleet.mini .fleetnote{display:none}
