@@ -3,7 +3,7 @@
 [![release](https://github.com/aarondebbs/helm-app/actions/workflows/release.yml/badge.svg)](https://github.com/aarondebbs/helm-app/actions/workflows/release.yml)
 
 Manage PCs from anywhere: one small background agent (Windows MSI, Linux, macOS) plus a web console that runs on your
-Raspberry Pi or any server and is published with Tailscale Funnel. **Version 1.0.** One agent, three modules: remote
+Raspberry Pi or any server and is published with Tailscale Funnel. One agent, three modules: remote
 management (**RMM**), **Antivirus** and **EDR**, in any mix per PC.
 
 * **Agent** (`helm-agent`, Go, no dependencies) – a service that dials *out* to your server. No inbound ports, no
@@ -13,12 +13,38 @@ management (**RMM**), **Antivirus** and **EDR**, in any mix per PC.
 * **Console** – sign in with password **and** authenticator code (or Google). Dangerous actions additionally need a code
   from the last 30 minutes.
 
+## Screenshots
+
+<p align="center"><img src="docs/img/home.png" alt="Home: what needs you, key numbers and the fleet at a glance" width="900"></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/pcs.png" alt="PCs: every machine with live CPU and memory, group, tags and security score"><br><sub><b>PCs.</b> Live CPU and memory, groups, tags and a security score for every machine.</sub></td>
+    <td width="50%"><img src="docs/img/pc-detail.png" alt="One PC: vitals meters, suggested fixes, status and power"><br><sub><b>One PC.</b> Vitals, suggested fixes in plain words, and every tool in a side pane.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/img/security.png" alt="Security: findings and scores across the fleet"><br><sub><b>Security.</b> Findings across the fleet, worst first, with one-click fixes.</sub></td>
+    <td width="50%"><img src="docs/img/app-store.png" alt="App store: a catalogue of apps to install on selected PCs"><br><sub><b>App store.</b> Pick apps, pick PCs, install now or at a set time.</sub></td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/img/app-store.gif" alt="Searching the app store, selecting three apps and scheduling their installation" width="760"><br><sub>Choose apps, choose PCs, install now or schedule it. Windows installs with winget, Macs with Homebrew.</sub></p>
+
+<p align="center">
+  <img src="docs/img/phone-home.png" alt="The console installed on a phone: Home" width="240">&nbsp;&nbsp;&nbsp;
+  <img src="docs/img/phone-pc.png" alt="The console installed on a phone: one PC" width="240"><br>
+  <sub>The console is a phone app too: install it from the browser and get alerts as push notifications.</sub>
+</p>
+
+> The screenshots show a made-up demo fleet. App logos in the App store are fetched live from the web, so a copy of the
+> console without internet access shows lettered tiles instead.
+
 ## What you can do
 
 * **RMM:** live CPU, memory and disk · inventory with maker and model · Windows Update and winget · power actions ·
   terminal · files · processes, services, event logs · pop-up messages and two-way chat · remote screen in the browser
-  (Windows) · RDP tunnel · Wake-on-LAN (the agent turns it on in the network card) · bulk actions · scripts, schedules and
-  patch windows · software deployment · network scan and remote install.
+  (Windows and Mac) · RDP tunnel · Wake-on-LAN (the agent turns it on in the network card) · bulk actions · scripts, schedules and
+  patch windows · software deployment and an app store (install or remove common apps on PCs and Macs, now or scheduled) · network scan and remote install.
 * **Antivirus:** Helm drives the engine the OS already has (Microsoft Defender, ClamAV, XProtect), installs it where it is
   missing, updates its definitions at least every 24 hours and shows the version of every PC on the **Antivirus** page. Helm
   does not ship its own signature database.
