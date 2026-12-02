@@ -746,8 +746,9 @@ func (a *Agent) macHandlers(m map[string]handlerFn) {
 	// "winget.*" is the app-updater slot on every OS: on a Mac it is Homebrew.
 	m["winget.list"] = a.macBrewList
 	m["winget.upgrade"] = a.macBrewUpgrade
-	m["winget.install"] = unsupported("Installing from a package manager (upload a .pkg under Software to deploy apps)")
-	m["winget.uninstall"] = unsupported("Removing software remotely")
+	m["winget.install"] = func(ctx context.Context, c *cmdCtx) (any, error) { return a.macBrewInstall(ctx, c, false) }
+	m["winget.uninstall"] = func(ctx context.Context, c *cmdCtx) (any, error) { return a.macBrewInstall(ctx, c, true) }
+	m["app.search"] = a.macAppSearch
 	m["rdp.status"] = func(ctx context.Context, c *cmdCtx) (any, error) {
 		return map[string]any{"enabled": false, "port": 0, "nla": false, "edition": "macOS", "supported": false, "service": "n/a"}, nil
 	}
