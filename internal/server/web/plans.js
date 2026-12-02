@@ -117,7 +117,7 @@ function planSettingsEditor(initial, opt) {
       setRow('Fix security findings', 'Applies the safe one-click fixes as soon as a check fails (list under Automatic fixes).', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'fixes'))),
       setRow('Handle threats', 'Removes active malware, quarantines what scans find and cuts the PC off the network for 2 hours on a strong EDR signal.', h('span', { class: 'row tight' }, !m.includes('av') && !m.includes('edr') ? h('span', { class: 'chip warn' }, 'needs Antivirus or EDR') : null, sw(s, 'threats'))),
       setRow('Keep apps and services healthy', 'Updates apps, restarts key services that stopped, clears old temporary files. Runs once a night.', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'upkeep'))),
-      h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Needs agent 1.5.0 or newer on the PC. Older agents are updated and fixed from the server instead; threat handling and upkeep wait until the agent updates.'));
+      h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Runs inside the agent on the PC. An out-of-date agent is updated and fixed from the server instead until it is updated.'));
     return rows;
   });
 

@@ -48,7 +48,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	dir := t.TempDir()
 	dataDir := filepath.Join(dir, "srv")
-	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "test"})
+	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "1.0.0"})
 	if err != nil {
 		t.Fatal(err)
 	}

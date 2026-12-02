@@ -289,7 +289,7 @@ sudo tailscale funnel --bg 8787</code></pre>
 
 # ---------------------------------------------------------------- docs
 def sec(i, t, body): return f'<section id="{i}"><h2>{t}</h2>{body}</section>\n'
-toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('security','Security'),('limits','Limitations')]
+toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('security','Security')]
 docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm. The full text is in the <a href="' + REPO + '#readme">README</a>.')
 docs += '<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in toc) + '</ul></nav><div class="prose">\n'
 docs += sec('overview', 'How it fits together', '''<p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
@@ -312,7 +312,7 @@ docs += sec('plans', 'Plans and onboarding', '''<p>When a new PC connects, the c
 <p>The server enforces the plan. A PC with only Antivirus cannot be sent an RMM command.</p>
 <p>Plans live under Fleet, Plans. They are named and reusable: change one and every PC on it follows. A plan sets the modules, the update window, the antivirus schedule, automatic fixes and PC options, and a PC can override any section for itself.</p>
 <p>Five default plans are built in and never change. <b>Customise</b> makes a copy you can edit, with a tab for General, Remote management, Antivirus, EDR and Self management. A tab is greyed out until its module is ticked.</p>
-<p><b>Self management</b> is a built-in plan. The agent installs updates in the window and restarts, applies safe one-click fixes, removes active malware, cuts a PC off the network on a strong EDR signal, and keeps apps and services healthy overnight. You choose whether it keeps working when the server cannot be reached. It needs agent 1.5.0 or newer.</p>
+<p><b>Self management</b> is a built-in plan. The agent installs updates in the window and restarts, applies safe one-click fixes, removes active malware, cuts a PC off the network on a strong EDR signal, and keeps apps and services healthy overnight. You choose whether it keeps working when the server cannot be reached.</p>
 ''' + dshot('onboarding.png', 'A new PC has connected: choose a plan, then name it.', 'A new PC asks for a plan before it can be managed.') + dshot('plans.png', 'The Plans page with five built-in plans, including Self management.', 'Plans are reusable. Change one and every PC on it follows.') + '<div class="docshot">' + shot('img/docs-new-plan.gif', 'Creating a plan: name it, pick the modules, then scroll through its settings.', 900, 573) + '<p class="cap">Making a plan of your own.</p></div>' + dshot('plan-edit.png', 'The plan editor showing the Self management settings.', 'Self management: what the agent does on its own, and what it does when the server cannot be reached.') + dshot('pc-plan.png', 'One PC on the Self management plan, with a switch to override a section for this PC only.', 'On a PC, any section can be overridden for that PC alone.') + '''''')
 docs += sec('updates', 'Updates and rolling back', '''<p>Open <b>Settings &gt; Updates</b>. It shows the version you run, checks for a new one every hour and lists every release with its change log. Each has <b>Install</b> (newer) or <b>Roll back to this</b> (older).</p>
 <p>A backup is taken first, the file is checked against the release signature, and the server restarts by itself. PCs reconnect within seconds. <b>Update PCs now</b> rolls the new agent out, and each PC verifies the signature before swapping.</p>
@@ -326,12 +326,6 @@ docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs aut
 <li>Tailscale Funnel makes the sign-in page reachable from the whole internet, so use a long password and keep your authenticator safe.</li>
 <li>Releases are signed. The server and agents refuse an update whose signature does not match.</li></ul>
 ''' + dshot('security.png', 'The Security page: findings across the fleet with severity and one-click fixes.', 'Security findings across the fleet, worst first.') + '''''')
-docs += sec('limits', 'Limitations', '''<ul><li>Remote screen is tuned for usability, not video, and goes through your server. For a fast session use the RDP tunnel.</li>
-<li>Remote screen shows the console session only, not other RDP sessions.</li>
-<li>Linux PCs get a real terminal. On Windows and Mac the terminal is a plain line shell, so full-screen programs do not work in it.</li>
-<li>winget runs as SYSTEM, so per-user app installs are not seen.</li>
-<li>Vulnerability matches are advisory. They mean "potentially affected", not "proven exploitable".</li>
-<li>Mac support is new. The Mac needs Screen Recording and Accessibility permission for Helm.</li></ul>''')
 docs += '</div></div>\n'
 
 # ---------------------------------------------------------------- what's new

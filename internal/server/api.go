@@ -972,7 +972,7 @@ func parseVer(v string) [3]int {
 func (s *Server) handleAuthConfig(w http.ResponseWriter, r *http.Request) {
 	adm := s.st.admin()
 	b := s.db.settings().Brand
-	writeJSON(w, 200, map[string]any{"totp": adm == nil || adm.TOTPSecret != "", "google": s.googleOn(), "brand": map[string]any{"name": b.Name, "logo": b.Logo != ""}})
+	writeJSON(w, 200, map[string]any{"totp": adm == nil || adm.TOTPSecret != "", "google": s.googleOn(), "version": s.cfg.Version, "brand": map[string]any{"name": b.Name, "logo": b.Logo != ""}})
 }
 
 // acctKey names the rate-limit bucket of a sign-in attempt: one per real user, so one person's mistakes (or an

@@ -340,7 +340,7 @@ function tabPlan(body, dev, id) {
       (self.enabled || dp.log.length) ? h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Self management'),
         h('p', { class: 'muted', style: { margin: 0 } }, !self.enabled ? 'Switched off for this PC now. What it did earlier:'
           : dp.agentSelf ? 'The agent on this PC takes care of it' + (self.mode === 'local' ? ', even when it cannot reach the server.' : ' while it is connected.')
-            : 'This PC’s agent is older than 1.5.0, so updates and fixes are run from the server. Update the agent to let it manage itself.'),
+            : 'This PC’s agent is out of date, so updates and fixes are run from the server. Update the agent to let it manage itself.'),
         selfLogView(dp.log)) : null,
       dp.planId ? null : h('div', { class: 'stack' }, h('h3', { style: { margin: '6px 0 0' } }, 'This PC’s own settings (no plan)'), (() => { const w = h('div', { class: 'stack' }); legacyPanels(w); return w; })()),
       setupPanel(), removePanel());

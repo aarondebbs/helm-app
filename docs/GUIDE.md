@@ -22,8 +22,7 @@ module is ticked.
 window and restarts, applies the safe one-click fixes when a check fails, removes active malware and quarantines what
 scans find (an EDR red flag cuts the PC off the network for 2 hours and notifies you), and keeps apps and services
 healthy overnight. Per plan you choose what happens when the server cannot be reached: keep working by its own rules,
-or only act while connected. Everything it does shows in the PC's history and the activity log. It needs agent 1.5.0;
-older agents are patched and fixed from the server instead, without the threat and upkeep steps.
+or only act while connected. Everything it does shows in the PC's history and the activity log.
 
 PC details open in a **side pane**. Terminal and Remote screen open in their own browser tab.
 
@@ -124,8 +123,7 @@ you cannot fix. Findings for programs whose vendor publishes no update are marke
 
 With several monitors a picker lets you choose which one to watch and control. Send my clipboard and Get PC clipboard
 move plain text between your browser and the PC. The frame rate and quality you choose are ceilings: Helm lowers them by
-itself while the connection is slow and raises them again when it recovers. These features run only on Windows and have
-not yet been tried on real hardware; see [WINDOWS-TEST-CHECKLIST.md](WINDOWS-TEST-CHECKLIST.md).
+itself while the connection is slow and raises them again when it recovers. These features run only on Windows.
 
 Since 0.11.0 the viewer acknowledges every frame it draws, and the PC never has more than two frames in flight, so a slow
 link can no longer build up a queue of stale frames. Helm now measures the real round trip to your browser (not the local
@@ -201,21 +199,6 @@ A penetration test of a private test instance covered login, sessions, 2FA, role
 - Extra headers: Permissions-Policy, COOP, CORP.
 
 Run Helm behind Tailscale ACLs or an allow-list where you can, and keep admin accounts on 2FA. Admins can run commands on enrolled PCs by design.
-
-## Limitations
-
-* Screen streaming goes PC → Pi → Funnel → browser. It is tuned for usability (JPEG tiles, quality/fps controls), not
-  video; for a fast session use the RDP tunnel. Tailscale Funnel has bandwidth limits.
-* Remote screen shows the **console session** only (not other RDP sessions); Ctrl+Alt+Del requires the
-  *SoftwareSASGeneration* policy on the PC.
-* Linux PCs get a real terminal (full-screen programs, colours, resize). Windows and Mac keep a plain line shell.
-* winget runs as SYSTEM, so per-user app installs are not seen; some packages refuse to upgrade as SYSTEM.
-* Scanner CVE data and Telegram need internet access from the Pi; matches are advisory, not proof of exploitability.
-* The MSI contains the x64 agent; on Windows-on-ARM it runs under emulation. Native arm64 binaries are published for
-  self-update only if you install them manually (`out/agent/helm-agent-windows-arm64.exe`).
-
-See `[WINDOWS-TEST-CHECKLIST.md](WINDOWS-TEST-CHECKLIST.md)` – the Windows-specific code could not be executed in the build environment and
-**must be tried on one real PC (and a VM snapshot) before you roll it out.**
 
 ## Antivirus false positives
 

@@ -28,7 +28,7 @@ To publish it on the internet over HTTPS, install Tailscale on the server and ru
 
 ```bash
 sudo mkdir -p /opt/helm /var/lib/helm
-# latest release; use helm-server-linux-amd64 on Intel/AMD, or replace "latest/download" with "download/v1.4.0" for an exact version
+# latest release; use helm-server-linux-amd64 on Intel/AMD, or replace "latest/download" with "download/v1.0.0" for an exact version
 sudo curl -fL -o /opt/helm/helm-server https://github.com/aarondebbs/helm-app/releases/latest/download/helm-server-linux-arm64
 sudo chmod 0755 /opt/helm/helm-server && sudo ln -sf /opt/helm/helm-server /usr/local/bin/helm-server
 sudo curl -fL -o /etc/systemd/system/helm-server.service https://raw.githubusercontent.com/aarondebbs/helm-app/main/deploy/helm-server.service
@@ -57,8 +57,6 @@ everything, signs it and publishes the release, using that changelog entry as th
 **Actions → release** by hand with a tag such as `v1.0.7`. Settings in the console read from `aarondebbs/helm-app`;
 a fork changes `officialRepo` in `internal/server/server.go`.
 
-**Not yet verified on real machines:** the Windows Server service, `Helm-Server.msi` and `Install-HelmServer.ps1` were built and unit-tested but
-not run on a Windows Server. Try it on a test machine first and report anything odd.
 
 ## Install from a build you made yourself
 

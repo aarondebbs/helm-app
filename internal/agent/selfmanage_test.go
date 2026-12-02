@@ -70,7 +70,7 @@ func TestEDRStrongBar(t *testing.T) {
 
 func TestSelfPolicyPersistsAndEventsQueueOffline(t *testing.T) {
 	dir := t.TempDir()
-	a, err := New(Config{Server: "https://example.invalid", DataDir: dir, Version: "1.5.0"}, log.New(io.Discard, "", 0))
+	a, err := New(Config{Server: "https://example.invalid", DataDir: dir, Version: "1.0.0"}, log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestSelfPolicyPersistsAndEventsQueueOffline(t *testing.T) {
 		t.Fatalf("event not queued: %d", n)
 	}
 
-	b, _ := New(Config{Server: "https://example.invalid", DataDir: dir, Version: "1.5.0"}, log.New(io.Discard, "", 0))
+	b, _ := New(Config{Server: "https://example.invalid", DataDir: dir, Version: "1.0.0"}, log.New(io.Discard, "", 0))
 	b.selfLoad()
 	if !b.selfPolicy().Enabled || len(b.self.pending) != 1 {
 		t.Fatalf("policy and queue must survive a restart: %+v %d", b.selfPolicy(), len(b.self.pending))
@@ -97,7 +97,7 @@ func TestSelfPolicyPersistsAndEventsQueueOffline(t *testing.T) {
 }
 
 func TestSelfDoesNothingWhenOffOrDisconnected(t *testing.T) {
-	a, _ := New(Config{Server: "https://example.invalid", DataDir: t.TempDir(), Version: "1.5.0"}, log.New(io.Discard, "", 0))
+	a, _ := New(Config{Server: "https://example.invalid", DataDir: t.TempDir(), Version: "1.0.0"}, log.New(io.Discard, "", 0))
 	a.setPolicy(proto.SelfPolicy{Enabled: true, Mode: "connected", Modules: []string{"rmm"}, Updates: true, Days: []int{0, 1, 2, 3, 4, 5, 6}, StartHour: 0, Hours: 12, Upkeep: true})
 	a.selfTick(t.Context()) // "connected" mode and no connection: nothing may run
 	if len(a.self.pending) != 0 || a.selfState().UpdatesDay != "" {

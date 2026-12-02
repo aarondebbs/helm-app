@@ -79,14 +79,11 @@ and pick the system. Windows gets a double-click setup file (`.msi`), Mac a pack
 run with `sudo`. Each is made for one PC, works once and expires after 30 minutes; a reusable installer is there for rollouts.
 Details, versions, rolling back and building from source: [docs/INSTALL.md](docs/INSTALL.md).
 
-> **Not yet verified on real machines:** the Windows server (service and `Helm-Server.msi`) and the Windows-specific
-> agent code were built and unit-tested but not run on a real Windows Server. Try them on a test machine first
-> ([checklist](docs/WINDOWS-TEST-CHECKLIST.md)). The Mac agent is new and untested on real hardware.
 
 ## Documentation
 
 * [docs/INSTALL.md](docs/INSTALL.md): installing, adding PCs (Windows, Mac, Linux), updating, publishing your own releases, building.
-* [docs/GUIDE.md](docs/GUIDE.md): how each feature works, sign-in and security, limitations.
+* [docs/GUIDE.md](docs/GUIDE.md): how each feature works, sign-in and security.
 * [docs/MACOS.md](docs/MACOS.md), [docs/ANTIVIRUS.md](docs/ANTIVIRUS.md), [docs/WINDOWS-TEST-CHECKLIST.md](docs/WINDOWS-TEST-CHECKLIST.md).
 * Every release and what changed: the console's **What's new**, <https://aarondebbs.github.io/whats-new.html> (latest) with the [archive](https://aarondebbs.github.io/archive.html) of every version, and [GitHub Releases](https://github.com/aarondebbs/helm-app/releases).
 

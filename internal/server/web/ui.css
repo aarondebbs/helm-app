@@ -781,3 +781,6 @@ html[data-motion="off"] .stbar { animation: none; }
   .loginart { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
   .loginpage.split .themefloat { top: calc(12px + env(safe-area-inset-top, 0px)); }
 }
+
+.loginver { margin: 22px 0 0; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.loginver:empty { display: none; }

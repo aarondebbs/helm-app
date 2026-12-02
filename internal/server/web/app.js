@@ -657,6 +657,7 @@ function showLogin(msg) {
   fetch('/api/auth/config').then(r => r.json()).then(c => {
     if (c && c.totp === false) { codeField.classList.add('hidden'); code.required = false; }
     if (c && c.brand && (c.brand.name || c.brand.logo)) { const bb = $('.loginbrand'); if (bb) { clear(bb); S.brand = c.brand; bb.append(...brandMark()); } }
+    if (c && c.version) { const lv = $('.loginver'); if (lv) lv.textContent = 'Helm v' + String(c.version).replace(/^v/, ''); }
     if (c && c.google) { const gl = h('span', null, 'Continue with Google'); gbox.append(h('a', { class: 'gbtn', href: '/api/auth/google/start', onclick: e => { e.currentTarget.classList.add('busy'); gl.textContent = 'Opening Google…'; } }, h('span', { class: 'btnspin dark', 'aria-hidden': 'true' }), GLOGO(), gl)); gbox.classList.remove('hidden'); orline.classList.remove('hidden'); }
   }).catch(() => { /* password sign-in still works */ });
   const ssoErr = new URLSearchParams(location.search).get('sso_error');
@@ -714,7 +715,8 @@ function showLogin(msg) {
     h('main', { class: 'login' },
       h('h1', null, 'Sign in'),
       h('p', { class: 'tagline' }, 'to continue to your Helm console'),
-      card)));
+      card,
+      h('p', { class: 'loginver' }))));
   fx = fleetField(canvas, ticker);
   cleanups.push(() => fx && fx.stop());
   if (msg) fail(msg);
