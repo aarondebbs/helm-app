@@ -11,7 +11,7 @@ REPO = 'https://github.com/aarondebbs/helm-app'
 LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="3"/></svg>'
 NAV = [('features.html', 'Features'), ('download.html', 'Download'), ('docs.html', 'Docs'), ('whats-new.html', "What's new")]
 
-def page(fname, title, desc, body, og='img/home.png'):
+def page(fname, title, desc, body, og='img/home.png', extra=''):
     nav = ''.join(f'<a href="{h}"' + (' aria-current="page"' if h == fname else '') + f'>{t}</a>' for h, t in NAV)
     url = BASE if fname == 'index.html' else BASE + fname
     return f'''<!doctype html>
@@ -53,6 +53,7 @@ def page(fname, title, desc, body, og='img/home.png'):
   </div>
 </footer>
 <script src="site.js"></script>
+<script src="scroll.js" defer></script>{extra}
 </body>
 </html>
 '''
@@ -104,11 +105,15 @@ home = f'''<section class="hero" id="top">
     </div>
   </div>
   <div class="wrap">
-    <figure class="shot hero-shot">
+    <figure class="shot hero-shot" data-scale>
       <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
       <img src="img/home.png" width="1440" height="900" alt="The Helm home screen: three things need attention, seven of eight PCs online, an average security score of 94, and a list of alerts.">
     </figure>
   </div>
+</section>
+
+<section class="statement" aria-label="What Helm is">
+  <div class="wrap"><p data-words>Looking after other people's computers should not mean a dozen tools and a pile of passwords. Helm puts every PC on one screen, tells you what needs you, and lets you fix it from wherever you are.</p></div>
 </section>
 
 <section class="three">
@@ -116,6 +121,43 @@ home = f'''<section class="hero" id="top">
     <div><h2>Manage every machine</h2><p>Live CPU, memory and disk for each PC. Windows Update and winget, power actions, scripts, schedules and patch windows. Remote screen, terminal and files open right in your browser.</p></div>
     <div><h2>Keep protection running</h2><p>Helm drives the antivirus a PC already has: Microsoft Defender, ClamAV or XProtect. It installs one where it is missing and keeps definitions fresh. Helm ships no signature database of its own.</p></div>
     <div><h2>Contain a problem fast</h2><p>Process, network and start-up telemetry flags suspicious programs. Cut a PC off from the network in one click. The isolation lifts itself after the time you choose.</p></div>
+  </div>
+</section>
+
+<section class="tryit">
+  <div class="wrap">
+    <h2>Try it</h2>
+    <p class="sublead">A small working copy of the console. Click a PC, fix a finding, install some apps. It runs in your browser with made-up data.</p>
+    <div id="demo" class="demo" aria-label="Interactive demo of the Helm console">
+      <noscript><img src="img/home.png" width="1440" height="900" alt="The Helm home screen."></noscript>
+    </div>
+  </div>
+</section>
+
+<section class="custom" id="custom">
+  <div class="wrap">
+    <h2>Make it yours</h2>
+    <p class="sublead">The console follows your taste, and your clients'. Pick a look, an accent, a name. The preview changes as you go.</p>
+    <div class="customgrid">
+      <div class="controls" role="group" aria-label="Customize the console">
+        <div class="ctl"><span class="ctl-l">Look</span><div class="chips" data-ctl="look"></div></div>
+        <div class="ctl"><span class="ctl-l">Accent</span><div class="swatches" data-ctl="accent"></div></div>
+        <div class="ctl"><span class="ctl-l">Mode</span><div class="seg" data-ctl="mode"></div></div>
+        <div class="ctl"><span class="ctl-l">Density</span><div class="seg" data-ctl="density"></div></div>
+        <div class="ctl"><span class="ctl-l">Corners</span><div class="seg" data-ctl="shape"></div></div>
+        <div class="ctl"><label class="ctl-l" for="brandname">Your name on it</label><input id="brandname" class="brandin" type="text" maxlength="22" value="Acme IT" autocomplete="off"></div>
+        <p class="codenote">The same choices live under Settings, Appearance. A name and logo set there show on the sign-in page and in the menu for everyone.</p>
+      </div>
+      <div class="pv" id="pv" aria-label="Live preview of the customized console">
+        <aside class="pv-side"><div class="pv-brand"><span class="pv-logo" id="pv-logo">A</span><b id="pv-name">Acme IT</b></div><span class="pv-nav on">Home</span><span class="pv-nav">PCs</span><span class="pv-nav">Security</span><span class="pv-nav">Software</span><span class="pv-nav">Settings</span></aside>
+        <div class="pv-main">
+          <h3>3 things need you.</h3>
+          <div class="pv-cards"><div><b>7 of 8</b><small>PCs online</small></div><div><b>94</b><small>Security score</small></div><div><b>3</b><small>Open alerts</small></div></div>
+          <div class="pv-list"><div><i class="bad"></i><span>Disk almost full</span><em>WAREHOUSE-PC</em></div><div><i class="warn"></i><span>Processor busy for 20 minutes</span><em>WAREHOUSE-PC</em></div><div><i></i><span>Offline for 5 hours</span><em>DANA-LAPTOP</em></div></div>
+          <span class="pv-btn">Scan all PCs</span>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -149,22 +191,35 @@ home = f'''<section class="hero" id="top">
 
 # ---------------------------------------------------------------- features
 features = pagehead('What Helm does', 'Everything you need to look after other people\'s computers, from one screen you can open on any device.')
-features += feature('Your whole fleet at a glance',
-    ['Every machine with its live load, group, tags and a security score from 0 to 100. Search, filter by group or tag, and act on many PCs at once.'],
-    'Offline PCs are hatched, so a quiet fleet and a broken one never look the same.',
-    shot('img/pcs.png', 'The PCs list: each machine with live CPU and memory bars, its group and tags, and a security score.'))
-features += feature('Open any PC and fix it',
-    ['A side pane shows vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, terminal, files, processes, services, event logs and a two-way chat with the person at the PC.'],
-    'Terminal and remote screen open in their own browser tab, so you can keep working in the console.',
-    shot('img/pc-detail.png', 'One PC open in a side pane: processor, memory and drive meters, suggested fixes, and a menu of tools.'), True)
-features += feature('See what is risky before it bites',
-    ['Installed software is matched against known vulnerabilities, and the ones being actively exploited are flagged. Pending patches and settings such as the firewall, disk encryption and Remote Desktop are checked too, then scored.'],
-    'Vulnerability matches are marked as potentially affected. Helm does not try to exploit anything to prove it.',
-    shot('img/security.png', 'The Security page listing findings across the fleet, worst first.'))
-features += feature('Install apps on any PC, whenever',
-    ['Pick from a catalogue of common apps, or search all of winget and Homebrew. Choose the PCs, install now or at a set time, and get a result for every machine.'],
-    'Windows installs run silently with winget. Macs use Homebrew.',
-    shot('img/app-store.gif', 'Searching the app store, selecting three apps, and scheduling their installation for a set time.', 900, 570), True)
+STORY = [
+    ('Your whole fleet at a glance', 'Every machine with its live load, group, tags and a security score from 0 to 100. Search, filter by group or tag, and act on many PCs at once. Offline PCs are hatched, so a quiet fleet and a broken one never look the same.', 'img/pcs.png', 'The PCs list: each machine with live CPU and memory bars, its group and tags, and a security score.', 1440, 900),
+    ('Open any PC and fix it', 'A side pane shows vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, terminal, files, processes, services, event logs and a two-way chat with the person at the PC.', 'img/pc-detail.png', 'One PC open in a side pane: processor, memory and drive meters, suggested fixes, and a menu of tools.', 1440, 900),
+    ('See what is risky before it bites', 'Installed software is matched against known vulnerabilities, and the ones being actively exploited are flagged. Pending patches and settings such as the firewall, disk encryption and Remote Desktop are checked too, then scored. Matches are marked as potentially affected; Helm does not try to exploit anything to prove it.', 'img/security.png', 'The Security page listing findings across the fleet, worst first.', 1440, 900),
+    ('Install apps on any PC, whenever', 'Pick from a catalogue of common apps, or search all of winget and Homebrew. Choose the PCs, install now or at a set time, and get a result for every machine. Windows installs run silently with winget. Macs use Homebrew.', 'img/app-store.gif', 'Searching the app store, selecting three apps, and scheduling their installation for a set time.', 900, 570),
+]
+steps = ''.join('<article class="step%s" data-step="%d"><h2>%s</h2><p>%s</p></article>' % (' on' if i == 0 else '', i, html.escape(t), html.escape(d)) for i, (t, d, *_r) in enumerate(STORY))
+layers = ''.join('<img class="layer%s" data-step="%d" src="%s" width="%d" height="%d" alt="%s"%s>' % (' on' if i == 0 else '', i, src, w, hh, html.escape(alt), '' if i == 0 else ' loading="lazy"') for i, (t, d, src, alt, w, hh) in enumerate(STORY))
+dots = ''.join('<i data-step="%d" class="%s"></i>' % (i, 'on' if i == 0 else '') for i in range(len(STORY)))
+features += '''<section class="story" id="story">
+  <div class="wrap storygrid">
+    <div class="steps-col">''' + steps + '''</div>
+    <div class="media-col"><figure class="shot stickyshot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><div class="layers">''' + layers + '''</div></figure>
+      <div class="dots" aria-hidden="true">''' + dots + '''</div></div>
+  </div>
+</section>
+'''
+features += '''<section class="motion">
+  <div class="wrap">
+    <h2>See it in motion</h2>
+    <p class="sublead">Short clips recorded from the interactive demo on the <a href="index.html#demo">home page</a>. The data is made up.</p>
+    <div class="clips">
+      <figure class="clip"><video muted loop playsinline preload="none" poster="video/fleet.jpg" aria-label="Opening PCs and clearing temporary files from the suggested fix"><source src="video/fleet.mp4" type="video/mp4"></video><figcaption>Open a PC, see its vitals, clear temp files with one click</figcaption></figure>
+      <figure class="clip"><video muted loop playsinline preload="none" poster="video/security.jpg" aria-label="Fixing four security findings and watching the fleet score rise"><source src="video/security.mp4" type="video/mp4"></video><figcaption>Fix findings and watch the fleet score climb</figcaption></figure>
+      <figure class="clip"><video muted loop playsinline preload="none" poster="video/store.jpg" aria-label="Picking four apps and installing them on seven PCs with progress bars"><source src="video/store.mp4" type="video/mp4"></video><figcaption>Pick apps, install them on every online PC</figcaption></figure>
+    </div>
+  </div>
+</section>
+'''
 features += f'''<section class="three more3">
   <div class="wrap threegrid">
     <div><h2>Antivirus that is already there</h2><p>Helm drives Microsoft Defender, ClamAV or XProtect, installs one where it is missing, refreshes definitions at least every 24 hours and shows the version on every PC.</p></div>
@@ -319,5 +374,5 @@ out = {
  'whats-new.html': ("What's new: Helm", 'Every Helm release and what changed in it.', new),
 }
 for f, (t, d, b) in out.items():
-    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b))
+    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra='<script src="demo.js" defer></script>\n<script src="custom.js" defer></script>' if f == 'index.html' else ''))
 print('wrote', ', '.join(out), '-', len(entries), 'releases')
