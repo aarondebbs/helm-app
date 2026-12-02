@@ -1,6 +1,15 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.5.0', date: '2026-12-02', title: 'Plans and Self management', new: [
+    'Plans: named, reusable sets of modules and settings (update window, antivirus schedule, automatic fixes, PC options). Edit a plan and every PC on it follows. Override any section for a single PC from its Plan tab.',
+    'Self management: a built-in plan where the agent looks after the PC on its own. It installs updates and restarts, applies safe fixes, removes threats, isolates a PC on a strong EDR signal and keeps apps and services healthy. Choose whether it keeps working when the server cannot be reached.',
+    'Linux PCs now get a real terminal: colours, full-screen programs such as top and nano, and resizing.',
+    'A new loading screen and a sign-in page that matches the website.',
+  ], improved: [
+    'Agents older than 1.5.0 still get patched and fixed by the server according to their plan.',
+    'Onboarding starts with a plan instead of a list of modules.',
+  ] },
   { v: '1.4.0', date: '2026-12-02', title: 'Windows server installer', new: [
     'The Windows server now has a normal installer, Helm-Server.msi. It sets up the service, then Start menu > Helm > Helm server setup creates the administrator. No PowerShell needed.',
   ], improved: [

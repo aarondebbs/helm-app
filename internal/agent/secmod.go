@@ -88,8 +88,9 @@ func (a *Agent) cmdAVStatus(ctx context.Context, c *cmdCtx) (any, error) {
 
 func (a *Agent) cmdAVScan(ctx context.Context, c *cmdCtx) (any, error) {
 	var args struct {
-		Kind string `json:"kind"` // quick, full, path
-		Path string `json:"path"`
+		Kind       string `json:"kind"` // quick, full, path
+		Path       string `json:"path"`
+		Quarantine bool   `json:"quarantine"` // ClamAV: move infected files into a quarantine folder instead of leaving them
 	}
 	if err := decode(c.args, &args); err != nil {
 		return nil, err
@@ -165,6 +166,12 @@ func (a *Agent) cmdAVScan(ctx context.Context, c *cmdCtx) (any, error) {
 			}
 		default:
 			return nil, errors.New("unknown scan kind")
+		}
+		if args.Quarantine {
+			q := filepath.Join(a.cfg.DataDir, "quarantine")
+			if err := os.MkdirAll(q, 0o700); err == nil {
+				cargs = append(cargs, "--move="+q)
+			}
 		}
 		found, err := clamScan(ctx, c, cargs, targets, args.Kind == "full")
 		if err != nil && len(found) == 0 {

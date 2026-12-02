@@ -87,19 +87,20 @@ func (s *Server) handlePatchPut(w http.ResponseWriter, r *http.Request, sess *se
 	writeJSON(w, 200, p)
 }
 
-// autoPatch runs every couple of minutes. Inside the window, each online approved device is patched at most once
-// per day, one device at a time so a bad update never hits the whole fleet at once.
+// autoPatch runs every couple of minutes. Inside a PC's window, each online approved device is patched at most once
+// per day, one device at a time so a bad update never hits the whole fleet at once. A PC's window comes from its plan
+// (or the server-wide window under Settings); a PC whose agent runs Self management installs its own updates.
 func (s *Server) autoPatch() {
-	set := s.db.settings().Patch
-	now := time.Now()
-	if !set.inWindow(now) {
-		return
-	}
-	today := now.Format("2006-01-02")
 	for _, d := range s.st.devices() {
-		if !d.Approved || s.hub.online(d.ID) == nil {
+		if !d.Approved || s.hub.online(d.ID) == nil || !d.has("rmm") {
 			continue
 		}
+		set, byServer := s.patchWindow(d, s.effective(d))
+		now := time.Now()
+		if !byServer || !set.inWindow(now) {
+			continue
+		}
+		today := now.Format("2006-01-02")
 		var done string
 		s.db.view(func(x *dbData) { done = x.Patched[d.ID] })
 		if done == today {
@@ -112,9 +113,6 @@ func (s *Server) autoPatch() {
 			x.Patched[d.ID] = today
 		})
 		s.patchDevice(d, set)
-		if !s.db.settings().Patch.inWindow(time.Now()) {
-			return // the window closed while we worked
-		}
 	}
 }
 

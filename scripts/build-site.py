@@ -179,7 +179,7 @@ home = f'''<section class="hero" id="top">
 features = pagehead('What Helm does', 'Everything you need to look after other people\'s computers, from one screen you can open on any device.')
 STORY = [
     ('Your whole fleet at a glance', 'Every machine with its live load, group, tags and a security score from 0 to 100. Search, filter by group or tag, and act on many PCs at once. Offline PCs are hatched, so a quiet fleet and a broken one never look the same.', 'img/pcs.png', 'The PCs list: each machine with live CPU and memory bars, its group and tags, and a security score.', 1440, 900),
-    ('Open any PC and fix it', 'A side pane shows vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, terminal, files, processes, services, event logs and a two-way chat with the person at the PC.', 'img/pc-detail.png', 'One PC open in a side pane: processor, memory and drive meters, suggested fixes, and a menu of tools.', 1440, 900),
+    ('Open any PC and fix it', 'A side pane shows vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, a real terminal on Linux, files, processes, services, event logs and a two-way chat with the person at the PC.', 'img/pc-detail.png', 'One PC open in a side pane: processor, memory and drive meters, suggested fixes, and a menu of tools.', 1440, 900),
     ('See what is risky before it bites', 'Installed software is matched against known vulnerabilities, and the ones being actively exploited are flagged. Pending patches and settings such as the firewall, disk encryption and Remote Desktop are checked too, then scored. Matches are marked as potentially affected; Helm does not try to exploit anything to prove it.', 'img/security.png', 'The Security page listing findings across the fleet, worst first.', 1440, 900),
     ('Install apps on any PC, whenever', 'Pick from a catalogue of common apps, or search all of winget and Homebrew. Choose the PCs, install now or at a set time, and get a result for every machine. Windows installs run silently with winget. Macs use Homebrew.', 'img/app-store.gif', 'Searching the app store, selecting three apps, and scheduling their installation for a set time.', 900, 570),
 ]
@@ -196,6 +196,8 @@ features += '''<section class="story" id="story">
 '''
 features += f'''<section class="three more3">
   <div class="wrap threegrid">
+    <div><h2>Plans</h2><p>Name a set of modules and settings once: update window, antivirus schedule, automatic fixes. Put PCs on it, change it later and they all follow. Override a single PC when it needs to be different.</p></div>
+    <div><h2>Self management</h2><p>A built-in plan where the agent looks after the PC on its own: it installs updates and restarts, applies safe fixes, removes threats and keeps apps and services healthy, even when the server is out of reach if you allow it.</p></div>
     <div><h2>Antivirus that is already there</h2><p>Helm drives Microsoft Defender, ClamAV or XProtect, installs one where it is missing, refreshes definitions at least every 24 hours and shows the version on every PC.</p></div>
     <div><h2>Isolate a PC</h2><p>Process, network and start-up telemetry flags suspicious programs. One click cuts a PC off from the network, and the isolation releases itself after the time you choose.</p></div>
     <div><h2>Automation</h2><p>A script library, schedules (interval, daily or weekly) for all PCs, a group, a tag or chosen PCs, patch windows, and run history with a result per PC.</p></div>
@@ -303,8 +305,10 @@ docs += sec('signin', 'Signing in', '''<p>You sign in with a password and an aut
 docs += sec('addpc', 'Add a PC', '''<p>In the console open <b>Download agent</b>, pick Windows, Mac or Linux and create the installer. It is made for one PC, works once and expires after 30 minutes. The page shows the exact command for each system and waits for the PC to appear.</p>
 <p>On Windows the command looks like <code>msiexec /i https://your-server/dl/Helm-Agent.msi /qn SERVER=https://your-server TOKEN=hlm_...</code>, run in an elevated prompt. The token is deleted from the PC after use.</p>
 <p>For remote screen the person at the PC gets an Allow or Deny prompt and a banner while you are connected. At the sign-in screen, or when nobody is signed in, it connects directly. Terminal and file access do not prompt, because they are administrator tools that run as SYSTEM.</p>''')
-docs += sec('plans', 'Plans and onboarding', '''<p>When a new PC connects, the console opens its onboarding: choose the plan (RMM, antivirus, EDR or any mix), a name, a group and tags. Once a plan is saved, Helm sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
-<p>The server enforces the plan. A PC with only Antivirus cannot be sent an RMM command.</p>''')
+docs += sec('plans', 'Plans and onboarding', '''<p>When a new PC connects, the console opens its onboarding: choose a plan, a name, a group and tags. Once a plan is saved, Helm sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
+<p>The server enforces the plan. A PC with only Antivirus cannot be sent an RMM command.</p>
+<p>Plans live under Fleet, Plans. They are named and reusable: change one and every PC on it follows. A plan sets the modules, the update window, the antivirus schedule, automatic fixes and PC options, and a PC can override any section for itself.</p>
+<p><b>Self management</b> is a built-in plan. The agent installs updates in the window and restarts, applies safe one-click fixes, removes active malware, cuts a PC off the network on a strong EDR signal, and keeps apps and services healthy overnight. You choose whether it keeps working when the server cannot be reached. It needs agent 1.5.0 or newer.</p>''')
 docs += sec('updates', 'Updates and rolling back', '''<p>Open <b>Settings &gt; Updates</b>. It shows the version you run, checks for a new one every hour and lists every release with its change log. Each has <b>Install</b> (newer) or <b>Roll back to this</b> (older).</p>
 <p>A backup is taken first, the file is checked against the release signature, and the server restarts by itself. PCs reconnect within seconds. <b>Update PCs now</b> rolls the new agent out, and each PC verifies the signature before swapping.</p>
 <p>Rolling back is safe for the program, but an older version may not understand data a newer one saved. If something looks wrong, restore the automatic backup under Settings.</p>''')
@@ -316,7 +320,7 @@ docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs aut
 <li>Releases are signed. The server and agents refuse an update whose signature does not match.</li></ul>''')
 docs += sec('limits', 'Limits to know about', '''<ul><li>Remote screen is tuned for usability, not video, and goes through your server. For a fast session use the RDP tunnel.</li>
 <li>Remote screen shows the console session only, not other RDP sessions.</li>
-<li>The terminal is a plain shell, so full-screen programs do not work in it.</li>
+<li>Linux PCs get a real terminal. On Windows and Mac the terminal is a plain line shell, so full-screen programs do not work in it.</li>
 <li>winget runs as SYSTEM, so per-user app installs are not seen.</li>
 <li>Vulnerability matches are advisory. They mean "potentially affected", not "proven exploitable".</li>
 <li>Mac support is new. The Mac needs Screen Recording and Accessibility permission for Helm.</li></ul>''')

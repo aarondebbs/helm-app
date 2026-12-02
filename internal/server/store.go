@@ -34,22 +34,25 @@ type Admin struct {
 
 // Device is a managed PC.
 type Device struct {
-	ID         string       `json:"id"`
-	Name       string       `json:"name"`
-	SecretHash string       `json:"secretHash"` // hex sha256 of the device secret
-	Approved   bool         `json:"approved"`
-	CreatedAt  time.Time    `json:"createdAt"`
-	LastSeen   time.Time    `json:"lastSeen"`
-	LastIP     string       `json:"lastIp"`
-	Via        string       `json:"via"` // label of the enrollment token used
-	Notes      string       `json:"notes"`
-	Group      string       `json:"group,omitempty"`
-	Tags       []string     `json:"tags,omitempty"`
-	Hello      *proto.Hello `json:"hello,omitempty"`
-	Profile    *Profile     `json:"profile,omitempty"` // deploy profile of the token it enrolled with
-	Modules    []string     `json:"modules,omitempty"` // plan chosen at onboarding: any of rmm, av, edr
-	Onboarded  bool         `json:"onboarded,omitempty"`
-	Opts       DeviceOpts   `json:"opts,omitempty"`
+	ID         string        `json:"id"`
+	Name       string        `json:"name"`
+	SecretHash string        `json:"secretHash"` // hex sha256 of the device secret
+	Approved   bool          `json:"approved"`
+	CreatedAt  time.Time     `json:"createdAt"`
+	LastSeen   time.Time     `json:"lastSeen"`
+	LastIP     string        `json:"lastIp"`
+	Via        string        `json:"via"` // label of the enrollment token used
+	Notes      string        `json:"notes"`
+	Group      string        `json:"group,omitempty"`
+	Tags       []string      `json:"tags,omitempty"`
+	Hello      *proto.Hello  `json:"hello,omitempty"`
+	Profile    *Profile      `json:"profile,omitempty"` // deploy profile of the token it enrolled with
+	Modules    []string      `json:"modules,omitempty"` // plan chosen at onboarding: any of rmm, av, edr
+	Onboarded  bool          `json:"onboarded,omitempty"`
+	Opts       DeviceOpts    `json:"opts,omitempty"`
+	PlanID     string        `json:"planId,omitempty"`   // the plan this PC is on; empty for PCs from before plans
+	Override   []string      `json:"override,omitempty"` // plan sections this PC sets for itself: modules, patch, av, fixes, pc, self
+	Own        *PlanSettings `json:"own,omitempty"`      // the settings used for the overridden sections
 }
 
 // Modules a device can be given. The agent is the same everywhere; the server only sends the commands of

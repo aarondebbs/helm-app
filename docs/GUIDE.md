@@ -6,10 +6,22 @@ How the features work and what to know before relying on them. Installing is in 
 
 Every PC joins by installing the agent from **Download agent** (pick the OS, then create the installer). Each installer
 is made for **one PC**, works once and expires after 30 minutes. When the PC connects, the console opens its
-**onboarding**: choose the plan (RMM, Antivirus, EDR or any mix), name, group and tags. As soon as a plan is saved,
+**onboarding**: choose a plan, name, group and tags. As soon as a plan is saved,
 Helm sets the PC up by itself: it installs the antivirus engine (ClamAV on Linux, a Defender check on Windows), makes sure
-the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions. **Plan & modules → Set up
+the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions. **PC → Plan → Set up
 this PC** runs the same steps again. The server enforces the plan: a PC with only Antivirus cannot be sent an RMM command.
+
+**Plans** (Fleet → Plans) are named and reusable: change a plan and every PC on it follows. A plan sets the modules
+(RMM, Antivirus, EDR), the update window, the antivirus schedule, automatic fixes and the PC options. On a PC's **Plan**
+tab you can override any single section for that PC only. Five plans come built in; you can add your own, duplicate
+or delete them (a plan in use cannot be deleted).
+
+**Self management** is a built-in plan where the agent looks after the PC on its own: it installs updates inside the
+window and restarts, applies the safe one-click fixes when a check fails, removes active malware and quarantines what
+scans find (an EDR red flag cuts the PC off the network for 2 hours and notifies you), and keeps apps and services
+healthy overnight. Per plan you choose what happens when the server cannot be reached: keep working by its own rules,
+or only act while connected. Everything it does shows in the PC's history and the activity log. It needs agent 1.5.0;
+older agents are patched and fixed from the server instead, without the threat and upkeep steps.
 
 PC details open in a **side pane**. Terminal and Remote screen open in their own browser tab.
 
@@ -194,7 +206,7 @@ Run Helm behind Tailscale ACLs or an allow-list where you can, and keep admin ac
   video; for a fast session use the RDP tunnel. Tailscale Funnel has bandwidth limits.
 * Remote screen shows the **console session** only (not other RDP sessions); Ctrl+Alt+Del requires the
   *SoftwareSASGeneration* policy on the PC.
-* The terminal is a plain pipe shell (no PTY): no full-screen/interactive programs.
+* Linux PCs get a real terminal (full-screen programs, colours, resize). Windows and Mac keep a plain line shell.
 * winget runs as SYSTEM, so per-user app installs are not seen; some packages refuse to upgrade as SYSTEM.
 * Scanner CVE data and Telegram need internet access from the Pi; matches are advisory, not proof of exploitability.
 * The MSI contains the x64 agent; on Windows-on-ARM it runs under emulation. Native arm64 binaries are published for

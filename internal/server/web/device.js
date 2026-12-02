@@ -405,6 +405,7 @@ function tabTools(body, dev, id) {
 // ---------- terminal ----------
 function tabTerminal(body, dev, id) {
   if (!needOnline(dev, body)) return;
+  if (dev.hello && dev.hello.os === 'linux') return tabTerminalPty(body, dev, id); // a real terminal; Windows and macOS keep the line-based one
   const out = h('pre', { class: 'out term' });
   const input = h('input', { type: 'text', style: { flex: 1, fontFamily: 'var(--mono)' }, placeholder: 'Type a command and press Enter', autocomplete: 'off', spellcheck: false, disabled: true });
   const shellSel = h('select', null, h('option', { value: 'powershell' }, 'PowerShell'), h('option', { value: 'cmd' }, 'Command Prompt'));
@@ -438,6 +439,62 @@ function tabTerminal(body, dev, id) {
     h('div', { class: 'row' }, shellSel, connect, actionButton('Disconnect', async () => stop(), 'small'), status),
     out, h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, input),
     h('p', { class: 'muted' }, 'Commands run as SYSTEM, without a prompt to the person at the PC. Interactive programs (editors, prompts that wait for input) are not supported.')));
+}
+
+// A real terminal for Linux PCs: a shell on a pseudo-terminal in the PC, shown with xterm.js. Editors, top, sudo prompts,
+// tab completion, the arrow keys, Ctrl+C and window resizing all work the way they do over ssh.
+const loadedAssets = {};
+function loadAsset(src) {
+  if (!loadedAssets[src]) loadedAssets[src] = new Promise((ok, bad) => {
+    const el = src.endsWith('.css') ? h('link', { rel: 'stylesheet', href: src }) : h('script', { src });
+    el.onload = () => ok(); el.onerror = () => { delete loadedAssets[src]; bad(new Error('Could not load ' + src)); };
+    document.head.append(el);
+  });
+  return loadedAssets[src];
+}
+
+function tabTerminalPty(body, dev, id) {
+  const inSession = body.classList.contains('sessionbody');
+  const host = h('div', { class: 'xterm-host', style: { height: inSession ? 'calc(100vh - 150px)' : '460px' } });
+  const status = h('span', { class: 'muted' }, 'Not connected');
+  let ws = null, term = null, fit = null, ro = null;
+  const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  const stop = () => { if (ws) { ws.onclose = null; ws.close(); ws = null; } status.textContent = 'Disconnected'; };
+  onLeave(() => { stop(); if (ro) ro.disconnect(); if (term) term.dispose(); });
+  const connect = async () => {
+    stop(); status.textContent = 'Connecting…';
+    try {
+      await Promise.all([loadAsset('/xterm.css'), loadAsset('/xterm.js')]);
+      await loadAsset('/xterm-fit.js');
+      await ensureStepUp();
+    } catch (e) { status.textContent = e.message; return; }
+    if (!term) {
+      term = new window.Terminal({ cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+        theme: { background: '#0b0f14', foreground: '#d7e0e8', cursor: '#5fd0c4', selectionBackground: '#2a4a52' } });
+      fit = new window.FitAddon.FitAddon(); term.loadAddon(fit);
+      term.open(host); fit.fit();
+      term.onData(d => send({ t: 'in', d }));
+      term.onResize(({ cols, rows }) => send({ t: 'resize', cols, rows }));
+      ro = new ResizeObserver(() => { try { fit.fit(); } catch (e) { /* hidden */ } }); ro.observe(host);
+    } else term.reset();
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=term&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}`;
+    const sock = ws = new WebSocket(url);
+    sock.onopen = () => { status.textContent = 'Connected (runs as root)'; fit.fit(); send({ t: 'resize', cols: term.cols, rows: term.rows }); term.focus(); };
+    sock.onmessage = ev => {
+      if (typeof ev.data !== 'string') return;
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 'out') term.write(m.d);
+      else if (m.t === 'status' && m.msg !== 'connected') term.writeln('\x1b[90m[' + m.msg + ']\x1b[0m');
+      else if (m.t === 'error') term.writeln('\x1b[31m[' + m.msg + ']\x1b[0m');
+    };
+    sock.onclose = () => { if (ws === sock) { ws = null; status.textContent = 'Disconnected. Press Reconnect to start a new shell.'; } };
+    sock.onerror = () => { status.textContent = 'Connection failed (is another terminal open for this PC?)'; };
+  };
+  body.append(h('div', { class: 'panel stack' },
+    h('div', { class: 'row' }, actionButton('Reconnect', connect), actionButton('Disconnect', async () => stop(), 'small'), status), host,
+    h('p', { class: 'muted', style: { margin: 0 } }, 'A real terminal on this PC, running as root with no prompt to the person at the PC. Copy and paste work with Ctrl+Shift+C and Ctrl+Shift+V.')));
+  connect();
 }
 
 // ---------- files ----------

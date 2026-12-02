@@ -194,10 +194,26 @@ func (s *Server) autoAV() {
 // scheduledScan covers PCs that have no real-time protection: a quick scan every day and a full scan every week,
 // started only in the quiet hours (01:00 to 06:00 server time) so a scan does not slow people down.
 func (s *Server) scheduledScan(id string, rec AVRec) {
-	if h := time.Now().Hour(); h < 1 || h >= 6 {
+	if !s.avPlan(id).quiet(time.Now().Hour()) {
 		return
 	}
 	s.runDueScan(id, rec, false)
+}
+
+// avPlan is the scan schedule of a PC: from its plan, or the original daily and weekly scans for a PC without one.
+func (s *Server) avPlan(id string) PlanAV {
+	if d, ok := s.st.device(id); ok {
+		return s.effective(d).Settings.AV
+	}
+	return defaultPlanSettings().AV
+}
+
+// quiet reports whether scheduled scans may start at this hour, including a window that runs past midnight.
+func (p PlanAV) quiet(hour int) bool {
+	if p.From < p.To {
+		return hour >= p.From && hour < p.To
+	}
+	return hour >= p.From || hour < p.To
 }
 
 // catchUpScan runs when a PC connects. If it has no real-time protection and its scan is overdue (it was off during
@@ -235,13 +251,12 @@ func (s *Server) runDueScan(id string, rec AVRec, onConnect bool) {
 	if json.Unmarshal(rec.Status, &st) != nil || !st.Enabled || st.Realtime {
 		return
 	}
+	plan := s.avPlan(id)
 	kind := ""
 	switch {
-	case time.Since(rec.LastFull) > 7*24*time.Hour && !onConnect:
+	case plan.FullWeekly && time.Since(rec.LastFull) > 7*24*time.Hour && !onConnect:
 		kind = "full"
-	case onConnect && time.Since(rec.LastQuick) > 24*time.Hour && time.Since(rec.LastFull) > 24*time.Hour:
-		kind = "quick"
-	case time.Since(rec.LastQuick) > 24*time.Hour && time.Since(rec.LastFull) > 24*time.Hour:
+	case plan.QuickDaily && time.Since(rec.LastQuick) > 24*time.Hour && time.Since(rec.LastFull) > 24*time.Hour:
 		kind = "quick"
 	default:
 		return

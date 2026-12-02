@@ -221,6 +221,7 @@ const ICON = {
   dash: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
   devices: 'M4 5h16v11H4zM8 21h8M12 16v5',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  layers: 'M12 3l9 5-9 5-9-5 9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5',
   box: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
   zap: 'M13 2L4 14h7l-1 8 9-12h-7z',
   net: 'M12 3a9 9 0 100 18 9 9 0 000-18zm0 0c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3zM3 12h18',
@@ -441,7 +442,7 @@ const LOGO = () => {
 
 const NAV = [
   ['Work', [['#/', 'Home', 'dash', 'dashboard'], ['#/devices', 'PCs', 'devices', 'devices'], ['#/inbox', 'Inbox', 'chat', 'inbox'], ['#/alerts', 'Alerts', 'bell', 'alerts']]],
-  ['Fleet', [['#/security', 'Security', 'shield', 'security'], ['#/av', 'Antivirus', 'shield', 'av'], ['#/software', 'Software', 'box', 'software'], ['#/automation', 'Automation', 'zap', 'automation'], ['#/network', 'Network', 'net', 'network'], ['#/sessions', 'Sessions', 'video', 'sessions']]],
+  ['Fleet', [['#/security', 'Security', 'shield', 'security'], ['#/av', 'Antivirus', 'shield', 'av'], ['#/software', 'Software', 'box', 'software'], ['#/plans', 'Plans', 'layers', 'plans'], ['#/automation', 'Automation', 'zap', 'automation'], ['#/network', 'Network', 'net', 'network'], ['#/sessions', 'Sessions', 'video', 'sessions']]],
   ['Admin', [['#/enroll', 'Download agent', 'download', 'enroll'], ['#/reports', 'Reports', 'file', 'reports'], ['#/activity', 'Activity log', 'list', 'activity'], ['#/settings', 'Settings', 'gear', 'settings']]],
 ];
 // Bottom bar on phones: the four places used most, and More for everything else.
@@ -531,6 +532,28 @@ function shell(active, content) {
 // ---------- login ----------
 // The sign-in hero: a small illustrated fleet. Machines "dial out" to the server (the hub), one now and then needs a patch
 // and gets it. It is a drawing, not live data, and it says so. It stops by itself when the login page is gone.
+// The site's signature: a row of small tiles, one per PC. They light up one after another; one needs attention and settles.
+function tileStrip(n, cls) {
+  const wrap = h('div', { class: 'tilestrip ' + (cls || ''), 'aria-hidden': 'true' });
+  for (let i = 0; i < n; i++) {
+    const t = h('i', { style: { animationDelay: (i * 55) + 'ms, ' + (1200 + (i * 397) % 2600) + 'ms', '--beat': (2.6 + (i * 7) % 5 * .5) + 's' } });
+    if (i === 7 || i === 17) t.className = 'warn';
+    wrap.append(t);
+  }
+  return wrap;
+}
+// Shown while the console finds out whether you are already signed in. Never longer than it has to be, never shorter than a blink.
+function showSplash() {
+  const el = h('div', { id: 'splash', role: 'status', 'aria-label': 'Loading Helm' },
+    h('div', { class: 'splashin' }, h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm')), tileStrip(20, 'strip-splash')));
+  document.body.append(el);
+  const t0 = performance.now();
+  return () => {
+    const wait = Math.max(0, 900 - (performance.now() - t0));
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 360); }, wait);
+  };
+}
+
 function fleetField(canvas, ticker) {
   const ctx = canvas.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -679,15 +702,19 @@ function showLogin(msg) {
   card.append(gbox, orline, form);
   const canvas = h('canvas', { class: 'fleetcanvas', 'aria-hidden': 'true' });
   const ticker = h('ul', { class: 'hidden', 'aria-hidden': 'true' });
-  clear($('#app')).append(h('div', { class: 'loginpage centered' },
-    h('div', { class: 'loginbg', 'aria-hidden': 'true' }, canvas),
+  clear($('#app')).append(h('div', { class: 'loginpage split' },
+    h('aside', { class: 'loginart' },
+      h('div', { class: 'loginbg', 'aria-hidden': 'true' }, canvas),
+      h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm')),
+      h('div', { class: 'loginpitch' },
+        h('h2', null, 'Every PC, one calm screen.'),
+        tileStrip(26, 'strip-login')),
+      h('p', { class: 'loginfoot' }, 'Your PCs connect to this server only. Nothing is shared with anyone else.')),
     h('div', { class: 'themefloat' }, themeButton()),
     h('main', { class: 'login' },
-      h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm')),
       h('h1', null, 'Sign in'),
       h('p', { class: 'tagline' }, 'to continue to your Helm console'),
-      card,
-      h('p', { class: 'loginfoot' }, 'Your PCs connect to this server only. Nothing is shared with anyone else.'))));
+      card)));
   fx = fleetField(canvas, ticker);
   cleanups.push(() => fx && fx.stop());
   if (msg) fail(msg);
@@ -725,8 +752,12 @@ function navigate() {
 }
 
 async function boot() {
-  const { res, data } = await rawFetch('GET', '/api/me');
-  if (!res.ok) { showLogin(); return; }
+  const hideSplash = showSplash();
+  let r;
+  try { r = await rawFetch('GET', '/api/me'); } catch (e) { r = { res: { ok: false } }; }
+  const { res, data } = r;
+  if (!res.ok) { showLogin(); hideSplash(); return; }
+  hideSplash();
   S.csrf = data.csrf; S.user = data.user; S.role = data.role || 'admin'; S.fullName = data.fullName || ''; S.email = data.email || ''; S.title = data.title || ''; document.documentElement.dataset.role = S.role; boot2();
 }
 function boot2() {
@@ -1224,6 +1255,10 @@ async function viewActivity() {
         case 'network_scan': return T('', 'Scanned the network', '', 'pc', 'net');
         case 'network_install': return T('', 'Installed the agent over the network on ' + det, '', 'pc', 'net');
         case 'patch_window': case 'patch_window_programs': case 'patch_window_run': return T('', 'Patch window: ' + a.replace('patch_window', 'run').replace(/_/g, ' '), dev, 'admin', 'zap');
+        case 'self_updates': case 'self_fixes': case 'self_threats': case 'self_upkeep': return T('', 'Self management · ' + a.slice(5) + ': ' + det, dev, 'admin', a === 'self_threats' ? 'shield' : 'zap', /fail|could not|Could not/.test(det) ? 'bad' : 'ok');
+        case 'auto_fix': return T('', 'Automatic fix: ' + det, dev, 'admin', 'zap');
+        case 'plan_created': case 'plan_changed': case 'plan_deleted': return T('', 'Plan ' + a.slice(5) + ': ' + det, dev, 'admin', 'layers');
+        case 'device_plan': return T('', 'Changed the plan of', dev, 'admin', 'layers');
         default: return T('', a.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), dev, 'admin', 'list');
       }
     };

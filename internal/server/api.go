@@ -247,6 +247,8 @@ type deviceView struct {
 	Modules   []string     `json:"modules"`
 	Onboarded bool         `json:"onboarded"`
 	Opts      DeviceOpts   `json:"opts"`
+	PlanID    string       `json:"planId"`
+	Override  []string     `json:"override"`
 	Online    bool         `json:"online"`
 	LastSeen  time.Time    `json:"lastSeen"`
 	LastIP    string       `json:"lastIp"`
@@ -264,6 +266,10 @@ func (s *Server) view(d Device, online map[string]*Agent) deviceView {
 		v.Tags = []string{}
 	}
 	v.Opts = d.Opts
+	v.PlanID, v.Override = d.PlanID, d.Override
+	if v.Override == nil {
+		v.Override = []string{}
+	}
 	v.Onboarded = d.Onboarded || len(d.Modules) > 0 || d.Approved // approved before 1.0 counts as onboarded
 	v.Modules = d.Modules
 	if !d.Onboarded && len(d.Modules) == 0 && d.Approved {
@@ -328,6 +334,7 @@ func (s *Server) handleApprove(w http.ResponseWriter, r *http.Request, sess *ses
 func (s *Server) handleOnboard(w http.ResponseWriter, r *http.Request, sess *session) {
 	id := r.PathValue("id")
 	var req struct {
+		PlanID  string   `json:"planId"`
 		Modules []string `json:"modules"`
 		Name    string   `json:"name"`
 		Group   string   `json:"group"`
@@ -335,6 +342,14 @@ func (s *Server) handleOnboard(w http.ResponseWriter, r *http.Request, sess *ses
 	}
 	if !readJSON(w, r, &req) {
 		return
+	}
+	if req.PlanID != "" {
+		p := s.plan(req.PlanID)
+		if p == nil {
+			writeErr(w, 400, "no such plan")
+			return
+		}
+		req.Modules = p.Modules
 	}
 	mods := cleanModules(req.Modules)
 	if len(mods) == 0 {
@@ -351,6 +366,7 @@ func (s *Server) handleOnboard(w http.ResponseWriter, r *http.Request, sess *ses
 			return errors.New("no such device")
 		}
 		dev.Modules, dev.Onboarded, dev.Approved = mods, true, true
+		dev.PlanID, dev.Override, dev.Own = req.PlanID, nil, nil
 		if n := strings.TrimSpace(req.Name); n != "" {
 			dev.Name = n
 		}
@@ -376,8 +392,11 @@ func (s *Server) handleOnboard(w http.ResponseWriter, r *http.Request, sess *ses
 		a.approved.Store(true)
 		_ = a.send(proto.Frame{T: proto.TApproved})
 	}
+	if req.PlanID != "" {
+		s.applyDevice(id) // options, agent settings and self management come from the plan
+	}
 	s.kickAV(id, mods) // offline PCs are remembered and set up when they connect
-	s.record(r, "device_onboarded", id, strings.Join(mods, "+"))
+	s.record(r, "device_onboarded", id, strings.Join(mods, "+")+" plan="+req.PlanID)
 	writeJSON(w, 200, map[string]any{"ok": true, "modules": mods})
 }
 
@@ -401,6 +420,7 @@ func (s *Server) handleModules(w http.ResponseWriter, r *http.Request, sess *ses
 			return errors.New("no such device")
 		}
 		dev.Modules, dev.Onboarded = mods, true
+		dev.PlanID, dev.Override, dev.Own = "", nil, nil // choosing modules by hand takes the PC off its plan
 		return nil
 	})
 	if err != nil {
@@ -409,6 +429,7 @@ func (s *Server) handleModules(w http.ResponseWriter, r *http.Request, sess *ses
 	}
 	if a := s.hub.online(id); a != nil {
 		a.setModules(mods)
+		_ = a.send(s.policyFrame(Device{Modules: mods}))
 	}
 	s.kickAV(id, mods)
 	s.record(r, "device_modules", id, strings.Join(mods, "+"))
@@ -768,6 +789,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		})
 	}()
 	_ = a.send(s.configFrame(r, dev))
+	_ = a.send(s.policyFrame(dev))
 	if dev.Approved {
 		_ = a.send(proto.Frame{T: proto.TApproved})
 	}
@@ -814,6 +836,8 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 				}
 				s.hub.progress(f.ID, f.Msg, pct)
 			}
+		case proto.TSelf:
+			s.storeSelf(dev.ID, f.Data)
 		case proto.TSupport:
 			if a.approved.Load() { // a PC nobody has approved yet cannot raise alerts
 				s.supportRequest(dev.ID, f.Msg, ip)
