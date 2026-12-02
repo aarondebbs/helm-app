@@ -774,3 +774,10 @@ html[data-motion="off"] .stbar { animation: none; }
   .loginpage.split .tagline { margin-bottom: 18px; }
   .loginpage.split .themefloat { top: 12px; right: 14px; }
 }
+
+/* sign-in is its own full-screen layer: the page behind never scrolls, so nothing is pushed under the status bar */
+.loginpage.split { position: fixed; inset: 0; min-height: 0 !important; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+@media (max-width: 860px) {
+  .loginart { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+  .loginpage.split .themefloat { top: calc(12px + env(safe-area-inset-top, 0px)); }
+}
