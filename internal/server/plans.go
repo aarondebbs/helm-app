@@ -477,6 +477,10 @@ func (s *Server) handlePlanCreate(w http.ResponseWriter, r *http.Request, sess *
 
 func (s *Server) handlePlanUpdate(w http.ResponseWriter, r *http.Request, sess *session) {
 	id := r.PathValue("id")
+	if p := s.plan(id); p != nil && p.Builtin {
+		writeErr(w, 403, "the default plans cannot be changed: customise a copy instead")
+		return
+	}
 	var req planReq
 	if !readJSON(w, r, &req) {
 		return
@@ -485,7 +489,7 @@ func (s *Server) handlePlanUpdate(w http.ResponseWriter, r *http.Request, sess *
 		writeErr(w, 400, msg)
 		return
 	}
-	var found, dup bool
+	var found, dup, locked bool
 	var out Plan
 	s.db.update(func(d *dbData) {
 		p := d.Plans[id]
@@ -493,6 +497,10 @@ func (s *Server) handlePlanUpdate(w http.ResponseWriter, r *http.Request, sess *
 			return
 		}
 		found = true
+		if p.Builtin {
+			locked = true
+			return
+		}
 		for _, x := range d.Plans {
 			if x.ID != id && strings.EqualFold(x.Name, req.Name) {
 				dup = true
@@ -505,6 +513,9 @@ func (s *Server) handlePlanUpdate(w http.ResponseWriter, r *http.Request, sess *
 	switch {
 	case !found:
 		writeErr(w, 404, "no such plan")
+		return
+	case locked:
+		writeErr(w, 403, "the default plans cannot be changed: customise a copy instead")
 		return
 	case dup:
 		writeErr(w, 409, "a plan with that name already exists")
@@ -539,7 +550,7 @@ func (s *Server) handlePlanDelete(w http.ResponseWriter, r *http.Request, sess *
 	case !found:
 		writeErr(w, 404, "no such plan")
 	case builtin:
-		writeErr(w, 400, "the built-in plans cannot be deleted, but you can change their settings")
+		writeErr(w, 400, "the default plans cannot be deleted")
 	default:
 		s.record(r, "plan_deleted", "", name)
 		writeJSON(w, 200, map[string]bool{"ok": true})

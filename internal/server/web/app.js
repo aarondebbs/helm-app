@@ -1113,7 +1113,7 @@ function viewEnroll() {
       osCard('linux', 'Linux', 'Debian, Ubuntu, Raspberry Pi OS. A script you run with sudo.', '🐧'),
       osCard('macos', 'macOS', 'macOS 12 or newer, Intel or Apple silicon. A script or package.', '🍎')),
     out,
-    h('p', { class: 'muted', style: { marginTop: '14px' } }, 'After installing, the PC appears here and you choose what it gets: RMM, Antivirus, EDR, or any mix.'),
+    h('p', { class: 'muted', style: { marginTop: '14px' } }, 'After installing, the PC appears here and you choose its plan.'),
     h('div', { class: 'panel stack', style: { marginTop: '14px' } }, h('h3', { style: { margin: 0 } }, 'Installer options'), h('label', { class: 'field' }, h('span', null, 'Remote screen consent on that PC'), consent), custom)]);
   // The exception to one-PC installers: a reusable installer for many PCs that stays valid until you revoke it.
   const reLabel = h('input', { type: 'text', placeholder: 'e.g. Office rollout, spring', maxlength: 80 });

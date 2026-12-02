@@ -13,8 +13,10 @@ this PC** runs the same steps again. The server enforces the plan: a PC with onl
 
 **Plans** (Fleet → Plans) are named and reusable: change a plan and every PC on it follows. A plan sets the modules
 (RMM, Antivirus, EDR), the update window, the antivirus schedule, automatic fixes and the PC options. On a PC's **Plan**
-tab you can override any single section for that PC only. Five plans come built in; you can add your own, duplicate
-or delete them (a plan in use cannot be deleted).
+tab you can override any single section for that PC only. Five **default plans** come built in and never change; **Customise** makes a copy you can edit.
+Your own plans can be edited, duplicated or deleted (a plan in use cannot be deleted). The editor has a tab for General
+(name and modules) and one for each of Remote management, Antivirus, EDR and Self management; a tab is greyed out until its
+module is ticked.
 
 **Self management** is a built-in plan where the agent looks after the PC on its own: it installs updates inside the
 window and restarts, applies the safe one-click fixes when a check fails, removes active malware and quarantines what
@@ -200,7 +202,7 @@ A penetration test of a private test instance covered login, sessions, 2FA, role
 
 Run Helm behind Tailscale ACLs or an allow-list where you can, and keep admin accounts on 2FA. Admins can run commands on enrolled PCs by design.
 
-## Limits you should know about
+## Limitations
 
 * Screen streaming goes PC → Pi → Funnel → browser. It is tuned for usability (JPEG tiles, quality/fps controls), not
   video; for a fast session use the RDP tunnel. Tailscale Funnel has bandwidth limits.

@@ -331,3 +331,15 @@ code{font-family:var(--mono)}
 .explore{padding:60px 0 0}
 .explore h2{margin-bottom:.8em}
 @media (max-width:900px){.custom{padding:88px 0 40px}}
+
+.docshot{margin:26px 0}.docshot .cap{margin-top:10px;font-size:.92rem;color:var(--muted)}.docshot .shot{box-shadow:0 18px 50px rgba(0,0,0,.4)}
+
+.olderlink{margin:34px 0 0;color:var(--muted)}
+.release.latest{border-top:0;padding-top:8px}
+.vers ul{max-height:calc(100vh - 140px);overflow:auto;scrollbar-width:thin}
+.vers a{display:grid;gap:1px}.vers a b{font-family:var(--mono);font-weight:600;color:var(--text)}.vers a span{font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vers a.on{border-left-color:var(--accent);background:var(--panel)}
+.archive .release{grid-template-columns:1fr;border-top:0;padding-top:0}.archive .release h2,.archive .release .reldate,.archive .release h4,.archive .release ul{grid-column:1}
+.archive .release h2{font-size:1.6rem;margin-bottom:4px}.archive .release ul{margin-top:2px}
+.arch-js .archive .release{display:none}.arch-js .archive .release.on{display:block}
+@media(max-width:860px){.vers ul{max-height:none;flex-wrap:wrap}.vers a span{display:none}}

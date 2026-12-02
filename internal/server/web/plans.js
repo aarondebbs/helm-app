@@ -111,7 +111,7 @@ function planSettingsEditor(initial, opt) {
         h('select', { onchange: e => { s.mode = e.target.value; } },
           h('option', { value: 'local', selected: s.mode === 'local' }, 'Keep working: the agent follows these rules on its own'),
           h('option', { value: 'connected', selected: s.mode === 'connected' }, 'Pause: only act while the PC is connected'))),
-      setRow('Install updates and restart', 'Inside the update window above, on the PC’s own clock.', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'updates'))),
+      setRow('Install updates and restart', 'Inside the update window (Remote management tab), on the PC’s own clock.', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'updates'))),
       setRow('Fix security findings', 'Applies the safe one-click fixes as soon as a check fails (list under Automatic fixes).', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'fixes'))),
       setRow('Handle threats', 'Removes active malware, quarantines what scans find and cuts the PC off the network for 2 hours on a strong EDR signal.', h('span', { class: 'row tight' }, !m.includes('av') && !m.includes('edr') ? h('span', { class: 'chip warn' }, 'needs Antivirus or EDR') : null, sw(s, 'threats'))),
       setRow('Keep apps and services healthy', 'Updates apps, restarts key services that stopped, clears old temporary files. Runs once a night.', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'upkeep'))),
@@ -119,8 +119,19 @@ function planSettingsEditor(initial, opt) {
     return rows;
   });
 
+  const edrInfo = () => h('div', { class: 'panel stack setsec' }, h('h3', { style: { margin: 0 } }, 'EDR'),
+    h('p', { class: 'muted', style: { margin: 0 } }, 'Process, network and start-up telemetry with flags for suspicious programs, and one-click network isolation. There is nothing to set per plan: isolation releases itself after the time you pick when you isolate a PC.'),
+    h('p', { class: 'muted small-text', style: { margin: 0 } }, 'With Self management on, a strong EDR signal isolates the PC for 2 hours by itself.'));
+  const TABS = [['general', 'General'], ['rmm', 'Remote management', 'rmm'], ['av', 'Antivirus', 'av'], ['edr', 'EDR', 'edr'], ['self', 'Self management']];
+  let tab = 'general';
   function draw() {
-    clear(root).append(selfSec(), patchSec(), fixSec(), avSec(), pcSec());
+    if (!opt.tabs) { clear(root).append(selfSec(), patchSec(), fixSec(), avSec(), pcSec()); return; }
+    const m = mods(), off = k => { const t = TABS.find(x => x[0] === k); return !!(t[2] && !m.includes(t[2])); };
+    if (off(tab)) tab = 'general';
+    const bar = h('div', { class: 'plantabs', role: 'tablist' }, TABS.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), class: k === tab ? 'on' : '', disabled: off(k),
+      title: off(k) ? 'Add this module under General to change its settings' : null, onclick: () => { tab = k; draw(); } }, label)));
+    const body = tab === 'general' ? [opt.general] : tab === 'rmm' ? [patchSec(), fixSec(), pcSec()] : tab === 'av' ? [avSec()] : tab === 'edr' ? [edrInfo()] : [selfSec()];
+    clear(root).append(bar, ...body);
   }
   draw();
   return { node: root, get: () => st, over: () => (over ? [...over] : []), refresh: draw };
@@ -147,39 +158,56 @@ async function viewPlans() {
     if (s.fixes.auto || (s.self.enabled && s.self.fixes)) bits.push('automatic fixes');
     return bits.join(' · ');
   };
-  const draw = () => clear(host).append(h('div', { class: 'plangrid' }, data.plans.map(p => h('div', { class: 'panel stack plancard' + (p.settings.self.enabled ? ' selfplan' : '') },
+  const card = p => h('div', { class: 'panel stack plancard' + (p.settings.self.enabled ? ' selfplan' : '') },
     h('div', { class: 'row spread' }, h('h3', { style: { margin: 0 } }, p.name), h('span', { class: 'muted small-text' }, p.pcs + (p.pcs === 1 ? ' PC' : ' PCs'))),
     h('div', { class: 'row tight' }, p.modules.map(m => h('span', { class: 'chip plain mod-' + m }, (MODULES.find(x => x.key === m) || {}).name || m))),
     h('p', { class: 'muted', style: { margin: 0 } }, p.desc || ''),
     h('div', { class: 'muted small-text' }, summary(p)),
-    h('div', { class: 'row', style: { marginTop: 'auto' } }, h('button', { onclick: () => editPlan(p) }, 'Edit settings'),
-      h('button', { class: 'ghost', onclick: () => editPlan(p, true) }, 'Duplicate'),
-      p.builtin ? null : actionButton('Delete', async () => {
-        if (!(await confirmDialog('Delete the plan "' + p.name + '"?', 'Delete', true))) return;
-        await api('DELETE', '/api/plans/' + p.id); toast('Plan deleted', 'ok'); load();
-      }, 'ghost danger'))))));
+    h('div', { class: 'row', style: { marginTop: 'auto' } },
+      p.builtin ? [h('button', { onclick: () => editPlan(p, 'view') }, 'View settings'), h('button', { class: 'ghost', onclick: () => editPlan(p, 'copy') }, 'Customise')]
+        : [h('button', { onclick: () => editPlan(p) }, 'Edit settings'), h('button', { class: 'ghost', onclick: () => editPlan(p, 'copy') }, 'Duplicate'),
+          actionButton('Delete', async () => {
+            if (!(await confirmDialog('Delete the plan "' + p.name + '"?', 'Delete', true))) return;
+            await api('DELETE', '/api/plans/' + p.id); toast('Plan deleted', 'ok'); load();
+          }, 'ghost danger')]));
+  const draw = () => {
+    const mine = data.plans.filter(p => !p.builtin), dflt = data.plans.filter(p => p.builtin);
+    clear(host).append(
+      h('h2', { class: 'plansec' }, 'Your plans'),
+      h('p', { class: 'muted', style: { margin: '0 0 12px' } }, 'Plans you made. Edit one and every PC on it follows.'),
+      h('div', { class: 'plangrid' }, mine.map(card), h('button', { class: 'plancard newplan', onclick: () => editPlan(null) }, h('b', null, 'New plan'), h('span', { class: 'muted' }, mine.length ? 'Start from scratch' : 'You have not made a plan yet. Start from scratch, or customise a default one below.'))),
+      h('h2', { class: 'plansec' }, 'Default plans'),
+      h('p', { class: 'muted', style: { margin: '0 0 12px' } }, 'Ready to use and always the same. To change one, customise a copy.'),
+      h('div', { class: 'plangrid' }, dflt.map(card)));
+  };
 
-  async function editPlan(p, copy) {
-    const name = h('input', { type: 'text', maxLength: 60, value: p ? (copy ? p.name + ' copy' : p.name) : '', placeholder: 'e.g. Front desk' });
+  async function editPlan(p, mode) {
+    const view = mode === 'view', copy = mode === 'copy', creating = !p || copy || mode === 'create';
+    const name = h('input', { type: 'text', maxLength: 60, value: p ? (copy ? p.name + (p.builtin ? ' (custom)' : ' copy') : p.name) : '', placeholder: 'e.g. Front desk' });
     const desc = h('input', { type: 'text', maxLength: 240, value: p ? p.desc : '', placeholder: 'What this plan is for' });
     const pick = modulePicker(p ? p.modules : ['rmm']);
-    const ed = planSettingsEditor(p ? p.settings : null, { fixes: data.fixes, modules: () => pick.get() });
-    const body = h('div', { class: 'stack' },
+    const general = h('div', { class: 'stack' },
       h('div', { class: 'row' }, h('label', { class: 'field', style: { flex: 1 } }, h('span', null, 'Name'), name), h('label', { class: 'field', style: { flex: 2 } }, h('span', null, 'Description'), desc)),
-      h('h3', { style: { margin: '6px 0 0' } }, 'Modules'), pick.node, ed.node);
-    // the editor re-draws when a module is ticked, so its warnings stay right
+      h('h3', { style: { margin: '6px 0 0' } }, 'Modules'), pick.node,
+      h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Each module has its own tab for its settings. A tab is greyed out until its module is ticked.'));
+    const ed = planSettingsEditor(p ? p.settings : null, { fixes: data.fixes, modules: () => pick.get(), tabs: true, general });
+    // the editor re-draws when a module is ticked, so its tabs and warnings stay right
     pick.node.addEventListener('change', () => ed.refresh());
     pick.node.addEventListener('click', () => setTimeout(ed.refresh, 0));
-    const res = await modal(p && !copy ? 'Edit plan: ' + p.name : 'New plan', body, [{ label: 'Cancel', value: false }, { label: p && !copy ? 'Save plan' : 'Create plan', value: true, cls: 'primary' }], { wide: true });
+    const body = view ? h('fieldset', { class: 'setbody', style: { border: 0, padding: 0, margin: 0 }, disabled: true }, ed.node) : ed.node;
+    const title = view ? 'Default plan: ' + p.name : !creating ? 'Edit plan: ' + p.name : copy ? 'New plan from ' + p.name : 'New plan';
+    const res = await modal(title, view ? h('div', { class: 'stack' }, h('div', { class: 'notice' }, 'Default plans are always the same. Customise a copy to change them.'), body) : body,
+      view ? [{ label: 'Close', value: false }, { label: 'Customise', value: true, cls: 'primary' }] : [{ label: 'Cancel', value: false }, { label: !creating ? 'Save plan' : 'Create plan', value: true, cls: 'primary' }], { wide: true });
     if (!res) return;
+    if (view) { editPlan(p, 'copy'); return; }
     const req = { name: name.value, desc: desc.value, modules: pick.get(), settings: ed.get() };
     try {
-      if (p && !copy) await api('PUT', '/api/plans/' + p.id, req); else await api('POST', '/api/plans', req);
+      if (!creating) await api('PUT', '/api/plans/' + p.id, req); else await api('POST', '/api/plans', req);
       toast('Plan saved', 'ok'); load();
-    } catch (e) { toast(e.message, 'bad'); editPlanAgain(req, p, copy); }
+    } catch (e) { toast(e.message, 'bad'); editPlanAgain(req, p, creating); }
   }
   // keep what was typed when the server refuses it
-  async function editPlanAgain(req, p, copy) { const keep = Object.assign({}, p || {}, { name: req.name, desc: req.desc, modules: req.modules, settings: req.settings }); editPlan(keep, copy); }
+  async function editPlanAgain(req, p, creating) { const keep = Object.assign({}, p || {}, { name: req.name, desc: req.desc, modules: req.modules, settings: req.settings, builtin: false }); editPlan(keep, creating ? 'create' : undefined); }
   load();
 }
 
