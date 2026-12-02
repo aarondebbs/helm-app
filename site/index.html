@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helm: manage every PC from one calm screen</title>
+<meta name="description" content="Helm is a small agent and a web console you host yourself. Manage Windows PCs, Macs and Linux machines, keep them patched and safe, from a browser or your phone. Free and open source.">
+<meta name="theme-color" content="#0a0e13">
+<link rel="canonical" href="https://aarondebbs.github.io/helm-app/">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Helm: manage every PC from one calm screen">
+<meta property="og:description" content="A small agent and a web console you host yourself. Windows, Mac and Linux. Free and open source.">
+<meta property="og:image" content="https://aarondebbs.github.io/helm-app/img/home.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="Helm home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="3"/></svg>
+      <span>Helm</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#what">What it does</a>
+      <a href="#hosting">Self-hosting</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/aarondebbs/helm-app">GitHub</a>
+    </nav>
+    <a class="btn small" data-latest href="https://github.com/aarondebbs/helm-app/releases/latest">Download</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="wrap herogrid">
+    <div class="herotext">
+      <h1>Every PC, one calm screen.</h1>
+      <p class="lead">Helm is a small agent and a web console you host yourself. See every Windows PC, Mac and Linux machine you look after, fix problems from a browser or your phone, and keep them patched and safe.</p>
+      <div class="cta">
+        <a class="btn primary" data-latest href="https://github.com/aarondebbs/helm-app/releases/latest">Download Helm</a>
+        <a class="btn" href="#what">See what it does</a>
+      </div>
+      <p class="fine">Free and open source under the GPL. Runs on a Raspberry Pi.</p>
+    </div>
+    <div class="fleet" role="img" aria-label="A map of 32 PCs, each shown as a square with its security score. Two are offline and hatched.">
+      <div class="cells" aria-hidden="true">
+          <i class="cell ok" style="--i:0">100</i>
+          <i class="cell ok" style="--i:1">100</i>
+          <i class="cell ok" style="--i:2">94</i>
+          <i class="cell ok" style="--i:3">100</i>
+          <i class="cell ok" style="--i:4">92</i>
+          <i class="cell ok" style="--i:5">100</i>
+          <i class="cell ok" style="--i:6">100</i>
+          <i class="cell warn" style="--i:7">89</i>
+          <i class="cell ok" style="--i:8">100</i>
+          <i class="cell ok" style="--i:9">96</i>
+          <i class="cell ok" style="--i:10">100</i>
+          <i class="cell off" style="--i:11" title="Offline"></i>
+          <i class="cell ok" style="--i:12">90</i>
+          <i class="cell ok" style="--i:13">100</i>
+          <i class="cell ok" style="--i:14">100</i>
+          <i class="cell ok" style="--i:15">94</i>
+          <i class="cell ok" style="--i:16">100</i>
+          <i class="cell ok" style="--i:17">100</i>
+          <i class="cell ok" style="--i:18">100</i>
+          <i class="cell warn" style="--i:19">85</i>
+          <i class="cell ok" style="--i:20">100</i>
+          <i class="cell ok" style="--i:21">98</i>
+          <i class="cell ok" style="--i:22">100</i>
+          <i class="cell off" style="--i:23" title="Offline"></i>
+          <i class="cell ok" style="--i:24">100</i>
+          <i class="cell ok" style="--i:25">92</i>
+          <i class="cell ok" style="--i:26">100</i>
+          <i class="cell ok" style="--i:27">100</i>
+          <i class="cell bad" style="--i:28">78</i>
+          <i class="cell ok" style="--i:29">100</i>
+          <i class="cell ok" style="--i:30">100</i>
+          <i class="cell ok" style="--i:31">100</i>
+      </div>
+      <p class="fleetnote">Each square is one PC and its security score. Hatched means offline.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <figure class="shot hero-shot">
+      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+      <img src="img/home.png" width="1440" height="900" alt="The Helm home screen: three things need attention, seven of eight PCs online, an average security score of 94, and a list of alerts.">
+    </figure>
+  </div>
+</section>
+
+<section class="three" id="what">
+  <div class="wrap threegrid">
+    <div>
+      <h2>Manage every machine</h2>
+      <p>Live CPU, memory and disk for each PC. Windows Update and winget, power actions, scripts, schedules and patch windows. Remote screen, terminal and files open right in your browser.</p>
+    </div>
+    <div>
+      <h2>Keep protection running</h2>
+      <p>Helm drives the antivirus a PC already has: Microsoft Defender, ClamAV or XProtect. It installs one where it is missing and keeps definitions fresh. Helm ships no signature database of its own.</p>
+    </div>
+    <div>
+      <h2>Contain a problem fast</h2>
+      <p>Process, network and start-up telemetry flags suspicious programs. Cut a PC off from the network in one click. The isolation lifts itself after the time you choose.</p>
+    </div>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="wrap featgrid">
+    <div class="feattext">
+      <h2>Your whole fleet at a glance</h2>
+      <p>Every machine with its live load, group, tags and a security score from 0 to 100. Search, filter by group or tag, and act on many PCs at once.</p>
+      <p class="aside">Offline PCs are hatched, so a quiet fleet and a broken one never look the same.</p>
+    </div>
+    <figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+      <img loading="lazy" src="img/pcs.png" width="1440" height="900" alt="The PCs list: each machine with live CPU and memory bars, its group and tags, and a security score."></figure>
+  </div>
+</section>
+
+<section class="feature flip">
+  <div class="wrap featgrid">
+    <div class="feattext">
+      <h2>Open any PC and fix it</h2>
+      <p>A side pane shows vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, terminal, files, processes, services, event logs and a two-way chat with the person at the PC.</p>
+      <p class="aside">Terminal and remote screen open in their own browser tab, so you can keep working in the console.</p>
+    </div>
+    <figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+      <img loading="lazy" src="img/pc-detail.png" width="1440" height="900" alt="One PC open in a side pane: processor, memory and drive meters, suggested fixes, and a menu of tools."></figure>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="wrap featgrid">
+    <div class="feattext">
+      <h2>See what is risky before it bites</h2>
+      <p>Installed software is matched against known vulnerabilities, and the ones being actively exploited are flagged. Pending patches and settings such as the firewall, disk encryption and Remote Desktop are checked too, then scored.</p>
+      <p class="aside">Vulnerability matches are marked as potentially affected. Helm does not try to exploit anything to prove it.</p>
+    </div>
+    <figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+      <img loading="lazy" src="img/security.png" width="1440" height="900" alt="The Security page listing findings across the fleet, worst first."></figure>
+  </div>
+</section>
+
+<section class="feature flip">
+  <div class="wrap featgrid">
+    <div class="feattext">
+      <h2>Install apps on any PC, whenever</h2>
+      <p>Pick from a catalogue of common apps, or search all of winget and Homebrew. Choose the PCs, install now or at a set time, and get a result for every machine.</p>
+      <p class="aside">Windows installs run silently with winget. Macs use Homebrew.</p>
+    </div>
+    <figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+      <img loading="lazy" src="img/app-store.gif" width="900" height="570" alt="Searching the app store, selecting three apps, and scheduling their installation for a set time."></figure>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="wrap featgrid">
+    <div class="feattext">
+      <h2>In your pocket too</h2>
+      <p>Install the console from your phone's browser and it behaves like an app. Alerts arrive as push notifications, and every screen is laid out for a small display.</p>
+      <p class="aside">On an iPhone, add it to the Home Screen first. Notifications only work from there.</p>
+    </div>
+    <div class="phones">
+      <img loading="lazy" src="img/phone-home.png" width="786" height="1704" alt="Helm on a phone: the home screen.">
+      <img loading="lazy" src="img/phone-pc.png" width="786" height="1704" alt="Helm on a phone: one PC with its vitals and suggested fixes.">
+    </div>
+  </div>
+</section>
+
+<section class="hosting" id="hosting">
+  <div class="wrap">
+    <h2>Yours to run</h2>
+    <p class="sublead">Helm is one small server that you own. Nothing about your fleet lives on someone else's cloud.</p>
+    <dl>
+      <div><dt>No open ports</dt><dd>Agents dial out to your server. There is nothing to open or forward on a client's network.</dd></div>
+      <div><dt>Runs on small hardware</dt><dd>One Go program and a JSON state file. A Raspberry Pi is enough.</dd></div>
+      <div><dt>Two-step sign-in</dt><dd>Password plus an authenticator code, or Google. Dangerous actions ask for a fresh code from the last 30 minutes.</dd></div>
+      <div><dt>Signed updates</dt><dd>Every release is signed. The server and the agents check the signature before swapping themselves, and a backup is taken first.</dd></div>
+      <div><dt>HTTPS without the chore</dt><dd>Publish the console over HTTPS with Tailscale Funnel, one command on the server.</dd></div>
+      <div><dt>Roll back any time</dt><dd>Settings lists every release with its change log. Install a newer one or go back to an older one.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <div class="wrap">
+    <h2>Get started</h2>
+    <ol class="steps">
+      <li>
+        <h3>Install the server</h3>
+        <p>On a Raspberry Pi, any Linux machine or Windows. It prints an authenticator key for you to add to your phone.</p>
+        <div class="tabs" role="tablist" aria-label="Server install">
+          <button role="tab" aria-selected="true" aria-controls="p-linux" id="t-linux">Raspberry Pi or Linux</button>
+          <button role="tab" aria-selected="false" aria-controls="p-win" id="t-win" tabindex="-1">Windows</button>
+        </div>
+        <div class="panelcode" role="tabpanel" id="p-linux" aria-labelledby="t-linux">
+          <button class="copy" type="button" data-copy="p-linux">Copy</button>
+<pre><code>sudo mkdir -p /opt/helm /var/lib/helm
+sudo curl -fL -o /opt/helm/helm-server https://github.com/aarondebbs/helm-app/releases/latest/download/helm-server-linux-arm64
+sudo chmod 0755 /opt/helm/helm-server &amp;&amp; sudo ln -sf /opt/helm/helm-server /usr/local/bin/helm-server
+sudo curl -fL -o /etc/systemd/system/helm-server.service https://raw.githubusercontent.com/aarondebbs/helm-app/main/deploy/helm-server.service
+sudo useradd --system --home /var/lib/helm --shell /usr/sbin/nologin helm
+sudo chown -R helm:helm /opt/helm /var/lib/helm
+sudo -u helm helm-server init-admin -data /var/lib/helm
+sudo systemctl daemon-reload &amp;&amp; sudo systemctl enable --now helm-server
+sudo tailscale funnel --bg 8787</code></pre>
+          <p class="codenote">On a regular PC or server, use <code>helm-server-linux-amd64</code> instead of <code>arm64</code>.</p>
+        </div>
+        <div class="panelcode" role="tabpanel" id="p-win" aria-labelledby="t-win" hidden>
+          <button class="copy" type="button" data-copy="p-win">Copy</button>
+<pre><code># In PowerShell, run as Administrator
+Invoke-WebRequest https://github.com/aarondebbs/helm-app/releases/latest/download/Install-HelmServer.ps1 -OutFile Install-HelmServer.ps1
+powershell -ExecutionPolicy Bypass -File .\Install-HelmServer.ps1</code></pre>
+          <p class="codenote">The Windows server installer is new. Try it on a test machine first.</p>
+        </div>
+      </li>
+      <li>
+        <h3>Add a PC</h3>
+        <p>Open the console, choose <b>Download agent</b>, pick Windows, Mac or Linux, and run the one-PC installer it makes. Each installer works once and expires after 30 minutes.</p>
+      </li>
+      <li>
+        <h3>Choose what it gets</h3>
+        <p>When the PC connects, pick its plan: management, antivirus, EDR or any mix. Helm sets up the rest by itself.</p>
+      </li>
+    </ol>
+    <p class="more">Full instructions, options and the release process are in the <a href="https://github.com/aarondebbs/helm-app#readme">README</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap footbar">
+    <span class="brand small"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="3"/></svg>Helm</span>
+    <span>Free software under the GNU GPL v3.</span>
+    <span class="links"><a href="https://github.com/aarondebbs/helm-app">Source</a><a href="https://github.com/aarondebbs/helm-app/releases">Releases</a><a href="https://github.com/aarondebbs/helm-app#readme">Docs</a></span>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
