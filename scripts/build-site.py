@@ -120,7 +120,7 @@ home = f'''<section class="hero" id="top">
   </div>
 </section>
 
-<section class="custom light" id="custom">
+<section class="custom" id="custom">
   <div class="wrap">
     <h2>Make it yours</h2>
     <p class="sublead">The console follows your taste, and your clients'. Pick a look, an accent, a name. The preview changes as you go.</p>
@@ -147,7 +147,7 @@ home = f'''<section class="hero" id="top">
   </div>
 </section>
 
-<section class="explore light">
+<section class="explore">
   <div class="wrap">
     <h2>Find your way around</h2>
     <div class="cards">
