@@ -48,7 +48,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	dir := t.TempDir()
 	dataDir := filepath.Join(dir, "srv")
-	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "2.0.1"})
+	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "2.0.2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func (e *env) login() {
 
 func (e *env) startAgent(t *testing.T, token string) (context.CancelFunc, string) {
 	t.Helper()
-	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.0.1",
+	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.0.2",
 		AllowInsecure: true, ConsentMode: agent.ConsentPromptIfPresent, UpdatePubKey: e.pub},
 		log.New(io.Discard, "", 0))
 	if err != nil {

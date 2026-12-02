@@ -458,3 +458,48 @@ func (s *Server) runDueAppJobs() {
 		s.startApps(j.Items, j.Action, j.Target, "schedule:apps")
 	}
 }
+
+// handleSoftwareRemove removes one program, picked from the installed-software list, from the PCs that have it.
+// It uses the program's own uninstaller on the PC (see the agent's software.uninstall).
+func (s *Server) handleSoftwareRemove(w http.ResponseWriter, r *http.Request, sess *session) {
+	var req struct {
+		Name    string   `json:"name"`
+		Version string   `json:"version"`
+		Devices []string `json:"devices"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" || len(req.Name) > 200 || len(req.Version) > 80 {
+		writeErr(w, 400, "choose a program to remove")
+		return
+	}
+	if len(req.Devices) == 0 || len(req.Devices) > 500 {
+		writeErr(w, 400, "choose at least one PC")
+		return
+	}
+	devs := s.resolveTarget(Target{Devices: req.Devices})
+	var mac, ok []Device
+	for _, d := range devs {
+		if d.Hello != nil && d.Hello.OS == "darwin" {
+			mac = append(mac, d)
+			continue
+		}
+		ok = append(ok, d)
+	}
+	if len(ok) == 0 {
+		writeErr(w, 400, "programs on a Mac cannot be removed by name: use the App store tab for Homebrew apps")
+		return
+	}
+	raw, _ := json.Marshal(map[string]string{"name": req.Name, "version": req.Version})
+	spec := runSpec{Kind: "deploy", Trigger: "manual", Title: "Remove " + req.Name, Cmd: "software.uninstall", Args: raw}
+	run := s.newRun(spec, ok)
+	go s.execRun(run, ok, spec, "admin")
+	s.record(r, "deploy", "", fmt.Sprintf("Removed %s from %s", req.Name, plural(len(ok), "PC")))
+	left := []string{}
+	if len(mac) > 0 {
+		left = append(left, fmt.Sprintf("%s skipped (Macs cannot remove programs by name)", plural(len(mac), "Mac")))
+	}
+	writeJSON(w, 200, map[string]any{"runs": []string{run.ID}, "left": left})
+}

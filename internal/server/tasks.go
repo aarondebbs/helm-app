@@ -47,7 +47,7 @@ func newTaskBook() *taskBook { return &taskBook{running: map[string]*TaskRec{}} 
 // jobTasks maps the commands that count as tasks to a plain title. Quick lookups (lists, pings) are not tasks.
 var jobTasks = map[string]string{
 	"updates.install": "Install updates", "winget.upgrade": "Update programs", "winget.install": "Install program",
-	"winget.uninstall": "Remove program", "pkg.install": "Install package", "fix.apply": "Apply fix",
+	"winget.uninstall": "Remove program", "software.uninstall": "Remove program", "pkg.install": "Install package", "fix.apply": "Apply fix",
 	"exec": "Run script", "power": "Power action", "agent.update": "Update Helm agent",
 	"net.scan": "Network scan", "agent.push": "Install Helm on a PC",
 	"av.scan": "Antivirus scan", "av.update": "Update antivirus intelligence", "module.install": "Set up PC components",
@@ -63,6 +63,7 @@ func jobTitle(name string, args json.RawMessage) string {
 		Action   string   `json:"action"`
 		Filename string   `json:"filename"`
 		Kind     string   `json:"kind"`
+		Name     string   `json:"name"`
 	}
 	_ = json.Unmarshal(args, &a)
 	switch name {
@@ -84,6 +85,10 @@ func jobTitle(name string, args json.RawMessage) string {
 		}
 		if len(a.IDs) > 0 {
 			return t + " (" + strings.Join(a.IDs, ", ") + ")"
+		}
+	case "software.uninstall":
+		if a.Name != "" {
+			return t + " " + a.Name
 		}
 	case "winget.install", "winget.uninstall":
 		if a.ID != "" {

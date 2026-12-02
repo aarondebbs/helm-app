@@ -204,6 +204,24 @@ async function deployDialog(pkg) {
   try { const run = await api('POST', '/api/deploy', { packageId: pkg.id, action: actVal, target: picker.get() }); await showRun(run.id, 'Deployment'); } catch (e) { toast(e.message, 'bad'); }
 }
 
+// Removes one program from the PCs that have it, using the program's own uninstaller.
+async function removeSoftwareDialog(r) {
+  const boxes = r.devices.map(d => { const c = h('input', { type: 'checkbox', checked: true }); return { d, c }; });
+  const form = h('div', { class: 'stack' },
+    h('div', null, h('b', null, r.name), h('div', { class: 'muted small-text' }, [r.version, r.publisher].filter(Boolean).join(' · '))),
+    h('div', { class: 'field' }, h('span', null, 'Remove from'), h('div', { class: 'stack', style: { gap: '6px' } }, boxes.map(({ d, c }) => h('label', { class: 'row tight', style: { alignItems: 'center', gap: '8px' } }, c, h('span', null, d.name))))),
+    h('div', { class: 'notice warn' }, 'This runs the program\u2019s own uninstaller silently as SYSTEM. Anyone using the program loses unsaved work in it. Offline PCs are skipped; run it again for those. Programs installed for one user only may need removing on the PC.'));
+  const ok = await modal('Remove software', form, [{ label: 'Cancel', value: false }, { label: 'Remove', value: true, cls: 'danger' }], { wide: true });
+  if (!ok) return;
+  const ids = boxes.filter(x => x.c.checked).map(x => x.d.id);
+  if (!ids.length) { toast('Choose at least one PC', 'bad'); return; }
+  try {
+    const res = await api('POST', '/api/software/remove', { name: r.name, version: r.version, devices: ids });
+    if (res.left && res.left.length) toast(res.left.join('; '), 'warn');
+    await showRun(res.runs[0], 'Remove ' + r.name);
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
 async function addPackageDialog(preset) {
   const name = h('input', { type: 'text', maxLength: 80, placeholder: 'e.g. Google Chrome', value: preset ? preset[0] : '' });
   const wid = h('input', { type: 'text', placeholder: 'e.g. Google.Chrome', value: preset ? preset[1] : '', class: 'mono' });
@@ -261,9 +279,10 @@ function viewSoftware(tab) {
           const search = h('input', { type: 'search', placeholder: 'Search installed software…', value: q, 'aria-label': 'Search software', style: { width: '100%' } });
           search.addEventListener('input', () => { q = search.value.toLowerCase(); const p = search.selectionStart; draw(); const n = $('input[aria-label="Search software"]'); if (n) { n.focus(); n.setSelectionRange(p, p); } });
           clear(host).append(h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, search), h('span', { class: 'muted' }, plural(f.length, 'program version'))),
-            rows.length ? h('div', { class: 'panel flush' }, table(['Software', 'Version', 'Publisher', 'PCs', 'Known vulnerabilities'].map(x => ({ label: x })), f.slice(0, 500).map(r => h('tr', { class: 'clickable', onclick: () => affectedDialog({ severity: r.worst || 'info', title: r.name + ' ' + r.version, devices: r.devices }) },
+            rows.length ? h('div', { class: 'panel flush' }, table(['Software', 'Version', 'Publisher', 'PCs', 'Known vulnerabilities', ''].map(x => ({ label: x })), f.slice(0, 500).map(r => h('tr', { class: 'clickable', onclick: () => affectedDialog({ severity: r.worst || 'info', title: r.name + ' ' + r.version, devices: r.devices }) },
               h('td', null, h('b', null, r.name)), h('td', { class: 'mono' }, r.version), h('td', { class: 'muted' }, r.publisher), h('td', null, String(r.devices.length)),
-              h('td', null, r.cves ? [sevBadge(r.worst), h('span', { class: 'muted' }, ' ' + plural(r.cves, 'CVE')), r.exploited ? h('span', { class: 'badge kev', style: { marginLeft: '6px' } }, 'exploited') : null] : h('span', { class: 'muted' }, '–'))))))
+              h('td', null, r.cves ? [sevBadge(r.worst), h('span', { class: 'muted' }, ' ' + plural(r.cves, 'CVE')), r.exploited ? h('span', { class: 'badge kev', style: { marginLeft: '6px' } }, 'exploited') : null] : h('span', { class: 'muted' }, '–')),
+              h('td', { class: 'right nowrap', onclick: e => e.stopPropagation() }, actionButton('Remove…', () => removeSoftwareDialog(r), 'small'))))))
               : h('div', { class: 'panel' }, emptyState('📋', 'No inventory yet', 'Software is collected by security scans. Run one from the Security page.', h('a', { class: 'btn primary', href: '#/security' }, 'Go to Security'))));
         };
         draw();

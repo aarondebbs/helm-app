@@ -1,6 +1,11 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.0.2', date: '2026-12-02', title: 'Remove software', new: [
+    'Remove a program from your PCs: on Software > Installed everywhere, press Remove\u2026, choose the PCs and confirm.',
+  ], better: [
+    'Programs are removed silently with their own uninstaller. Helm waits for it to finish and tells you if a restart is needed.',
+  ] },
   { v: '2.0.1', date: '2026-12-02', title: 'Helm Cloud', new: [
     'A new name and look: Helm Cloud, with a new logo (a hub with a ring of PCs) and a navy and brass colour scheme.',
     'New app icons for the phone app, the browser tab and the icon in each PC\u2019s notification area.',

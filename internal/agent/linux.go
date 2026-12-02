@@ -1014,6 +1014,16 @@ func (a *Agent) linuxHandlers(m map[string]handlerFn) {
 		return func(ctx context.Context, c *cmdCtx) (any, error) { return f(ctx) }
 	}
 	m["inventory"] = wrap(a.linuxInventory)
+	m["software.uninstall"] = func(ctx context.Context, c *cmdCtx) (any, error) {
+		var args struct {
+			Name string `json:"name"`
+		}
+		if err := decode(c.args, &args); err != nil {
+			return nil, err
+		}
+		raw, _ := json.Marshal(map[string]string{"id": args.Name})
+		return a.linuxAptInstall(ctx, &cmdCtx{a: c.a, id: c.id, args: raw, progress: c.progress, pct: c.pct}, true)
+	}
 	m["software.list"] = func(ctx context.Context, c *cmdCtx) (any, error) { return a.linuxSoftware(ctx, false) }
 	m["scan.software"] = func(ctx context.Context, c *cmdCtx) (any, error) { return a.linuxSoftware(ctx, true) }
 	m["process.list"] = wrap(a.linuxProcesses)

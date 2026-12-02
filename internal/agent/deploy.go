@@ -24,9 +24,10 @@ var (
 
 func (a *Agent) deployHandlers() map[string]handlerFn {
 	return map[string]handlerFn{
-		"winget.install":   a.cmdWingetInstall,
-		"winget.uninstall": a.cmdWingetUninstall,
-		"pkg.install":      a.cmdPkgInstall,
+		"winget.install":     a.cmdWingetInstall,
+		"winget.uninstall":   a.cmdWingetUninstall,
+		"software.uninstall": a.cmdSoftwareUninstall,
+		"pkg.install":        a.cmdPkgInstall,
 	}
 }
 

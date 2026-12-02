@@ -44,7 +44,7 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 
 ## What you can do
 
-* **RMM:** live CPU, memory and disk, inventory, Windows Update and winget, power actions, a real terminal on Linux, files, processes,
+* **RMM:** live CPU, memory and disk, inventory (with one-click program removal), Windows Update and winget, power actions, a real terminal on Linux, files, processes,
   services, event logs, chat with the person at the PC, remote screen in the browser (Windows and Mac), RDP tunnel,
   Wake-on-LAN, scripts, schedules and patch windows, an app store (install or remove common apps now or on a schedule),
   network scan and remote install.

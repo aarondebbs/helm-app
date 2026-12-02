@@ -323,6 +323,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/apps/logo/{host}", s.authed(s.handleAppLogo, false))
 	mux.HandleFunc("GET /api/apps/search", s.authed(s.handleAppSearch, false))
 	mux.HandleFunc("POST /api/apps/push", s.authed(s.handleAppPush, true))
+	mux.HandleFunc("POST /api/software/remove", s.authed(s.handleSoftwareRemove, true))
 	mux.HandleFunc("GET /api/apps/jobs", s.authed(s.handleAppJobs, false))
 	mux.HandleFunc("DELETE /api/apps/jobs/{id}", s.authed(s.handleAppJobCancel, true))
 	mux.HandleFunc("GET /api/packages", s.authed(s.handlePackages, false))

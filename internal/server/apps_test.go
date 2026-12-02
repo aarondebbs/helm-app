@@ -114,3 +114,32 @@ func TestStartAppsRoutesByOS(t *testing.T) {
 		t.Fatalf("skipped machines not reported: %v", left)
 	}
 }
+
+func TestSoftwareRemoveValidationAndRun(t *testing.T) {
+	s := newTestServer(t)
+	_ = s.st.update(func(d *data) error {
+		d.Devices["d1"] = &Device{ID: "d1", Name: "Desk", Approved: true, CreatedAt: time.Now(), Hello: &proto.Hello{OS: "windows"}}
+		d.Devices["m1"] = &Device{ID: "m1", Name: "Mac", Approved: true, CreatedAt: time.Now(), Hello: &proto.Hello{OS: "darwin"}}
+		return nil
+	})
+	post := func(body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/api/software/remove", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		s.handleSoftwareRemove(w, r, &session{User: "admin", Role: "admin"})
+		return w
+	}
+	for _, c := range []struct{ name, body string }{
+		{"no name", `{"name":" ","devices":["d1"]}`},
+		{"no devices", `{"name":"7-Zip","devices":[]}`},
+		{"only a mac", `{"name":"7-Zip","devices":["m1"]}`},
+		{"unknown pc", `{"name":"7-Zip","devices":["nope"]}`},
+	} {
+		if w := post(c.body); w.Code != 400 {
+			t.Errorf("%s: want 400, got %d %s", c.name, w.Code, w.Body.String())
+		}
+	}
+	w := post(`{"name":"7-Zip 23.01 (x64)","version":"23.01","devices":["d1","m1"]}`)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"runs":["`) || !strings.Contains(w.Body.String(), "Mac") {
+		t.Fatalf("remove from a Windows PC and a Mac: %d %s", w.Code, w.Body.String())
+	}
+}

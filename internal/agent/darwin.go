@@ -733,6 +733,9 @@ func (a *Agent) macHandlers(m map[string]handlerFn) {
 		return func(ctx context.Context, c *cmdCtx) (any, error) { return f(ctx) }
 	}
 	m["inventory"] = wrap(a.macInventory)
+	m["software.uninstall"] = func(ctx context.Context, c *cmdCtx) (any, error) {
+		return nil, errors.New("programs on a Mac cannot be removed by name here: use the App store tab for Homebrew apps, or drag the app to the Bin")
+	}
 	m["software.list"] = func(ctx context.Context, c *cmdCtx) (any, error) { return a.macSoftware(ctx, false) }
 	m["scan.software"] = func(ctx context.Context, c *cmdCtx) (any, error) { return a.macSoftware(ctx, true) }
 	m["process.list"] = wrap(a.macProcesses)

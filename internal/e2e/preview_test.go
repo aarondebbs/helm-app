@@ -25,7 +25,7 @@ func TestPreviewConsole(t *testing.T) {
 		_, b := e.do("POST", "/api/tokens", map[string]any{"label": "demo", "hours": 1, "maxUses": 1})
 		var tk struct{ Token string }
 		_ = json.Unmarshal(b, &tk)
-		a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: tk.Token, DataDir: t.TempDir(), Version: "2.0.1",
+		a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: tk.Token, DataDir: t.TempDir(), Version: "2.0.2",
 			AllowInsecure: true, ConsentMode: agent.ConsentPromptIfPresent, UpdatePubKey: e.pub}, log.New(io.Discard, "", 0))
 		if err != nil {
 			t.Fatal(err)
