@@ -1,6 +1,12 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.5.1', date: '2026-12-02', title: 'Default plans and custom plans', new: [
+    'The Plans page now has two parts: your own plans, and the five default plans. Default plans never change; Customise makes a copy you can edit.',
+    'The plan editor has a tab for General, Remote management, Antivirus, EDR and Self management. A tab is greyed out until its module is ticked.',
+  ], improved: [
+    'The Download agent page now tells you to choose a plan instead of listing modules.',
+  ] },
   { v: '1.5.0', date: '2026-12-02', title: 'Plans and Self management', new: [
     'Plans: named, reusable sets of modules and settings (update window, antivirus schedule, automatic fixes, PC options). Edit a plan and every PC on it follows. Override any section for a single PC from its Plan tab.',
     'Self management: a built-in plan where the agent looks after the PC on its own. It installs updates and restarts, applies safe fixes, removes threats, isolates a PC on a strong EDR signal and keeps apps and services healthy. Choose whether it keeps working when the server cannot be reached.',

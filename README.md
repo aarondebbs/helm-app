@@ -46,8 +46,8 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
   services, event logs, chat with the person at the PC, remote screen in the browser (Windows and Mac), RDP tunnel,
   Wake-on-LAN, scripts, schedules and patch windows, an app store (install or remove common apps now or on a schedule),
   network scan and remote install.
-* **Plans:** named, reusable sets of modules and settings, with per-PC overrides, plus a **Self management** plan where the
-  agent updates, fixes, removes threats and keeps the PC healthy on its own.
+* **Plans:** five default plans plus your own, each with settings per module (RMM, Antivirus, EDR, Self management) and
+  per-PC overrides. **Self management** lets the agent update, fix, remove threats and keep the PC healthy on its own.
 * **Antivirus:** Helm drives the engine the OS already has (Microsoft Defender, ClamAV, XProtect), installs it where it is
   missing and keeps definitions fresh. It ships no signature database of its own.
 * **EDR:** process, network and start-up telemetry with flags for suspicious programs, and network isolation that
@@ -74,8 +74,9 @@ sudo systemctl daemon-reload && sudo systemctl enable --now helm-server
 sudo tailscale funnel --bg 8787                                # optional: https://<pi>.<tailnet>.ts.net
 ```
 
-The server listens on `127.0.0.1:8787` only; Funnel provides HTTPS. **Add a PC:** in the console choose **Download agent**,
-pick Windows, Mac or Linux and run the one-PC installer it makes (works once, expires after 30 minutes).
+The server listens on `127.0.0.1:8787` only; Funnel provides HTTPS. **Add a PC:** in the console choose **Download agent**
+and pick the system. Windows gets a double-click setup file (`.msi`), Mac a package (`.pkg`) or a script, Linux a script you
+run with `sudo`. Each is made for one PC, works once and expires after 30 minutes; a reusable installer is there for rollouts.
 Details, versions, rolling back and building from source: [docs/INSTALL.md](docs/INSTALL.md).
 
 > **Not yet verified on real machines:** the Windows server (service and `Helm-Server.msi`) and the Windows-specific
@@ -85,9 +86,9 @@ Details, versions, rolling back and building from source: [docs/INSTALL.md](docs
 ## Documentation
 
 * [docs/INSTALL.md](docs/INSTALL.md): installing, adding PCs (Windows, Mac, Linux), updating, publishing your own releases, building.
-* [docs/GUIDE.md](docs/GUIDE.md): how each feature works, sign-in and security, limits to know about.
+* [docs/GUIDE.md](docs/GUIDE.md): how each feature works, sign-in and security, limitations.
 * [docs/MACOS.md](docs/MACOS.md), [docs/ANTIVIRUS.md](docs/ANTIVIRUS.md), [docs/WINDOWS-TEST-CHECKLIST.md](docs/WINDOWS-TEST-CHECKLIST.md).
-* Every release and what changed: the console's **What's new**, <https://aarondebbs.github.io/whats-new.html> and [GitHub Releases](https://github.com/aarondebbs/helm-app/releases).
+* Every release and what changed: the console's **What's new**, <https://aarondebbs.github.io/whats-new.html> (latest) with the [archive](https://aarondebbs.github.io/archive.html) of every version, and [GitHub Releases](https://github.com/aarondebbs/helm-app/releases).
 
 Keep the release signing key (`keys/release.key`) private and backed up: it is the only thing that can publish updates.
 Licensed under the GNU GPL v3.

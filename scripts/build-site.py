@@ -12,7 +12,7 @@ LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="1
 NAV = [('features.html', 'Features'), ('download.html', 'Download'), ('docs.html', 'Docs'), ('whats-new.html', "What's new")]
 
 def page(fname, title, desc, body, og='img/home.png', extra=''):
-    nav = ''.join(f'<a href="{h}"' + (' aria-current="page"' if h == fname else '') + f'>{t}</a>' for h, t in NAV)
+    nav = ''.join(f'<a href="{h}"' + (' aria-current="page"' if h == fname or (fname == 'archive.html' and h == 'whats-new.html') else '') + f'>{t}</a>' for h, t in NAV)
     url = BASE if fname == 'index.html' else BASE + fname
     return f'''<!doctype html>
 <html lang="en">
@@ -57,6 +57,9 @@ def page(fname, title, desc, body, og='img/home.png', extra=''):
 </body>
 </html>
 '''
+
+def dshot(name, alt, cap, w=1280, h=800):
+    return '<div class="docshot">' + shot('img/docs-' + name, alt, w, h) + '<p class="cap">' + html.escape(cap) + '</p></div>'
 
 def shot(src, alt, w=1440, h=900, lazy=True):
     l = ' loading="lazy"' if lazy else ''
@@ -228,7 +231,6 @@ download += f'''<section class="download">
           {dl('helm-server-linux-arm64','Raspberry Pi and Linux ARM','64-bit program, steps below')}
           {dl('helm-server-linux-amd64','Linux on Intel or AMD','64-bit program, steps below')}
         </ul>
-        <p class="codenote">The Windows installer is new and has not yet been tried on a real Windows Server. Try it on a test machine first.</p>
       </div>
     </div>
     <p class="more">Also: <a href="{REL}Helm-Viewer-Setup.msi">Helm Viewer for Windows</a> (open remote screens in a desktop window). Every file, with checksums, is on the <a href="{REPO}/releases/latest">latest release page</a>.</p>
@@ -277,7 +279,7 @@ sudo tailscale funnel --bg 8787</code></pre>
       </li>
       <li>
         <h3>Choose what it gets</h3>
-        <p>When the PC connects, pick its plan: management, antivirus, EDR or any mix. Helm sets up the rest by itself.</p>
+        <p>When the PC connects, pick its plan. Helm sets up the rest by itself.</p>
       </li>
     </ol>
     <p class="more">Details, updates and troubleshooting are in the <a href="docs.html">docs</a>.</p>
@@ -287,7 +289,7 @@ sudo tailscale funnel --bg 8787</code></pre>
 
 # ---------------------------------------------------------------- docs
 def sec(i, t, body): return f'<section id="{i}"><h2>{t}</h2>{body}</section>\n'
-toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('security','Security'),('limits','Limits to know about')]
+toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('security','Security'),('limits','Limitations')]
 docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm. The full text is in the <a href="' + REPO + '#readme">README</a>.')
 docs += '<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in toc) + '</ul></nav><div class="prose">\n'
 docs += sec('overview', 'How it fits together', '''<p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
@@ -296,29 +298,35 @@ docs += sec('windows', 'Install the server on Windows', f'''<p>Works on Windows 
 <ol><li>The installer puts the program in <code>C:\\Program Files\\Helm Server</code> and creates the <b>HelmServer</b> service. It starts at boot, restarts itself if it stops and listens on <code>127.0.0.1:8787</code> only.</li>
 <li>Data goes in <code>C:\\ProgramData\\Helm</code>, readable only by Administrators and the service. Uninstalling keeps it.</li>
 <li>Open <b>Start menu &gt; Helm &gt; Helm server setup</b> once. It asks for the administrator password (at least 12 characters, hidden while you type), prints the authenticator key and restarts the service.</li></ol>
-<p>A silent install is <code>msiexec /i Helm-Server.msi /qn</code>. If you prefer a script, <code>Install-HelmServer.ps1</code> in the same release does the same and lets you pick a version. Do not use both on one PC.</p>
-<p><b>Not yet verified:</b> the Windows server and its installer were built and unit-tested but not run on a real Windows Server. Try them on a test machine first.</p>''')
+<p>A silent install is <code>msiexec /i Helm-Server.msi /qn</code>. If you prefer a script, <code>Install-HelmServer.ps1</code> in the same release does the same and lets you pick a version. Do not use both on one PC.</p>''')
 docs += sec('linux', 'Install the server on Linux or a Raspberry Pi', f'''<p>Use a 64-bit OS. The commands are on the <a href="download.html#install">download page</a>. They install the program to <code>/opt/helm</code>, keep data in <code>/var/lib/helm</code> and run it as a systemd service under its own user.</p>
 <p>The server listens on <code>127.0.0.1:8787</code>. To reach it from anywhere over HTTPS, install Tailscale and run <code>tailscale funnel --bg 8787</code>.</p>''')
 docs += sec('signin', 'Signing in', '''<p>You sign in with a password and an authenticator code (or Google, if you set it up). Dangerous actions, such as running a script on many PCs, ask for a fresh code from the last 30 minutes.</p>
-<p>If you forget the password or lose the authenticator, run <code>helm-server reset-password</code> or <code>helm-server reset-2fa</code> on the server. This needs access to the machine itself.</p>''')
+<p>If you forget the password or lose the authenticator, run <code>helm-server reset-password</code> or <code>helm-server reset-2fa</code> on the server. This needs access to the machine itself.</p>
+''' + dshot('signin.png', 'The Helm sign-in page: a headline on the left and the sign-in form on the right.', 'The sign-in page. Your PCs connect to this server only.') + '''''')
 docs += sec('addpc', 'Add a PC', '''<p>In the console open <b>Download agent</b>, pick Windows, Mac or Linux and create the installer. It is made for one PC, works once and expires after 30 minutes. The page shows the exact command for each system and waits for the PC to appear.</p>
 <p>On Windows the command looks like <code>msiexec /i https://your-server/dl/Helm-Agent.msi /qn SERVER=https://your-server TOKEN=hlm_...</code>, run in an elevated prompt. The token is deleted from the PC after use.</p>
-<p>For remote screen the person at the PC gets an Allow or Deny prompt and a banner while you are connected. At the sign-in screen, or when nobody is signed in, it connects directly. Terminal and file access do not prompt, because they are administrator tools that run as SYSTEM.</p>''')
+<p>For remote screen the person at the PC gets an Allow or Deny prompt and a banner while you are connected. At the sign-in screen, or when nobody is signed in, it connects directly. Terminal and file access do not prompt, because they are administrator tools that run as SYSTEM.</p>
+''' + dshot('addpc.png', 'The Download agent page with a choice of Windows, Linux and macOS.', 'Download agent: pick the system and run the one-PC installer.') + '''''')
 docs += sec('plans', 'Plans and onboarding', '''<p>When a new PC connects, the console opens its onboarding: choose a plan, a name, a group and tags. Once a plan is saved, Helm sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
 <p>The server enforces the plan. A PC with only Antivirus cannot be sent an RMM command.</p>
 <p>Plans live under Fleet, Plans. They are named and reusable: change one and every PC on it follows. A plan sets the modules, the update window, the antivirus schedule, automatic fixes and PC options, and a PC can override any section for itself.</p>
-<p><b>Self management</b> is a built-in plan. The agent installs updates in the window and restarts, applies safe one-click fixes, removes active malware, cuts a PC off the network on a strong EDR signal, and keeps apps and services healthy overnight. You choose whether it keeps working when the server cannot be reached. It needs agent 1.5.0 or newer.</p>''')
+<p>Five default plans are built in and never change. <b>Customise</b> makes a copy you can edit, with a tab for General, Remote management, Antivirus, EDR and Self management. A tab is greyed out until its module is ticked.</p>
+<p><b>Self management</b> is a built-in plan. The agent installs updates in the window and restarts, applies safe one-click fixes, removes active malware, cuts a PC off the network on a strong EDR signal, and keeps apps and services healthy overnight. You choose whether it keeps working when the server cannot be reached. It needs agent 1.5.0 or newer.</p>
+''' + dshot('onboarding.png', 'A new PC has connected: choose a plan, then name it.', 'A new PC asks for a plan before it can be managed.') + dshot('plans.png', 'The Plans page with five built-in plans, including Self management.', 'Plans are reusable. Change one and every PC on it follows.') + '<div class="docshot">' + shot('img/docs-new-plan.gif', 'Creating a plan: name it, pick the modules, then scroll through its settings.', 900, 573) + '<p class="cap">Making a plan of your own.</p></div>' + dshot('plan-edit.png', 'The plan editor showing the Self management settings.', 'Self management: what the agent does on its own, and what it does when the server cannot be reached.') + dshot('pc-plan.png', 'One PC on the Self management plan, with a switch to override a section for this PC only.', 'On a PC, any section can be overridden for that PC alone.') + '''''')
 docs += sec('updates', 'Updates and rolling back', '''<p>Open <b>Settings &gt; Updates</b>. It shows the version you run, checks for a new one every hour and lists every release with its change log. Each has <b>Install</b> (newer) or <b>Roll back to this</b> (older).</p>
 <p>A backup is taken first, the file is checked against the release signature, and the server restarts by itself. PCs reconnect within seconds. <b>Update PCs now</b> rolls the new agent out, and each PC verifies the signature before swapping.</p>
-<p>Rolling back is safe for the program, but an older version may not understand data a newer one saved. If something looks wrong, restore the automatic backup under Settings.</p>''')
-docs += sec('backups', 'Backups', '''<p>The server makes a backup every day and keeps them for 14 days. You can create, download and restore backups under <b>Settings &gt; Backups and health</b>. A restore asks for a fresh authenticator code. For uptime monitoring, <code>/healthz</code> answers without signing in and returns 503 when the data folder cannot be written.</p>''')
+<p>Rolling back is safe for the program, but an older version may not understand data a newer one saved. If something looks wrong, restore the automatic backup under Settings.</p>
+''' + dshot('updates.png', 'Settings, Updates: the running version, PCs on the latest agent and automatic update options.', 'Settings, Updates.') + '''''')
+docs += sec('backups', 'Backups', '''<p>The server makes a backup every day and keeps them for 14 days. You can create, download and restore backups under <b>Settings &gt; Backups and health</b>. A restore asks for a fresh authenticator code. For uptime monitoring, <code>/healthz</code> answers without signing in and returns 503 when the data folder cannot be written.</p>
+''' + dshot('backups.png', 'Settings, Backups and health: back up now, upload a backup and the list of restore points.', 'Settings, Backups and health.') + '''''')
 docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs authenticate with a per-device secret that the server stores hashed.</li>
 <li>Passwords are at least 12 characters. Sign-in uses an authenticator code with replay protection, lockouts, and sessions that end after 30 minutes idle or 12 hours.</li>
 <li>Everything an agent reports is treated as untrusted text by the console.</li>
 <li>Tailscale Funnel makes the sign-in page reachable from the whole internet, so use a long password and keep your authenticator safe.</li>
-<li>Releases are signed. The server and agents refuse an update whose signature does not match.</li></ul>''')
-docs += sec('limits', 'Limits to know about', '''<ul><li>Remote screen is tuned for usability, not video, and goes through your server. For a fast session use the RDP tunnel.</li>
+<li>Releases are signed. The server and agents refuse an update whose signature does not match.</li></ul>
+''' + dshot('security.png', 'The Security page: findings across the fleet with severity and one-click fixes.', 'Security findings across the fleet, worst first.') + '''''')
+docs += sec('limits', 'Limitations', '''<ul><li>Remote screen is tuned for usability, not video, and goes through your server. For a fast session use the RDP tunnel.</li>
 <li>Remote screen shows the console session only, not other RDP sessions.</li>
 <li>Linux PCs get a real terminal. On Windows and Mac the terminal is a plain line shell, so full-screen programs do not work in it.</li>
 <li>winget runs as SYSTEM, so per-user app installs are not seen.</li>
@@ -341,16 +349,24 @@ for i, e in enumerate(entries):
     body = lst('New', e.get('new')) + lst('Improved', e.get('improved') or e.get('better')) + lst('Fixed', e.get('fixed'))
     head = f'<h2><span class="ver">{html.escape(e["v"])}</span> {html.escape(e["title"])}</h2><p class="reldate">{months(e["date"])}</p>' if e.get('date') else f'<h2><span class="ver">{html.escape(e["v"])}</span> {html.escape(e["title"])}</h2>'
     parts.append(f'<article class="release" id="v{e["v"]}">{head}{body}</article>')
-new = pagehead("What's new", f'Every release and what changed in it. The newest is {html.escape(entries[0]["v"])}. Each one is also on <a href="{REPO}/releases">GitHub</a>.')
-new += '<div class="wrap releases">' + ''.join(parts) + '</div>\n'
+def release(e, cls=''):
+    body = lst('New', e.get('new')) + lst('Improved', e.get('improved') or e.get('better')) + lst('Fixed', e.get('fixed'))
+    d = f'<p class="reldate">{months(e["date"])}</p>' if e.get('date') else ''
+    return f'<article class="release{cls}" id="v{e["v"]}"><h2><span class="ver">{html.escape(e["v"])}</span> {html.escape(e["title"])}</h2>{d}{body}</article>'
+new = pagehead("What's new", f'The latest release is {html.escape(entries[0]["v"])}. Each one is also on <a href="{REPO}/releases">GitHub</a>.')
+new += '<div class="wrap releases">' + release(entries[0], ' latest') + f'<p class="olderlink">Looking for an earlier version? <a href="archive.html">Browse the archive of all {len(entries)} releases</a>.</p></div>\n'
+side = ''.join(f'<li><a href="#v{html.escape(e["v"])}"><b>{html.escape(e["v"])}</b><span>{html.escape(e["title"])}</span></a></li>' for e in entries)
+archive = pagehead('Archive', 'Every Helm release. Pick a version on the left to read what changed in it.')
+archive += f'<div class="wrap docgrid archive"><nav class="toc vers" aria-label="Versions"><ul>{side}</ul></nav><div class="archmain">' + ''.join(release(e) for e in entries) + '</div></div>\n'
 
 out = {
  'index.html': ('Helm: manage every PC from one calm screen', 'Helm is a small agent and a web console you host yourself. Manage Windows PCs, Macs and Linux machines, keep them patched and safe, from a browser or your phone. Free and open source.', home),
  'features.html': ('Features: Helm', 'Fleet view, one-click fixes, vulnerability checks, an app store, antivirus control and a phone app. See what Helm does.', features),
  'download.html': ('Download: Helm', 'Download the Helm server for Windows, Raspberry Pi or Linux and add your first PC.', download),
  'docs.html': ('Docs: Helm', 'Install, sign in, add PCs, update and secure Helm. The essentials in one page.', docs),
- 'whats-new.html': ("What's new: Helm", 'Every Helm release and what changed in it.', new),
+ 'whats-new.html': ("What's new: Helm", 'The latest Helm release and what changed in it.', new),
+ 'archive.html': ('Archive: Helm', 'Every Helm release and what changed in it, one version at a time.', archive),
 }
 for f, (t, d, b) in out.items():
-    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra='<script src="custom.js" defer></script>' if f == 'index.html' else ''))
+    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra='<script src="custom.js" defer></script>' if f == 'index.html' else '<script src="archive.js" defer></script>' if f == 'archive.html' else ''))
 print('wrote', ', '.join(out), '-', len(entries), 'releases')

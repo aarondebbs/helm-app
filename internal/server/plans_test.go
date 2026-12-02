@@ -19,6 +19,17 @@ func addPC(s *Server, id, version string) {
 	})
 }
 
+func TestDefaultPlansAreLocked(t *testing.T) {
+	s := newTestServer(t)
+	body := `{"name":"Changed","modules":["rmm"],"settings":{}}`
+	if w := send(s, s.handlePlanUpdate, "PUT", "rmm", body); w.Code != 403 {
+		t.Fatalf("editing a default plan: %d, want 403", w.Code)
+	}
+	if w := send(s, s.handlePlanDelete, "DELETE", "rmm", ""); w.Code != 400 {
+		t.Fatalf("deleting a default plan: %d, want 400", w.Code)
+	}
+}
+
 func TestBuiltinPlansSeeded(t *testing.T) {
 	s := newTestServer(t)
 	for _, id := range []string{"rmm", "rmm-av", "av-edr", "everything", selfPlanID} {

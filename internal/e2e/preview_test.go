@@ -1,0 +1,68 @@
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log"
+	"os"
+	"testing"
+	"time"
+
+	"helm/internal/agent"
+)
+
+// Not a test. HELM_PREVIEW=<seconds> starts a console with a few live demo PCs and writes its address and a signed-in cookie
+// to /tmp/preview.txt, so scripts/docshots.mjs (or a person) can look at the pages. Skipped unless the variable is set.
+func TestPreviewConsole(t *testing.T) {
+	secs := os.Getenv("HELM_PREVIEW")
+	if secs == "" {
+		t.Skip("set HELM_PREVIEW=<seconds> to run")
+	}
+	e := newEnv(t)
+	e.login()
+	for i := 0; i < 4; i++ {
+		_, b := e.do("POST", "/api/tokens", map[string]any{"label": "demo", "hours": 1, "maxUses": 1})
+		var tk struct{ Token string }
+		_ = json.Unmarshal(b, &tk)
+		a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: tk.Token, DataDir: t.TempDir(), Version: "1.5.0",
+			AllowInsecure: true, ConsentMode: agent.ConsentPromptIfPresent, UpdatePubKey: e.pub}, log.New(io.Discard, "", 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+		go a.Run(ctx)
+		time.Sleep(700 * time.Millisecond)
+	}
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(300 * time.Millisecond) {
+		_, b := e.do("GET", "/api/devices", nil)
+		var ds []devView
+		_ = json.Unmarshal(b, &ds)
+		on := 0
+		for _, d := range ds {
+			if d.Online {
+				on++
+			}
+		}
+		if on == 4 {
+			break
+		}
+	}
+	_, b := e.do("GET", "/api/devices", nil)
+	var ds []devView
+	_ = json.Unmarshal(b, &ds)
+	demo := []struct{ name, group, plan string }{
+		{"RECEPTION-01", "Front office", "rmm-av"}, {"ACCOUNTS-02", "Front office", "everything"}, {"SRV-FILE02", "Servers", "self"}}
+	for i, d := range demo {
+		if i >= len(ds) {
+			break
+		}
+		id := "/api/devices/" + ds[i].ID
+		e.do("POST", id+"/approve", nil)
+		e.do("POST", id+"/onboard", map[string]any{"planId": d.plan, "name": d.name, "group": d.group})
+	}
+	_ = os.WriteFile("/tmp/preview.txt", []byte(e.ts.URL+"\n"+e.cookie+"\n"), 0o600)
+	d, _ := time.ParseDuration(secs + "s")
+	time.Sleep(d)
+}
