@@ -1025,6 +1025,7 @@ func (a *Agent) linuxHandlers(m map[string]handlerFn) {
 	m["scan.ports"] = wrap(a.linuxScanPorts)
 	m["scan.config"] = wrap(a.linuxScanConfig)
 	m["winget.list"] = unsupported("winget")
+	m["app.search"] = unsupported("Searching for apps")
 	m["winget.upgrade"] = unsupported("winget")
 	m["winget.install"] = func(ctx context.Context, c *cmdCtx) (any, error) { return a.linuxAptInstall(ctx, c, false) }
 	m["winget.uninstall"] = func(ctx context.Context, c *cmdCtx) (any, error) { return a.linuxAptInstall(ctx, c, true) }

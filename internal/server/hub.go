@@ -28,6 +28,7 @@ var commands = map[string]cmdSpec{
 	"file.list":     {false, 60 * time.Second},
 	"updates.check": {false, 15 * time.Minute},
 	"winget.list":   {false, 5 * time.Minute},
+	"app.search":    {false, 2 * time.Minute},
 	"rdp.status":    {false, 60 * time.Second},
 	"drives.list":   {false, 30 * time.Second},
 	"msg":           {false, 30 * time.Second},

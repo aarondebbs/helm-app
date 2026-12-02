@@ -232,15 +232,17 @@ async function addPackageDialog(preset) {
 
 route(/^\/software(?:\/([a-z]+))?$/, viewSoftware);
 function viewSoftware(tab) {
-  tab = tab || 'catalog';
+  tab = tab || 'store';
   const host = h('div', null, h('span', { class: 'spinner' }));
-  shell('software', [pageHead('Software', 'Deploy applications and see what is installed across your PCs', tab === 'catalog' ? actionButton('Add software', async () => { if (await addPackageDialog()) load(); }, 'primary') : h('a', { class: 'btn', href: '/api/reports/software', download: '' }, 'Export CSV')),
-    h('div', { class: 'tabs' }, [['catalog', 'Deployment catalog'], ['inventory', 'Installed everywhere']].map(([k, l]) => h('a', { href: '#/software/' + k, class: tab === k ? 'active' : '' }, l))), host]);
+  shell('software', [pageHead('Software', 'Install apps on your PCs and Macs, and see what is installed across them', tab === 'catalog' ? actionButton('Add package', async () => { if (await addPackageDialog()) load(); }, 'primary') : tab === 'inventory' ? h('a', { class: 'btn', href: '/api/reports/software', download: '' }, 'Export CSV') : null),
+    h('div', { class: 'tabs' }, [['store', 'App store'], ['catalog', 'Your packages'], ['inventory', 'Installed everywhere']].map(([k, l]) => h('a', { href: '#/software/' + k, class: tab === k ? 'active' : '' }, l))), host]);
   const my = routeToken;
   let q = '';
   const load = async () => {
     try {
-      if (tab === 'catalog') {
+      if (tab === 'store') {
+        await drawStore(host, my);
+      } else if (tab === 'catalog') {
         const list = await api('GET', '/api/packages'); if (my !== routeToken) return;
         const have = new Set(list.map(p => p.wingetId));
         clear(host).append(

@@ -196,3 +196,77 @@ func (a *Agent) macBrewUpgrade(ctx context.Context, c *cmdCtx) (any, error) {
 	}
 	return map[string]any{"results": results}, nil
 }
+
+// macBrewInstall installs or removes one Homebrew app ("cask:name") or tool ("name"). "winget.install" is the
+// install slot on every OS, so the console sends the same command to a PC and to a Mac.
+func (a *Agent) macBrewInstall(ctx context.Context, c *cmdCtx, remove bool) (any, error) {
+	var args struct {
+		ID string `json:"id"`
+	}
+	if err := decode(c.args, &args); err != nil {
+		return nil, err
+	}
+	if !reBrewID.MatchString(args.ID) || strings.Contains(args.ID, "..") {
+		return nil, fmt.Errorf("bad package id %q", args.ID)
+	}
+	if !a.updMu.TryLock() {
+		return nil, errors.New("another update operation is already running on this Mac")
+	}
+	defer a.updMu.Unlock()
+	verb, msg := "install", "Installing "
+	if remove {
+		verb, msg = "uninstall", "Removing "
+	}
+	argv := []string{verb}
+	name := args.ID
+	if n, ok := strings.CutPrefix(args.ID, "cask:"); ok {
+		argv, name = append(argv, "--cask"), n
+	} else {
+		argv = append(argv, "--formula")
+	}
+	argv = append(argv, name)
+	c.progress(msg + name + "…")
+	out, err := brewRun(ctx, 60*time.Minute, argv...)
+	tail := firstLines(lastLines(out, 8), 800)
+	if err != nil {
+		if !remove && strings.Contains(err.Error(), "already installed") {
+			return map[string]any{"exitCode": 0, "tail": "Already installed"}, nil
+		}
+		return nil, err
+	}
+	return map[string]any{"exitCode": 0, "tail": tail}, nil
+}
+
+// macAppSearch looks for apps (casks) and tools (formulae) by name.
+func (a *Agent) macAppSearch(ctx context.Context, c *cmdCtx) (any, error) {
+	q, err := appQuery(c)
+	if err != nil {
+		return nil, err
+	}
+	hits := []AppHit{}
+	for _, kind := range []string{"cask", "formula"} {
+		out, err := brewRun(ctx, 60*time.Second, "search", "--"+kind, q)
+		if err != nil && out == "" {
+			if _, e := brewBin(); e != nil {
+				return nil, e
+			}
+			continue
+		}
+		n := 0
+		for _, ln := range strings.Split(out, "\n") {
+			ln = strings.TrimSpace(ln)
+			if ln == "" || strings.HasPrefix(ln, "==>") || strings.Contains(ln, " ") || n >= 12 {
+				continue
+			}
+			id := ln
+			if kind == "cask" {
+				id = "cask:" + ln
+			}
+			if reBrewID.MatchString(id) {
+				hits = append(hits, AppHit{Name: ln, ID: id, Source: map[string]string{"cask": "Homebrew app", "formula": "Homebrew tool"}[kind]})
+				n++
+			}
+		}
+	}
+	return map[string]any{"hits": hits}, nil
+}
