@@ -109,7 +109,7 @@ code{font-family:var(--mono)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
 
 .download{padding:112px 0 0}
-.dlgrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:36px}
+.dlgrid{display:grid;grid-template-columns:minmax(0,560px);gap:20px;margin-top:36px}
 .dlcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:28px}
 .dlcard h3{font-size:1.25rem}
 .dlcard ul{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:8px}
