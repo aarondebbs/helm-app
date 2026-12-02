@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.0.3', date: '2026-12-02', title: 'Software list fix', better: [
+    'A PC\u2019s software list and the fleet inventory now include programs installed for a single user (Chrome, Teams, VS Code and similar), including users who are not signed in at the moment.',
+  ] },
   { v: '2.0.2', date: '2026-12-02', title: 'Remove software', new: [
     'Remove a program from your PCs: on Software > Installed everywhere, press Remove\u2026, choose the PCs and confirm.',
   ], better: [

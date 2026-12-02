@@ -15,6 +15,17 @@ $keys = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\S
 foreach ($h in (Get-ChildItem Registry::HKEY_USERS | Where-Object { $_.PSChildName -match '^S-1-5-21-[0-9-]+$' })) {
   $keys += "Registry::HKEY_USERS\$($h.PSChildName)\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
 }
+# also every other user's per-user installs: load profiles that are not signed in, read them, unload after
+$tmp = @()
+foreach ($p in (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-21-*')) {
+  $sid = $p.PSChildName
+  if (Test-Path "Registry::HKEY_USERS\$sid") { continue }
+  $f = Join-Path $p.ProfileImagePath 'NTUSER.DAT'
+  if (-not (Test-Path -LiteralPath $f)) { continue }
+  $n = 'HelmTmp_' + ($sid -replace '[^0-9]','_')
+  & reg.exe load "HKU\$n" $f *> $null
+  if ($LASTEXITCODE -eq 0) { $tmp += $n; $keys += "Registry::HKEY_USERS\$n\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" }
+}
 $seen = @{}
 $list = New-Object System.Collections.ArrayList
 foreach ($k in $keys) {
@@ -26,6 +37,9 @@ foreach ($k in $keys) {
     $scope = 'machine'; if ($k -like 'Registry::HKEY_USERS*') { $scope = 'user' }
     [void]$list.Add([pscustomobject]@{ name="$($i.DisplayName)"; version="$($i.DisplayVersion)"; publisher="$($i.Publisher)"; installDate="$($i.InstallDate)"; scope=$scope })
   }
+}
+foreach ($n in $tmp) {
+  for ($t = 0; $t -lt 6; $t++) { [gc]::Collect(); [gc]::WaitForPendingFinalizers(); & reg.exe unload "HKU\$n" *> $null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Milliseconds 500 }
 }
 ConvertTo-Json -InputObject @($list | Sort-Object name) -Compress -Depth 3
 `

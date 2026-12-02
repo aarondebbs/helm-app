@@ -36,7 +36,7 @@ PC details open in a **side pane**. Terminal and Remote screen open in their own
   verification). The Pi downloads NVD data and caches it for 7 days; a free NVD API key in Settings speeds the first fill.
 * **Alerts** – offline PCs, low disk, new critical/KEV findings, etc., with optional **Telegram** notifications (bot token + chat id in Settings).
 * **Automation** – script library, schedules (interval/daily/weekly; all PCs, a group, a tag or chosen PCs), run history.
-* **Software** – catalog and fleet-wide inventory; deploy via winget or an uploaded .msi/.exe (SHA-256 verified by the agent).
+* **Software** – catalog and fleet-wide inventory (machine-wide and per-user installs, for every user on the PC); deploy via winget or an uploaded .msi/.exe (SHA-256 verified by the agent).
   Remove a program from every PC that has it with **Remove…** on the *Installed everywhere* tab. Helm runs the program's own
   uninstaller silently (Windows) or `apt remove` (Linux). Some Windows programs have no silent uninstaller and cannot be removed this way;
   Macs are skipped (use the App store tab for Homebrew apps); a restart may be needed to finish.
