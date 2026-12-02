@@ -31,6 +31,8 @@ function planSettingsEditor(initial, opt) {
   opt = opt || {};
   const st = clonePlanSettings(Object.assign(emptyPlanSettings(), initial || {}));
   for (const k of Object.keys(emptyPlanSettings())) st[k] = Object.assign(emptyPlanSettings()[k], st[k] || {});
+  // the server sends an empty list as null; the editor needs real lists
+  st.patch.days = st.patch.days || []; st.fixes.ids = st.fixes.ids || [];
   const planSet = opt.perPC ? clonePlanSettings(opt.perPC.plan) : null;
   const over = opt.perPC ? new Set(opt.perPC.over) : null;
   const root = h('div', { class: 'stack planedit' });
@@ -153,7 +155,7 @@ async function viewPlans() {
   const summary = p => {
     const s = p.settings, bits = [];
     if (s.self.enabled) bits.push('Self management' + (s.self.mode === 'local' ? ' (works offline)' : ''));
-    if (s.patch.enabled && !s.patch.useGlobal) bits.push('updates ' + s.patch.days.map(d => PLAN_DAYS[d]).join(' ') + ' from ' + hourLabel(s.patch.startHour));
+    if (s.patch.enabled && !s.patch.useGlobal) bits.push('updates ' + (s.patch.days || []).map(d => PLAN_DAYS[d]).join(' ') + ' from ' + hourLabel(s.patch.startHour));
     else if (s.patch.useGlobal) bits.push('server-wide update window');
     if (s.fixes.auto || (s.self.enabled && s.self.fixes)) bits.push('automatic fixes');
     return bits.join(' · ');

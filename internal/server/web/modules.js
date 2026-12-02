@@ -324,7 +324,10 @@ function tabPlan(body, dev, id) {
       if (modsOwn) { if (!modPick.get().length) throw new Error('Pick at least one module for this PC.'); over.push('modules'); }
       const r = await api('POST', `/api/devices/${id}/plan`, { planId: chosen.id, override: over, own: over.filter(x => x !== 'modules').length ? ed.get() : undefined, modules: modsOwn ? modPick.get() : undefined });
       dev.planId = r.planId; S.devices = null;
+      // the plan decides which sections the PC has, so reload it and redraw the header and the menu, not just the tab
+      try { Object.assign(dev, await api('GET', '/api/devices/' + id)); } catch (e) { /* the next load will show it */ }
       toast(dev.online ? 'Saved. Applying it on the PC now.' : 'Saved. The PC gets it when it next connects.', 'ok');
+      if (PANE && PANE.id === id) { PANE.tab = 'overview'; PANE.redraw(false); }
       location.hash = `#/d/${id}`;
     }, 'primary');
     const self = dp.settings.self;

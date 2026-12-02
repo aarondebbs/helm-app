@@ -1,6 +1,10 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.5.4', date: '2026-12-02', title: 'Choosing a plan for a PC', fixed: [
+    'After you choose a plan for a PC, its header and menu now update straight away. Before, they kept showing the old plan\'s modules until you reloaded the page.',
+    'A plan with its own update window and no days ticked no longer breaks the Plans page or the plan editor.',
+  ] },
   { v: '1.5.3', date: '2026-12-02', title: 'Sign-in on iPhone', fixed: [
     'The sign-in page no longer opens scrolled down with its top hidden under the iPhone status bar. It stays put, and the keyboard only opens when you tap a field.',
   ] },
