@@ -13,3 +13,9 @@
     if(navigator.clipboard)navigator.clipboard.writeText(code).then(done,function(){});
   })});
 })();
+
+(function(){var u=navigator.userAgent,k=/Windows/.test(u)?'Install-HelmServer':/Android|Linux|CrOS/.test(u)&&!/Android/.test(u)?'helm-server-linux':null;
+  if(!k)return;var a=document.querySelector('.dlcard[data-os=server] a[href*="'+k+'"]');if(a)a.classList.add('rec');
+  var m=/Mac/.test(u)&&!/iPhone|iPad/.test(u)?'macos-arm64':null;if(m){var b=document.querySelector('.dlcard[data-os=agent] a[href*="'+m+'"]');if(b)b.classList.add('rec');}
+  else if(/Windows/.test(u)){var c=document.querySelector('.dlcard[data-os=agent] a[href*=".msi"]');if(c)c.classList.add('rec');}
+})();
