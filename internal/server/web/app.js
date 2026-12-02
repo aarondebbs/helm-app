@@ -718,7 +718,9 @@ function showLogin(msg) {
   fx = fleetField(canvas, ticker);
   cleanups.push(() => fx && fx.stop());
   if (msg) fail(msg);
-  user.value ? pw.focus() : user.focus();
+  window.scrollTo(0, 0);
+  // on a phone, focusing a field opens the keyboard and scrolls the page; leave that for the person's tap
+  if (!matchMedia('(pointer: coarse)').matches) user.value ? pw.focus() : user.focus();
 }
 
 async function logout() {

@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.5.3', date: '2026-12-02', title: 'Sign-in on iPhone', fixed: [
+    'The sign-in page no longer opens scrolled down with its top hidden under the iPhone status bar. It stays put, and the keyboard only opens when you tap a field.',
+  ] },
   { v: '1.5.2', date: '2026-12-02', title: 'Sign-in on small phones', fixed: [
     'The sign-in page no longer pushes the form off the bottom of a small phone screen: the header is slimmer and the whole form fits.',
   ] },
