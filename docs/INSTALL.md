@@ -28,7 +28,7 @@ To publish it on the internet over HTTPS, install Tailscale on the server and ru
 
 ```bash
 sudo mkdir -p /opt/helm /var/lib/helm
-# latest release; use helm-server-linux-amd64 on Intel/AMD, or replace "latest/download" with "download/v1.0.0" for an exact version
+# latest release; use helm-server-linux-amd64 on Intel/AMD, or replace "latest/download" with "download/v2.0.0" for an exact version
 sudo curl -fL -o /opt/helm/helm-server https://github.com/aarondebbs/helm-app/releases/latest/download/helm-server-linux-arm64
 sudo chmod 0755 /opt/helm/helm-server && sudo ln -sf /opt/helm/helm-server /usr/local/bin/helm-server
 sudo curl -fL -o /etc/systemd/system/helm-server.service https://raw.githubusercontent.com/aarondebbs/helm-app/main/deploy/helm-server.service

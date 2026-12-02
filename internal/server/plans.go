@@ -99,7 +99,7 @@ type SelfRec struct {
 
 const (
 	selfPlanID    = "self"
-	selfMinAgent  = "1.0.0" // first agent that runs self management
+	selfMinAgent  = "1.5.0" // first agent that runs self management
 	maxSelfLog    = 100
 	selfLocalMode = "local"
 	selfConnMode  = "connected"

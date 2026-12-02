@@ -51,7 +51,7 @@ func TestBuiltinPlansSeeded(t *testing.T) {
 
 func TestEffectiveSettingsAndOverrides(t *testing.T) {
 	s := newTestServer(t)
-	addPC(s, "a", "1.0.0")
+	addPC(s, "a", "1.5.0")
 	d, _ := s.st.device("a")
 	if e := s.effective(d); e.PlanID != "" || e.Settings.Self.Enabled || !e.Settings.Patch.UseGlobal {
 		t.Fatalf("a PC without a plan must keep the old behaviour: %+v", e)
@@ -83,7 +83,7 @@ func TestPatchWindowRouting(t *testing.T) {
 	s.db.update(func(d *dbData) {
 		d.Settings.Patch = PatchSettings{Enabled: true, Days: []int{1}, StartHour: 5, Hours: 2}
 	})
-	addPC(s, "a", "1.0.0")
+	addPC(s, "a", "1.5.0")
 	d, _ := s.st.device("a")
 	if w, byServer := s.patchWindow(d, s.effective(d)); !byServer || w.StartHour != 5 {
 		t.Fatalf("no plan: the server-wide window should apply, got %+v %v", w, byServer)
@@ -97,7 +97,7 @@ func TestPatchWindowRouting(t *testing.T) {
 	if byServer || w.StartHour != 2 || !w.AllowReboot {
 		t.Fatalf("a current agent on Self management installs updates itself: got %+v %v", w, byServer)
 	}
-	d.Hello.Version = "0.9.0"
+	d.Hello.Version = "1.4.0"
 	if _, byServer := s.patchWindow(d, s.effective(d)); !byServer {
 		t.Fatal("an agent too old for self management must be patched by the server")
 	}
@@ -105,7 +105,7 @@ func TestPatchWindowRouting(t *testing.T) {
 
 func TestAutoFixOwner(t *testing.T) {
 	s := newTestServer(t)
-	addPC(s, "a", "1.0.0")
+	addPC(s, "a", "1.5.0")
 	d, _ := s.st.device("a")
 	d.PlanID = "everything"
 	if auto, _ := wantsAutoFix(d, s.effective(d)); auto {
@@ -115,7 +115,7 @@ func TestAutoFixOwner(t *testing.T) {
 	if auto, byServer := wantsAutoFix(d, s.effective(d)); !auto || byServer {
 		t.Fatalf("a current agent fixes by itself: %v %v", auto, byServer)
 	}
-	d.Hello.Version = "0.9.9"
+	d.Hello.Version = "1.4.9"
 	if auto, byServer := wantsAutoFix(d, s.effective(d)); !auto || !byServer {
 		t.Fatalf("an old agent is fixed from the server: %v %v", auto, byServer)
 	}
@@ -123,7 +123,7 @@ func TestAutoFixOwner(t *testing.T) {
 
 func TestPolicyFrame(t *testing.T) {
 	s := newTestServer(t)
-	addPC(s, "a", "1.0.0")
+	addPC(s, "a", "1.5.0")
 	d, _ := s.st.device("a")
 	var pol proto.SelfPolicy
 	_ = json.Unmarshal(s.policyFrame(d).Data, &pol)
@@ -172,7 +172,7 @@ func TestPlanAPI(t *testing.T) {
 	}
 
 	// A PC on the plan takes its modules and options; editing the plan reaches it.
-	addPC(s, "pc1", "1.0.0")
+	addPC(s, "pc1", "1.5.0")
 	if w := send(s, s.handleDevicePlan, "POST", "pc1", `{"planId":"`+p.ID+`"}`); w.Code != 200 {
 		t.Fatalf("assign: %d %s", w.Code, w.Body.String())
 	}
@@ -223,7 +223,7 @@ func TestPlanAPI(t *testing.T) {
 
 func TestSelfReportsStored(t *testing.T) {
 	s := newTestServer(t)
-	addPC(s, "pc1", "1.0.0")
+	addPC(s, "pc1", "1.5.0")
 	evs := []proto.SelfEvent{
 		{At: time.Now().Unix(), Kind: "updates", OK: true, Detail: "Installed 3 update(s)."},
 		{At: time.Now().Unix(), Kind: "bogus", OK: true, Detail: "ignored"},

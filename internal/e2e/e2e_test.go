@@ -48,7 +48,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	dir := t.TempDir()
 	dataDir := filepath.Join(dir, "srv")
-	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "1.0.0"})
+	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "2.0.0"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func (e *env) login() {
 
 func (e *env) startAgent(t *testing.T, token string) (context.CancelFunc, string) {
 	t.Helper()
-	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "1.0.0",
+	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.0.0",
 		AllowInsecure: true, ConsentMode: agent.ConsentPromptIfPresent, UpdatePubKey: e.pub},
 		log.New(io.Discard, "", 0))
 	if err != nil {
@@ -606,23 +606,23 @@ func TestSelfUpdateVerification(t *testing.T) {
 		t.Fatalf("no release: %+v", j)
 	}
 	// tampered signature must be rejected
-	publishRelease(t, e.dataDir, priv, "1.1.0", "#!/bin/sh\necho 1.1.0\n", true)
+	publishRelease(t, e.dataDir, priv, "2.1.0", "#!/bin/sh\necho 2.1.0\n", true)
 	if j := e.cmd(id, "agent.update", nil); j.Status != "error" || !strings.Contains(j.Err, "signature") {
 		t.Fatalf("tampered release accepted: %+v", j)
 	}
 	// signed by another key must be rejected
 	_, other, _ := ed25519.GenerateKey(nil)
-	publishRelease(t, e.dataDir, other, "1.1.0", "#!/bin/sh\necho 1.1.0\n", false)
+	publishRelease(t, e.dataDir, other, "2.1.0", "#!/bin/sh\necho 2.1.0\n", false)
 	if j := e.cmd(id, "agent.update", nil); j.Status != "error" || !strings.Contains(j.Err, "signature") {
 		t.Fatalf("foreign-key release accepted: %+v", j)
 	}
 	// valid release passes verification and the self-check; applying is Windows-only
-	publishRelease(t, e.dataDir, priv, "1.1.0", "#!/bin/sh\necho 1.1.0\n", false)
+	publishRelease(t, e.dataDir, priv, "2.1.0", "#!/bin/sh\necho 2.1.0\n", false)
 	if j := e.cmd(id, "agent.update", nil); j.Status != "error" || !strings.Contains(j.Err, "only supported on Windows") {
 		t.Fatalf("valid release should reach the apply step: %+v", j)
 	}
 	// a binary whose version does not match the announcement is rejected
-	publishRelease(t, e.dataDir, priv, "1.2.0", "#!/bin/sh\necho 9.9.9\n", false)
+	publishRelease(t, e.dataDir, priv, "2.2.0", "#!/bin/sh\necho 9.9.9\n", false)
 	if j := e.cmd(id, "agent.update", nil); j.Status != "error" || !strings.Contains(j.Err, "self-check") {
 		t.Fatalf("mismatched binary accepted: %+v", j)
 	}

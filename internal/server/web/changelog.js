@@ -1,7 +1,7 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
-  { v: '1.0.0', date: '2026-12-02', title: 'First release', new: [
+  { v: '2.0.0', date: '2026-12-02', title: 'First release', new: [
     'Manage every Windows PC, Mac and Linux machine from one console you host yourself, from a browser or your phone.',
     'Remote management: live vitals, remote screen, terminal (a real one on Linux), files, processes, services, event logs, chat with the person at the PC, power actions, Wake-on-LAN, scripts and schedules.',
     'Plans: five default plans plus your own, with settings per module (Remote management, Antivirus, EDR, Self management) and per-PC overrides.',
