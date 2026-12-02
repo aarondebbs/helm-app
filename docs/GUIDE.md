@@ -125,7 +125,7 @@ With several monitors a picker lets you choose which one to watch and control. S
 move plain text between your browser and the PC. The frame rate and quality you choose are ceilings: Helm lowers them by
 itself while the connection is slow and raises them again when it recovers. These features run only on Windows.
 
-Since 0.11.0 the viewer acknowledges every frame it draws, and the PC never has more than two frames in flight, so a slow
+The viewer acknowledges every frame it draws, and the PC never has more than two frames in flight, so a slow
 link can no longer build up a queue of stale frames. Helm now measures the real round trip to your browser (not the local
 socket) to pick the frame rate and quality. Text and flat areas are sent as compact palette PNG, photos and video as JPEG,
 the screen is captured right after a click or key press, and it sharpens by itself once the picture stops changing. Older

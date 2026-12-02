@@ -79,7 +79,6 @@ and pick the system. Windows gets a double-click setup file (`.msi`), Mac a pack
 run with `sudo`. Each is made for one PC, works once and expires after 30 minutes; a reusable installer is there for rollouts.
 Details, versions, rolling back and building from source: [docs/INSTALL.md](docs/INSTALL.md).
 
-
 ## Documentation
 
 * [docs/INSTALL.md](docs/INSTALL.md): installing, adding PCs (Windows, Mac, Linux), updating, publishing your own releases, building.

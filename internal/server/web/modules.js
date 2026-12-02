@@ -1,5 +1,5 @@
 'use strict';
-/* Helm 1.0: modules (RMM, Antivirus, EDR), device onboarding, the device side pane and the antivirus page.
+/* Modules (RMM, Antivirus, EDR), device onboarding, the device side pane and the antivirus page.
    Loaded after device.js. */
 
 const MODULES = [

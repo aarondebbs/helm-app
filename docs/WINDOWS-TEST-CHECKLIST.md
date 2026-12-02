@@ -33,7 +33,7 @@ were compiled and statically checked, but never run on Windows during developmen
 ## Self-update
 - [ ] Publish version 0.1.1 (`./build.sh 0.1.1`, copy `out/server-data/releases`), *Tools → Update agent now* → agent restarts and reports 0.1.1.
 
-## Security scan, automation & deployment (new)
+## Security scan, automation & deployment
 - [ ] *Security → Scan now* on one PC: software list, config checks, ports and patches all populate; compare a few config results with the PC's real settings.
 - [ ] Run a script from *Automation* (e.g. `hostname`) on one PC; output and exit code appear in the run.
 - [ ] Create a daily schedule, use *Run now*; confirm results per PC.
@@ -41,7 +41,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Upload a small .msi, deploy it; a wrong hash must be rejected by the agent.
 - [ ] Settings → Telegram *Send test* arrives; take a PC offline and confirm the alert + message.
 
-## Linux agent (new, test on a Debian/Ubuntu/Raspberry Pi OS machine or VM)
+## Linux agent (test on a Debian/Ubuntu/Raspberry Pi OS machine or VM)
 - [ ] Run the install command from *Add a PC*; the machine appears (approve it); `systemctl status helm-agent` is active.
 - [ ] Overview, Processes, Services (start/stop a harmless service), Logs, Terminal and Files work.
 - [ ] *Updates → check* lists apt updates; installing one succeeds; *reboot-required* is reflected.
@@ -50,7 +50,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] *Tools → Update agent now* after publishing a newer version restarts the service on the new version.
 - [ ] *Tools → Uninstall agent* removes the service, binary and `/etc/helm-agent`.
 
-## 0.4.0 additions
+## Scan, automation and deployment extras
 - [ ] Settings -> Updates: with a published release, *Check now* shows the new version; *Update PCs now* upgrades a test PC; *Update this server* restarts and returns.
 - [ ] Device Overview shows stored hardware inventory with "Collected ... ago"; Reports -> Hardware inventory downloads.
 - [ ] Account -> 2FA: enable, confirm, disable, enable again.
@@ -58,7 +58,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Linux/macOS: personalised script from Add a PC enrols the machine; macOS .pkg + `helm-enroll.conf` enrols.
 - [ ] Install the MSI/exe on a PC with Defender/Bitdefender: no detection; note any in `docs/ANTIVIRUS.md`.
 
-## Remote screen additions (0.6.0): never run on a real PC yet
+## Remote screen: input and clipboard
 
 - [ ] One monitor: the picker is hidden, the screen looks and behaves exactly as before.
 - [ ] Two or more monitors: the picker appears; switching shows the other monitor and the mouse lands on the right spot on it (including a monitor placed left of or above the main one).
@@ -68,13 +68,13 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] View only: clipboard buttons do nothing, the monitor picker still works.
 - [ ] Throttle the connection (or use a slow link): the picture gets coarser and the frame rate drops instead of lagging, then recovers when the link does.
 
-## Fixes and patching (0.5.x)
+## Fixes and patching
 
 - [ ] Security page: Fix on the firewall finding turns the firewall on; the finding is gone after the rescan.
 - [ ] Update vulnerable software: a program with a newer winget version updates and the rescan shows the CVEs gone; a program winget does not know gives the "no newer version" message and the "no update published" badge.
 - [ ] Patch window: set a window a few minutes ahead, watch the PC install updates, then check the activity log.
 
-## Smoother remote screen (0.6.2): never run on a real PC yet
+## Remote screen: smoothness
 
 - [ ] Choose "Up to 60 fps": moving a window, typing and scrolling look fluid and the picture stays sharp when still.
 - [ ] Drag a window quickly or play a video: the quality drops a little but the frame rate holds; it sharpens again when things stop moving.
@@ -83,7 +83,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Leave a session open for 30 minutes at 60 fps: no memory growth in `helm-agent.exe` (Task Manager) and no stutter.
 - [ ] Switching monitors, changing resolution and the sign-in screen (Ctrl+Alt+Del) still work.
 
-## 0.8.0
+## Wake-on-LAN and network scan
 
 - [ ] Wake-on-LAN: shut down a PC, press *Wake it* from a PC on the same network; then with no helper PC online (server on the same network).
 - [ ] Network scan from a PC and from the server; the hosts match your router's list.
@@ -92,7 +92,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Save the authenticator key in a password manager and sign in with its code.
 - [ ] Install the console as an app on iPhone and Android; open it offline.
 
-## 0.9.0
+## Custom installers and the tray icon
 
 - [ ] Install an MSI created with *Customize the installer* (group, tags, prefix, org, support text): the PC appears with them; with manual approval it waits, with automatic approval it goes online.
 - [ ] The Helm icon appears in the taskbar notification area within ~30 s of install and after sign-in; left and right click both open the menu.
@@ -101,7 +101,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Switch users (Fast User Switching): each user gets their own icon. Restart Explorer: the icon comes back.
 - [ ] Upgrade and uninstall the MSI: no "files in use" prompt and no reboot request (the service stops the icons first).
 
-## 0.11.0
+## Remote screen on a slow link
 
 - [ ] Remote screen over a slow or remote link: no growing lag, the Stats line shows round trip and frames in flight (max 2); typing and clicking feel immediate.
 - [ ] Text areas look crisp after ~0.3 s of stillness; scrolling a page stays smooth.
@@ -109,31 +109,31 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Taskbar menu has no *Open Helm portal*.
 - [ ] Updates tab on Windows shows Windows Update and Apps (winget); on Linux only System updates.
 
-## 0.12.0
+## Remote screen files and restart prompts
 
 - [ ] Drag a file onto the remote screen: it appears in the chosen folder on the PC; a second drop of the same name asks before overwriting.
 - [ ] A PC with a pending restart shows the banner on Overview and a *Restart pending* alert.
 
-## 0.13.0
+## Tray chat and messages
 
 - [ ] Tray menu shows *Chat with support*; clicking it opens a small Edge app window; Send reaches the Inbox.
 - [ ] A message from the console opens the window by itself within ~5 seconds and the menu shows "(1 new)" until it is read.
 - [ ] With Edge removed, the chat opens in the default browser.
 
-## 0.13.1 (native chat window)
+## Native chat window
 
 - [ ] A message from the console opens a native "Chat with support" window; text is readable, Enter sends, the window can be resized.
 - [ ] While the window is behind others, a new message flashes its taskbar button.
 - [ ] Closing and reopening it from the tray menu keeps the conversation.
 - [ ] On Linux (desktop) and macOS: a notification appears and an app-style window opens; `helm-agent chat` reopens it.
 
-## 0.14.0
+## Device pictures and branding
 
 - [ ] The PC list shows the right picture for a laptop and for a desktop (a battery means laptop).
 - [ ] A token with a logo and colour: the chat window page on the PC shows the logo and colour.
 
 
-## 1.0.0
+## Modules and plans
 
 - Connect a PC: create the installer, run it, the console opens the onboarding by itself within a few seconds. A second PC with the same installer is refused.
 - Choose RMM + Antivirus: Antivirus page shows Microsoft Defender with a version and "Up to date". Press Quick scan.

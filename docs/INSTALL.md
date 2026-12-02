@@ -54,7 +54,7 @@ Fork the repository, add the contents of `keys/release.key` as the repository se
 `go run ./cmd/helm-sign keygen -out keys/release.key`; keep it private). Releases then build **automatically**: bump
 `VERSION` and the top entry of `internal/server/web/changelog.js` and push to `main`. The workflow builds and tests
 everything, signs it and publishes the release, using that changelog entry as the release notes. You can also run
-**Actions → release** by hand with a tag such as `v1.0.7`. Settings in the console read from `aarondebbs/helm-app`;
+**Actions → release** by hand with a tag such as `v2.0.1`. Settings in the console read from `aarondebbs/helm-app`;
 a fork changes `officialRepo` in `internal/server/server.go`.
 
 
