@@ -5,4 +5,4 @@ const ctx = {}; vm.runInNewContext(src + '\nthis.C = CHANGELOG;', ctx);
 const v = process.argv[2], e = ctx.C.find(x => x.v === v);
 if (!e) { console.log('Helm ' + v); process.exit(0); }
 const sec = (t, a) => a && a.length ? '### ' + t + '\n' + a.map(x => '- ' + x).join('\n') + '\n\n' : '';
-process.stdout.write('## ' + e.title + '\n\n' + sec('New', e.new) + sec('Improved', e.better) + sec('Fixed', e.fixed));
+process.stdout.write('## ' + e.title + '\n\n' + sec('New', e.new) + sec('Improved', e.improved || e.better) + sec('Fixed', e.fixed));

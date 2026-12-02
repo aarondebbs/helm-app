@@ -26,6 +26,7 @@ const usage = `helm-server - Helm management server
 Usage:
   helm-server serve        [-data DIR] [-listen ADDR] [-rdp-bind IP] [-dev] [-trust-proxy=true]
   helm-server init-admin   [-data DIR] [-user NAME]     create the administrator (first run)
+  helm-server setup        (Windows) first-run: create the administrator for the installed service
   helm-server reset-password [-data DIR]                set a new administrator password
   helm-server reset-2fa    [-data DIR]                  generate a new authenticator secret
   helm-server version
@@ -45,6 +46,8 @@ func main() {
 		err = serve(args)
 	case "init-admin":
 		err = initAdmin(args)
+	case "setup":
+		err = setup(args)
 	case "reset-password":
 		err = resetPassword(args)
 	case "reset-2fa":

@@ -71,25 +71,20 @@ installers, a signed `helm-release.json`, and a release log (what changed). You 
 
 ### Windows Server (2016 or newer) or Windows 10/11
 
-Open **PowerShell as Administrator**:
+Download **[Helm-Server.msi](https://github.com/aarondebbs/helm-app/releases/latest/download/Helm-Server.msi)** and run it
+as an administrator (double-click, or `msiexec /i Helm-Server.msi /qn` for a silent install). It:
 
-```powershell
-Invoke-WebRequest https://github.com/aarondebbs/helm-app/releases/latest/download/Install-HelmServer.ps1 -OutFile Install-HelmServer.ps1
-powershell -ExecutionPolicy Bypass -File .\Install-HelmServer.ps1
-```
+1. installs the program to `C:\Program Files\Helm Server` and keeps data in `C:\ProgramData\Helm`, locked to Administrators and the service,
+2. creates the **HelmServer** Windows service (starts at boot, restarts itself if it stops, listens on `127.0.0.1:8787` only),
+3. adds **Helm > Helm server setup** to the Start menu.
 
-The script lists the releases with their dates and a line of the release log, you type the number of the version you want
-(Enter = newest), and it then:
+Then open **Helm server setup** from the Start menu once. It asks for an administrator password (hidden as you type),
+prints the authenticator key to add to your app, and restarts the service. Open `http://127.0.0.1:8787` on that PC.
+Uninstalling keeps your data; delete `C:\ProgramData\Helm` yourself to remove it.
 
-1. downloads that version's `helm-server-windows-<amd64|arm64>.exe` and checks it against the release checksum,
-2. installs it to `C:\Program Files\Helm`, keeps data in `C:\ProgramData\Helm`, locked to Administrators and the service,
-3. creates the **HelmServer** Windows service (starts at boot, restarts itself if it stops),
-4. asks you for an administrator password and prints the authenticator key to add to your app,
-5. starts the server on `http://127.0.0.1:8787`.
-
-Options: `-Version v0.15.0` (exact version) · `-Version latest` · `-List` (just show versions) · `-Listen 0.0.0.0:8787`
-(also opens the firewall) · `-Repo owner/name` (your own fork) · `-IncludePrerelease` · `-Uninstall` (`-PurgeData` deletes data too).
-Run it again any time to switch version; your data stays.
+Prefer a script? `Install-HelmServer.ps1` (same release) does the same from PowerShell and also lets you pick a version.
+Its options: `-Version v0.15.0` (exact version) · `-Version latest` · `-List` · `-Listen 0.0.0.0:8787` (also opens the firewall) ·
+`-Repo owner/name` · `-IncludePrerelease` · `-Uninstall` (`-PurgeData` deletes data too). Do not use both on one PC.
 
 To publish it on the internet over HTTPS, install Tailscale on the server and run `tailscale funnel --bg 8787`.
 
@@ -126,7 +121,7 @@ everything, signs it and publishes the release, using that changelog entry as th
 **Actions → release** by hand with a tag such as `v1.0.7`. Settings in the console read from `aarondebbs/helm-app`;
 a fork changes `officialRepo` in `internal/server/server.go`.
 
-**Not yet verified on real machines:** the Windows Server service and `Install-HelmServer.ps1` were built and unit-tested but
+**Not yet verified on real machines:** the Windows Server service, `Helm-Server.msi` and `Install-HelmServer.ps1` were built and unit-tested but
 not run on a Windows Server. Try it on a test machine first and report anything odd.
 
 ## Build
