@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '1.5.2', date: '2026-12-02', title: 'Sign-in on small phones', fixed: [
+    'The sign-in page no longer pushes the form off the bottom of a small phone screen: the header is slimmer and the whole form fits.',
+  ] },
   { v: '1.5.1', date: '2026-12-02', title: 'Default plans and custom plans', new: [
     'The Plans page now has two parts: your own plans, and the five default plans. Default plans never change; Customise makes a copy you can edit.',
     'The plan editor has a tab for General, Remote management, Antivirus, EDR and Self management. A tab is greyed out until its module is ticked.',
