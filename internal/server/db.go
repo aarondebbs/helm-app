@@ -204,6 +204,9 @@ type dbData struct {
 	Chat       map[string][]ChatMsg                  `json:"chat,omitempty"`     // device id -> conversation (kept 30 days)
 	Push       PushState                             `json:"push,omitempty"`     // phone notifications (Web Push)
 	AppJobs    []*AppJob                             `json:"appJobs,omitempty"`  // app installs waiting for their start time
+	Plans      map[string]*Plan                      `json:"plans,omitempty"`    // named plans (modules and settings)
+	SelfLog    map[string][]SelfRec                  `json:"selfLog,omitempty"`  // device id -> what self management did, newest last
+	AutoTry    map[string]time.Time                  `json:"autoTry,omitempty"`  // "deviceID|fixID" -> last automatic fix attempt
 }
 
 // AcceptRec records a finding the administrator has chosen to live with.

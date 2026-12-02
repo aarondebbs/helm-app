@@ -44,8 +44,10 @@
 <section id="addpc"><h2>Add a PC</h2><p>In the console open <b>Download agent</b>, pick Windows, Mac or Linux and create the installer. It is made for one PC, works once and expires after 30 minutes. The page shows the exact command for each system and waits for the PC to appear.</p>
 <p>On Windows the command looks like <code>msiexec /i https://your-server/dl/Helm-Agent.msi /qn SERVER=https://your-server TOKEN=hlm_...</code>, run in an elevated prompt. The token is deleted from the PC after use.</p>
 <p>For remote screen the person at the PC gets an Allow or Deny prompt and a banner while you are connected. At the sign-in screen, or when nobody is signed in, it connects directly. Terminal and file access do not prompt, because they are administrator tools that run as SYSTEM.</p></section>
-<section id="plans"><h2>Plans and onboarding</h2><p>When a new PC connects, the console opens its onboarding: choose the plan (RMM, antivirus, EDR or any mix), a name, a group and tags. Once a plan is saved, Helm sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
-<p>The server enforces the plan. A PC with only Antivirus cannot be sent an RMM command.</p></section>
+<section id="plans"><h2>Plans and onboarding</h2><p>When a new PC connects, the console opens its onboarding: choose a plan, a name, a group and tags. Once a plan is saved, Helm sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
+<p>The server enforces the plan. A PC with only Antivirus cannot be sent an RMM command.</p>
+<p>Plans live under Fleet, Plans. They are named and reusable: change one and every PC on it follows. A plan sets the modules, the update window, the antivirus schedule, automatic fixes and PC options, and a PC can override any section for itself.</p>
+<p><b>Self management</b> is a built-in plan. The agent installs updates in the window and restarts, applies safe one-click fixes, removes active malware, cuts a PC off the network on a strong EDR signal, and keeps apps and services healthy overnight. You choose whether it keeps working when the server cannot be reached. It needs agent 1.5.0 or newer.</p></section>
 <section id="updates"><h2>Updates and rolling back</h2><p>Open <b>Settings &gt; Updates</b>. It shows the version you run, checks for a new one every hour and lists every release with its change log. Each has <b>Install</b> (newer) or <b>Roll back to this</b> (older).</p>
 <p>A backup is taken first, the file is checked against the release signature, and the server restarts by itself. PCs reconnect within seconds. <b>Update PCs now</b> rolls the new agent out, and each PC verifies the signature before swapping.</p>
 <p>Rolling back is safe for the program, but an older version may not understand data a newer one saved. If something looks wrong, restore the automatic backup under Settings.</p></section>
@@ -57,7 +59,7 @@
 <li>Releases are signed. The server and agents refuse an update whose signature does not match.</li></ul></section>
 <section id="limits"><h2>Limits to know about</h2><ul><li>Remote screen is tuned for usability, not video, and goes through your server. For a fast session use the RDP tunnel.</li>
 <li>Remote screen shows the console session only, not other RDP sessions.</li>
-<li>The terminal is a plain shell, so full-screen programs do not work in it.</li>
+<li>Linux PCs get a real terminal. On Windows and Mac the terminal is a plain line shell, so full-screen programs do not work in it.</li>
 <li>winget runs as SYSTEM, so per-user app installs are not seen.</li>
 <li>Vulnerability matches are advisory. They mean "potentially affected", not "proven exploitable".</li>
 <li>Mac support is new. The Mac needs Screen Recording and Accessibility permission for Helm.</li></ul></section>

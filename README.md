@@ -23,6 +23,10 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
     <td width="50%"><img src="docs/img/security.png" alt="Security: findings and scores across the fleet"><br><sub><b>Security.</b> Findings across the fleet, worst first, with one-click fixes.</sub></td>
     <td width="50%"><img src="docs/img/app-store.png" alt="App store: a catalogue of apps to install on selected PCs"><br><sub><b>App store.</b> Pick apps, pick PCs, install now or at a set time.</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/img/plans.png" alt="Plans: named sets of modules and settings, including Self management"><br><sub><b>Plans.</b> Reusable settings for groups of PCs, including a Self management plan.</sub></td>
+    <td width="50%"><img src="docs/img/login.png" alt="The sign-in page"><br><sub><b>Sign-in.</b> A short loading screen, then the console.</sub></td>
+  </tr>
 </table>
 
 <p align="center"><img src="docs/img/app-store.gif" alt="Searching the app store, selecting three apps and scheduling their installation" width="760"><br><sub>Choose apps, choose PCs, install now or schedule it. Windows installs with winget, Macs with Homebrew.</sub></p>
@@ -38,10 +42,12 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 
 ## What you can do
 
-* **RMM:** live CPU, memory and disk, inventory, Windows Update and winget, power actions, terminal, files, processes,
+* **RMM:** live CPU, memory and disk, inventory, Windows Update and winget, power actions, a real terminal on Linux, files, processes,
   services, event logs, chat with the person at the PC, remote screen in the browser (Windows and Mac), RDP tunnel,
   Wake-on-LAN, scripts, schedules and patch windows, an app store (install or remove common apps now or on a schedule),
   network scan and remote install.
+* **Plans:** named, reusable sets of modules and settings, with per-PC overrides, plus a **Self management** plan where the
+  agent updates, fixes, removes threats and keeps the PC healthy on its own.
 * **Antivirus:** Helm drives the engine the OS already has (Microsoft Defender, ClamAV, XProtect), installs it where it is
   missing and keeps definitions fresh. It ships no signature database of its own.
 * **EDR:** process, network and start-up telemetry with flags for suspicious programs, and network isolation that

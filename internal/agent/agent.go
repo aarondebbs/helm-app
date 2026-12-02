@@ -70,6 +70,8 @@ type Agent struct {
 	logoPNG     []byte    // brand logo from the deploy profile (guarded by stMu)
 	chatQuiet   bool      // tests: do not touch the desktop
 
+	self *selfEngine // self management: what the plan lets the agent do on its own
+
 	cmdSem   chan struct{}
 	updMu    sync.Mutex // serialises Windows Update / winget / self-update operations
 	screenMu sync.Mutex // one screen session at a time
@@ -92,7 +94,7 @@ func New(cfg Config, logger *log.Logger) (*Agent, error) {
 	if cfg.DataDir == "" {
 		return nil, errors.New("data directory not set")
 	}
-	return &Agent{cfg: cfg, log: logger, cmdSem: make(chan struct{}, 8)}, nil
+	return &Agent{cfg: cfg, log: logger, cmdSem: make(chan struct{}, 8), self: newSelfEngine()}, nil
 }
 
 func (a *Agent) credsPath() string { return filepath.Join(a.cfg.DataDir, "device.json") }
@@ -159,6 +161,7 @@ func (a *Agent) Run(ctx context.Context) {
 	go a.statusLoop(ctx)
 	go a.serveControl(ctx)
 	go a.trayKeeper(ctx)
+	go a.selfLoop(ctx)
 	backoff := 3 * time.Second
 	for ctx.Err() == nil {
 		started := time.Now()
@@ -300,6 +303,12 @@ func (a *Agent) session(ctx context.Context) error {
 			var cfg proto.Config
 			if json.Unmarshal(f.Data, &cfg) == nil {
 				a.setConfig(cfg)
+			}
+		case proto.TPolicy:
+			var pol proto.SelfPolicy
+			if json.Unmarshal(f.Data, &pol) == nil {
+				a.setPolicy(pol)
+				go a.selfFlush() // anything queued while the server was out of reach
 			}
 		case proto.TChat:
 			a.chatIncoming(f.ID, f.Msg)

@@ -151,6 +151,9 @@ func (a *Agent) openTerminal(ctx context.Context, sid string, args proto.OpenArg
 		return err
 	}
 	defer c.Close(ws.CloseNormal, "")
+	if realLinux() && ptyAvailable() {
+		return a.openPTYTerminal(ctx, c)
+	}
 	cmd := terminalCommand(ctx, shell)
 	hideWindow(cmd)
 	w := &utf8Writer{c: c}

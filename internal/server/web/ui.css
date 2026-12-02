@@ -121,12 +121,7 @@ button.pc-main:focus-visible { outline-offset: 0; }
 @media (prefers-reduced-motion: reduce) { .sdot.bad, .sdot.ok { animation: none; } }
 
 /* ---- sign-in: one centred card, Google first ---- */
-.loginpage.centered { display: grid; place-items: center; grid-template-columns: 1fr; min-height: 100vh; padding: 24px; position: relative; overflow: hidden; background: var(--bg); }
-.loginpage.centered .loginbg { position: fixed; inset: 0; opacity: .5; pointer-events: none; -webkit-mask-image: radial-gradient(ellipse at center, transparent 18%, #000 80%); mask-image: radial-gradient(ellipse at center, transparent 18%, #000 80%); }
-.loginpage.centered .login { position: relative; width: min(400px, 100%); background: var(--panel, var(--bg)); border: 1px solid var(--line2, var(--line)); border-radius: 14px; padding: 36px 32px 26px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 18px 48px -18px rgba(0,0,0,.35); animation: cardIn .45s cubic-bezier(.2,.7,.2,1); }
 .loginbrand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 1.15rem; margin-bottom: 22px; }
-.loginpage.centered .login h1 { font-size: 1.6rem; margin: 0 0 4px; font-weight: 600; letter-spacing: -.01em; }
-.loginpage.centered .tagline { margin: 0 0 22px; color: var(--muted); }
 .logincard { display: flex; flex-direction: column; gap: 0; }
 .logincard.shake { animation: shake .35s ease-in-out; }
 .gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; height: 42px; border: 1px solid var(--line3, var(--line2, #c9d0d4)); border-radius: 999px; background: var(--bg); color: var(--text); font-weight: 560; text-decoration: none; transition: background .15s, box-shadow .15s; }
@@ -137,13 +132,9 @@ button.pc-main:focus-visible { outline-offset: 0; }
 .loginfoot { margin: 20px 0 0; font-size: .8rem; color: var(--muted); text-align: center; }
 .hidden { display: none !important; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@media (max-width: 480px) { .loginpage.centered { padding: 0; place-items: stretch; } .loginpage.centered .login { border: 0; border-radius: 0; box-shadow: none; min-height: 100vh; padding: 40px 22px; } .loginpage.centered .loginbg { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .loginpage.centered .login { animation: none; } }
 .loginbrand svg { width: 30px; height: 30px; flex: none; }
 .logincard form .primary { width: 100%; height: 42px; border-radius: 999px; margin-top: 4px; }
-.loginpage.centered .login { padding: 28px 32px 22px; }
 .loginbrand { margin-bottom: 16px; }
-.loginpage.centered .tagline { margin-bottom: 18px; }
 .logincard .stack { gap: 12px; }
 
 /* ---- what's new ---- */
@@ -693,3 +684,70 @@ html[data-motion="off"] .stbar { animation: none; }
   .stsearch { flex: 1 1 60%; width: auto; } .stsearchbox button { flex: 1 1 100%; }
   .sttile { min-height: 80px; }
 }
+
+/* real terminal (Linux) */
+.xterm-host{background:#0b0f14;border:1px solid var(--line, #1d2630);border-radius:8px;padding:8px;min-height:240px;overflow:hidden}
+.xterm-host .xterm{height:100%}
+
+/* plans */
+.plangrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.plancard.selfplan,.modcard.selfplan{border-color:var(--accent-line)}
+.plancard.selfplan{background:linear-gradient(180deg,var(--accent-soft),transparent 60%)}
+.setrow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:6px 0;cursor:pointer}
+.setrow>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.setbody{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:6px}
+.setbody:disabled{opacity:.55}
+.setsec.inherited{background:transparent}
+.fixlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 14px;padding:4px 0}
+.chip.warn{background:var(--warn-soft);color:var(--n-warn)}
+.container .plancard{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px}
+.container .plancard.selfplan{background:linear-gradient(180deg,var(--accent-soft),var(--panel) 70%);border-color:var(--accent-line)}
+.plangrid{align-items:stretch}
+
+/* ---- 1.5: loading screen and sign-in, in the website's look ---- */
+#splash { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #0a0e13; color: #e8eef0; transition: opacity .34s ease; }
+#splash.out { opacity: 0; pointer-events: none; }
+.splashin { display: grid; gap: 26px; justify-items: center; }
+.splashin .loginbrand { margin: 0; font-size: 1.5rem; letter-spacing: -.02em; } .splashin .loginbrand svg { width: 34px; height: 34px; color: #5fd0c4; }
+.tilestrip { display: flex; flex-wrap: wrap; gap: 6px; }
+.tilestrip i { width: 18px; height: 18px; border-radius: 5px; background: #17302e; border: 1px solid #1e4a46; opacity: 0; animation: tileOn .45s ease-out forwards; }
+.tilestrip i.warn { animation: tileOn .45s ease-out forwards, tileWarn 2.4s 1.4s ease-in-out forwards; }
+.strip-splash { max-width: 300px; justify-content: center; } .strip-splash i { width: 12px; height: 12px; border-radius: 4px; }
+@keyframes tileOn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes tileWarn { 0%, 55% { background: #4a3f17; border-color: #8a7222; } 100% { background: #17302e; border-color: #1e4a46; } }
+.loginpage.split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr); min-height: 100vh; background: var(--bg); position: relative; }
+.loginart { position: relative; overflow: hidden; background: #0a0e13; color: #e8eef0; padding: 36px 48px; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid #1d262f; }
+.loginart .loginbg { position: absolute; inset: 0; opacity: .55; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 62%); mask-image: linear-gradient(180deg, #000 0%, transparent 62%); }
+.loginart .loginbrand, .loginart .loginpitch, .loginart .loginfoot { position: relative; }
+.loginart .loginbrand { margin: 0; } .loginart .loginbrand svg { color: #5fd0c4; }
+.loginpitch h2 { font-size: clamp(2.6rem, 5.2vw, 4.6rem); line-height: 1.02; letter-spacing: -.04em; font-weight: 700; margin: 0 0 32px; max-width: 9em; }
+.strip-login { max-width: 420px; } .strip-login i { width: 20px; height: 20px; }
+.loginart .loginfoot { margin: 0; color: #8798a0; text-align: left; max-width: 34em; }
+.loginpage.split .login { align-self: center; justify-self: center; width: min(400px, calc(100% - 48px)); padding: 40px 0; }
+.loginpage.split .login h1 { font-size: 2rem; letter-spacing: -.03em; font-weight: 700; margin: 0 0 6px; }
+.loginpage.split .tagline { margin: 0 0 26px; color: var(--muted); }
+.loginpage.split .logincard form .primary, .loginpage.split .gbtn { border-radius: 10px; height: 44px; }
+.loginpage.split .themefloat { position: absolute; top: 20px; right: 20px; }
+@media (max-width: 860px) {
+  .loginpage.split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .loginart { padding: 24px 24px 28px; gap: 22px; border-right: 0; border-bottom: 1px solid #1d262f; }
+  .loginpitch h2 { font-size: 2.2rem; margin-bottom: 20px; } .strip-login i { width: 14px; height: 14px; }
+  .loginart .loginfoot { display: none; }
+  .loginpage.split .login { padding: 28px 0 40px; align-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { .tilestrip i, .tilestrip i.warn { animation: none; opacity: 1; } #splash { transition: none; } }
+
+/* lively: tiles keep beating, the headline and form arrive in turn */
+.tilestrip i { animation: tileOn .45s ease-out forwards, tileBeat var(--beat, 3s) ease-in-out infinite; }
+.tilestrip i.warn { animation: tileOn .45s ease-out forwards, tileWarn 7s ease-in-out infinite; }
+@keyframes tileBeat { 0%, 70%, 100% { background: #17302e; border-color: #1e4a46; } 82% { background: #2c6f67; border-color: #5fd0c4; } }
+@keyframes tileWarn { 0%, 40% { background: #4a3f17; border-color: #8a7222; } 55%, 100% { background: #2c6f67; border-color: #5fd0c4; } 70% { background: #17302e; border-color: #1e4a46; } }
+.loginpitch h2 { animation: riseIn .7s .1s cubic-bezier(.2,.7,.2,1) both; }
+.loginpage.split .login h1, .loginpage.split .tagline { animation: riseIn .6s .25s cubic-bezier(.2,.7,.2,1) both; }
+.loginpage.split .logincard > * { animation: riseIn .6s .4s cubic-bezier(.2,.7,.2,1) both; }
+.loginpage.split .logincard form > :nth-child(2) { animation: riseIn .6s .5s cubic-bezier(.2,.7,.2,1) both; }
+.loginpage.split .logincard form > :nth-child(3), .loginpage.split .logincard form > :nth-child(4) { animation: riseIn .6s .6s cubic-bezier(.2,.7,.2,1) both; }
+.loginpage.split .logincard form .primary { transition: transform .15s ease, box-shadow .15s ease; }
+.loginpage.split .logincard form .primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 22px -8px rgba(95,208,196,.55); }
+@keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tilestrip i, .tilestrip i.warn, .loginpitch h2, .loginpage.split .login h1, .loginpage.split .tagline, .loginpage.split .logincard > *, .loginpage.split .logincard form > * { animation: none !important; opacity: 1; } }

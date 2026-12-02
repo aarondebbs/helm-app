@@ -96,6 +96,7 @@ func New(cfg Config) (*Server, error) {
 		audit:     newAudit(filepath.Join(cfg.DataDir, "audit.jsonl")),
 		log:       log.New(os.Stderr, "helm: ", log.LstdFlags),
 	}
+	s.ensurePlans()
 	s.cve = newCVEEngine(cfg.DataDir, func() string { return s.db.settings().NVDKey })
 	s.tunnels = newTunnelMgr(s)
 	s.tasks = newTaskBook()
@@ -116,7 +117,7 @@ func (s *Server) Store() *Store { return s.st }
 // StartBackground launches the alert engine, scheduler and CVE downloader.
 func (s *Server) StartBackground() {
 	s.cve.start()
-	s.wg.Add(8)
+	s.wg.Add(14)
 	go s.loop(time.Hour, s.autoBackup)
 	go s.loop(time.Hour, s.autoUpdateCheck)
 	go s.loop(5*time.Minute, s.autoServerUpdate)
@@ -130,6 +131,7 @@ func (s *Server) StartBackground() {
 	go s.loop(5*time.Minute, s.autoScan)
 	go s.loop(2*time.Minute, s.autoPatch)
 	go s.loop(20*time.Minute, s.autoAV)
+	go s.loop(10*time.Minute, s.autoFix)
 }
 
 func (s *Server) loop(every time.Duration, fn func()) {
@@ -224,6 +226,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/security/accept", s.authed(s.handleAcceptRisk, true))
 	mux.HandleFunc("POST /api/security/unaccept", s.authed(s.handleUnacceptRisk, true))
 	mux.HandleFunc("POST /api/devices/{id}/update-software", s.authed(s.handleUpdateSoftware, true))
+	mux.HandleFunc("GET /api/plans", s.authed(s.handlePlans, false))
+	mux.HandleFunc("POST /api/plans", s.authed(s.handlePlanCreate, true))
+	mux.HandleFunc("PUT /api/plans/{id}", s.authed(s.handlePlanUpdate, true))
+	mux.HandleFunc("DELETE /api/plans/{id}", s.authed(s.handlePlanDelete, true))
+	mux.HandleFunc("GET /api/devices/{id}/plan", s.authed(s.handleDevicePlanGet, false))
+	mux.HandleFunc("POST /api/devices/{id}/plan", s.authed(s.handleDevicePlan, true))
 	mux.HandleFunc("GET /api/patch-window", s.authed(s.handlePatchGet, false))
 	mux.HandleFunc("PUT /api/patch-window", s.authed(s.handlePatchPut, true))
 	mux.HandleFunc("GET /api/push/key", s.authed(s.handlePushKey, false))

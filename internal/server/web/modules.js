@@ -34,17 +34,18 @@ function onboardPanel(dev, onDone) {
   const name = h('input', { type: 'text', value: dev.name, maxLength: 80 });
   const group = h('input', { type: 'text', value: dev.group || '', maxLength: 40, placeholder: 'e.g. Reception' });
   const tags = h('input', { type: 'text', value: (dev.tags || []).join(', '), placeholder: 'laptop, vip' });
-  const pick = modulePicker(['rmm']);
+  let planId = 'rmm';
+  const pick = { node: h('div', null, h('span', { class: 'spinner' })) };
+  api('GET', '/api/plans').then(r => { clear(pick.node).append(planPicker(r.plans, planId, p => { planId = p.id; })); }).catch(e => { clear(pick.node).append(h('div', { class: 'notice bad' }, e.message)); });
   const go = actionButton('Finish setup', async () => {
-    const modules = pick.get();
-    if (!modules.length) throw new Error('Pick at least one module.');
-    await api('POST', `/api/devices/${dev.id}/onboard`, { modules, name: name.value, group: group.value, tags: parseTags(tags.value) });
+    if (!planId) throw new Error('Choose a plan.');
+    await api('POST', `/api/devices/${dev.id}/onboard`, { planId, name: name.value, group: group.value, tags: parseTags(tags.value) });
     S.devices = null; toast(name.value.trim() + ' is set up', 'ok'); onDone();
   }, 'primary');
   return h('div', { class: 'onboard stack' },
     h('div', { class: 'row', style: { gap: '14px' } }, deviceArt(dev, 56), h('div', null, h('h2', { style: { margin: 0 } }, 'A new PC has connected'),
       h('div', { class: 'muted' }, [hello.hostname || dev.name, osText(dev), dev.lastIp].filter(Boolean).join(' · ')))),
-    h('div', { class: 'notice' }, 'This PC is connected but cannot be managed until you choose what it gets. You can change the plan later.'),
+    h('div', { class: 'notice' }, 'This PC is connected but cannot be managed until you choose a plan. You can change the plan, or any of its settings for this PC, later.'),
     h('h3', { style: { margin: '6px 0 0' } }, '1. Choose a plan'), pick.node,
     h('h3', { style: { margin: '6px 0 0' } }, '2. Name it (optional)'),
     h('div', { class: 'row' }, h('label', { class: 'field', style: { flex: 2 } }, h('span', null, 'Display name'), name), h('label', { class: 'field' }, h('span', null, 'Group'), group), h('label', { class: 'field' }, h('span', null, 'Tags'), tags)),
@@ -62,7 +63,7 @@ const SECTIONS = [
   ['EDR', ['edr'], [['edr', 'Detection & response']]],
   ['Monitor', ['rmm', 'edr'], [['processes', 'Processes'], ['events', 'Event logs']]],
   ['Security', null, [['security', 'Findings']]],
-  ['This PC', null, [['jobs', 'History'], ['plan', 'Plan & modules']]],
+  ['This PC', null, [['jobs', 'History'], ['plan', 'Plan']]],
 ];
 function sectionsFor(dev) {
   if (!dev.approved || !dev.onboarded) return [['Set up', [['overview', 'Choose a plan']]]];
@@ -255,7 +256,9 @@ function tabEdr(body, dev, id) {
 
 // ---------- Plan & modules tab ----------
 function tabPlan(body, dev, id) {
-  const pick = modulePicker(dev.modules || ['rmm']);
+  const host = h('div', { class: 'stack' }, h('span', { class: 'spinner' }));
+  body.append(host);
+  const legacyPanels = body => {
   {
     const os = String((dev.hello && dev.hello.os) || '').toLowerCase(), o = Object.assign({}, dev.opts || {});
     const fs = h('input', { type: 'checkbox', checked: !!o.fastStartupOff }), rt = h('input', { type: 'checkbox', checked: !!o.linuxRealtime });
@@ -280,20 +283,65 @@ function tabPlan(body, dev, id) {
         toast(r.applied ? 'Saved and sent to the PC.' : 'Saved. The PC gets it when it next connects.', 'ok');
       }, 'primary')));
   }
-  if (dev.online) body.append(h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Set up this PC'), h('p', { class: 'muted', style: { margin: 0 } }, 'Installs what the plan needs (antivirus engine, firewall tool) and turns on Wake-on-LAN on the network card so Helm can wake this PC. Runs by itself when a plan is saved.'), setupButton(dev, id, dev.modules || ['rmm'])));
-  body.append(h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Plan & modules'),
-    h('p', { class: 'muted', style: { margin: 0 } }, 'The agent on the PC is always the same. Switching a module on or off only changes what this console is allowed to do with it.'), pick.node,
-    actionButton('Save plan', async () => {
-      const modules = pick.get(); if (!modules.length) throw new Error('Pick at least one module.');
-      await api('POST', `/api/devices/${id}/modules`, { modules }); dev.modules = modules; S.devices = null; toast('Plan saved', 'ok'); location.hash = `#/d/${id}`;
-    }, 'primary')),
-    h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Remove this PC'),
+  };
+  const setupPanel = () => { const w = h('div', { class: 'stack' }); const body = w;
+    if (dev.online) w.append(h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Set up this PC'), h('p', { class: 'muted', style: { margin: 0 } }, 'Installs what the plan needs (antivirus engine, firewall tool) and turns on Wake-on-LAN on the network card so Helm can wake this PC. Runs by itself when a plan is saved.'), setupButton(dev, id, dev.modules || ['rmm'])));
+    return w; };
+  const removePanel = () => h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Remove this PC'),
       h('p', { class: 'muted', style: { margin: 0 } }, 'Uninstalls the agent when the PC is online, then forgets the PC.'),
       actionButton('Remove ' + dev.name, async () => {
         if (!(await confirmDialog('Remove ' + dev.name + ' from Helm?', 'Remove', true))) return;
         if (dev.online) { try { await ensureStepUp(); await runCmd(id, 'agent.uninstall', {}, { wait: 30 }); } catch (e) { /* offline or already gone */ } }
         await api('DELETE', '/api/devices/' + id); S.devices = null; location.hash = '#/devices';
-      }, 'danger')));
+      }, 'danger'));
+  (async () => {
+    let pl, dp;
+    try { [pl, dp] = await Promise.all([api('GET', '/api/plans'), api('GET', `/api/devices/${id}/plan`)]); } catch (e) { clear(host).append(h('div', { class: 'notice bad' }, e.message)); return; }
+    const plans = pl.plans, byId = pid => plans.find(p => p.id === pid);
+    let chosen = byId(dp.planId) || null;
+    let modsOwn = (dp.override || []).includes('modules');
+    const modPick = modulePicker(dev.modules || ['rmm']);
+    const editorBox = h('div', { class: 'stack' }), modBox = h('div', { class: 'stack' }), head = h('div', { class: 'stack' });
+    let ed = null;
+    const drawEditor = () => {
+      clear(editorBox); clear(modBox);
+      if (!chosen) return;
+      modBox.append(h('label', { class: 'row spread' }, h('span', null, h('b', null, 'Different modules for this PC'), h('span', { class: 'muted small-text' }, '  The plan gives it ' + chosen.modules.map(m => (MODULES.find(x => x.key === m) || {}).name || m).join(' + '))), toggle(modsOwn, v => { modsOwn = v; drawEditor(); })),
+        modsOwn ? modPick.node : null);
+      const over = (dp.override || []).filter(x => x !== 'modules');
+      const first = !ed && dp.planId === chosen.id;
+      ed = planSettingsEditor(first && dp.own ? dp.own : chosen.settings, { fixes: pl.fixes, modules: () => (modsOwn ? modPick.get() : chosen.modules), perPC: { plan: chosen.settings, over: first ? over : [] } });
+      editorBox.append(ed.node);
+    };
+    clear(head).append(dp.planId ? null : h('div', { class: 'notice' }, 'This PC was set up before plans existed and keeps working as it did. Pick a plan to manage it with one.'),
+      planPicker(plans, chosen && chosen.id, p => { chosen = p; ed = null; drawEditor(); }));
+    modPick.node.addEventListener('change', () => { if (ed) ed.refresh(); });
+    modPick.node.addEventListener('click', () => setTimeout(() => ed && ed.refresh(), 0));
+    drawEditor();
+    const save = actionButton('Save plan for this PC', async () => {
+      if (!chosen) throw new Error('Choose a plan first.');
+      const over = ed.over();
+      if (modsOwn) { if (!modPick.get().length) throw new Error('Pick at least one module for this PC.'); over.push('modules'); }
+      const r = await api('POST', `/api/devices/${id}/plan`, { planId: chosen.id, override: over, own: over.filter(x => x !== 'modules').length ? ed.get() : undefined, modules: modsOwn ? modPick.get() : undefined });
+      dev.planId = r.planId; S.devices = null;
+      toast(dev.online ? 'Saved. Applying it on the PC now.' : 'Saved. The PC gets it when it next connects.', 'ok');
+      location.hash = `#/d/${id}`;
+    }, 'primary');
+    const self = dp.settings.self;
+    clear(host).append(
+      h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Plan'),
+        h('p', { class: 'muted', style: { margin: 0 } }, 'The agent on the PC is always the same. The plan decides what this console may do with it and how it is looked after.'),
+        head, modBox),
+      editorBox,
+      h('div', { class: 'row' }, save, h('a', { class: 'btn', href: '#/plans' }, 'Edit plans')),
+      (self.enabled || dp.log.length) ? h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Self management'),
+        h('p', { class: 'muted', style: { margin: 0 } }, !self.enabled ? 'Switched off for this PC now. What it did earlier:'
+          : dp.agentSelf ? 'The agent on this PC takes care of it' + (self.mode === 'local' ? ', even when it cannot reach the server.' : ' while it is connected.')
+            : 'This PC’s agent is older than 1.5.0, so updates and fixes are run from the server. Update the agent to let it manage itself.'),
+        selfLogView(dp.log)) : null,
+      dp.planId ? null : h('div', { class: 'stack' }, h('h3', { style: { margin: '6px 0 0' } }, 'This PC’s own settings (no plan)'), (() => { const w = h('div', { class: 'stack' }); legacyPanels(w); return w; })()),
+      setupPanel(), removePanel());
+  })();
 }
 
 // ---------- Antivirus page: engine versions across the fleet ----------
