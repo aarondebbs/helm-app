@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download: Helm</title>
+<meta name="description" content="Download the Helm server for Windows, Raspberry Pi or Linux and add your first PC.">
+<meta name="theme-color" content="#0a0e13">
+<link rel="canonical" href="https://aarondebbs.github.io/download.html">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Download: Helm">
+<meta property="og:description" content="Download the Helm server for Windows, Raspberry Pi or Linux and add your first PC.">
+<meta property="og:image" content="https://aarondebbs.github.io/img/home.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="index.html" aria-label="Helm home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="3"/></svg><span>Helm</span></a>
+    <nav aria-label="Main"><a href="features.html">Features</a><a href="download.html" aria-current="page">Download</a><a href="docs.html">Docs</a><a href="whats-new.html">What's new</a><a href="https://github.com/aarondebbs/helm-app">GitHub</a></nav>
+    <a class="btn small" href="download.html">Download</a>
+  </div>
+</header>
+<main id="main">
+<section class="pagehead"><div class="wrap"><h1>Download Helm</h1><p class="lead">Download the server and install it once. The PC agents come from your own server, so there is nothing else to download.</p></div></section>
+<section class="download">
+  <div class="wrap">
+    <div class="dlgrid">
+      <div class="dlcard" data-os="server">
+        <h2>The server</h2>
+        <p>Runs the console. Put it on a PC or server that stays on, or on a Raspberry Pi.</p>
+        <ul>
+          <li><a href="https://github.com/aarondebbs/helm-app/releases/latest/download/Helm-Server.msi"><span>Windows 10, 11 and Windows Server</span><small>Installer (.msi), double-click to run</small></a></li>
+          <li><a href="https://github.com/aarondebbs/helm-app/releases/latest/download/helm-server-linux-arm64"><span>Raspberry Pi and Linux ARM</span><small>64-bit program, steps below</small></a></li>
+          <li><a href="https://github.com/aarondebbs/helm-app/releases/latest/download/helm-server-linux-amd64"><span>Linux on Intel or AMD</span><small>64-bit program, steps below</small></a></li>
+        </ul>
+        <p class="codenote">The Windows installer is new and has not yet been tried on a real Windows Server. Try it on a test machine first.</p>
+      </div>
+    </div>
+    <p class="more">Also: <a href="https://github.com/aarondebbs/helm-app/releases/latest/download/Helm-Viewer-Setup.msi">Helm Viewer for Windows</a> (open remote screens in a desktop window). Every file, with checksums, is on the <a href="https://github.com/aarondebbs/helm-app/releases/latest">latest release page</a>.</p>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <div class="wrap">
+    <h2>Set it up</h2>
+    <ol class="steps">
+      <li>
+        <h3>Install the server</h3>
+        <div class="tabs" role="tablist" aria-label="Server install">
+          <button role="tab" aria-selected="true" aria-controls="p-win" id="t-win">Windows</button>
+          <button role="tab" aria-selected="false" aria-controls="p-linux" id="t-linux" tabindex="-1">Raspberry Pi or Linux</button>
+        </div>
+        <div class="panelplain" role="tabpanel" id="p-win" aria-labelledby="t-win">
+          <ol>
+            <li>Run <b>Helm-Server.msi</b> as an administrator. It installs the program and a Windows service called HelmServer that starts at boot.</li>
+            <li>Open <b>Start menu &gt; Helm &gt; Helm server setup</b>. Choose an administrator password and add the authenticator key it shows to your phone.</li>
+            <li>Open <b>http://127.0.0.1:8787</b> on that PC and sign in.</li>
+          </ol>
+          <p class="codenote">For a silent install use <code>msiexec /i Helm-Server.msi /qn</code> in an administrator prompt. Your data is kept in C:\ProgramData\Helm, also when you uninstall.</p>
+        </div>
+        <div class="panelcode" role="tabpanel" id="p-linux" aria-labelledby="t-linux" hidden>
+          <button class="copy" type="button" data-copy="p-linux">Copy</button>
+<pre><code>sudo mkdir -p /opt/helm /var/lib/helm
+sudo curl -fL -o /opt/helm/helm-server https://github.com/aarondebbs/helm-app/releases/latest/download/helm-server-linux-arm64
+sudo chmod 0755 /opt/helm/helm-server &amp;&amp; sudo ln -sf /opt/helm/helm-server /usr/local/bin/helm-server
+sudo curl -fL -o /etc/systemd/system/helm-server.service https://raw.githubusercontent.com/aarondebbs/helm-app/main/deploy/helm-server.service
+sudo useradd --system --home /var/lib/helm --shell /usr/sbin/nologin helm
+sudo chown -R helm:helm /opt/helm /var/lib/helm
+sudo -u helm helm-server init-admin -data /var/lib/helm
+sudo systemctl daemon-reload &amp;&amp; sudo systemctl enable --now helm-server
+sudo tailscale funnel --bg 8787</code></pre>
+          <p class="codenote">On a regular PC or server, use <code>helm-server-linux-amd64</code> instead of <code>arm64</code>. The last line publishes the console over HTTPS with Tailscale.</p>
+        </div>
+      </li>
+      <li>
+        <h3>Publish it over HTTPS (optional)</h3>
+        <p>Install Tailscale on the server and run <code>tailscale funnel --bg 8787</code>. You get an address like https://your-server.your-tailnet.ts.net that works from anywhere, including your phone.</p>
+      </li>
+      <li>
+        <h3>Add a PC</h3>
+        <p>In the console choose <b>Download agent</b>, pick Windows, Mac or Linux, and run the one-PC installer it makes. Each installer works once and expires after 30 minutes.</p>
+      </li>
+      <li>
+        <h3>Choose what it gets</h3>
+        <p>When the PC connects, pick its plan: management, antivirus, EDR or any mix. Helm sets up the rest by itself.</p>
+      </li>
+    </ol>
+    <p class="more">Details, updates and troubleshooting are in the <a href="docs.html">docs</a>.</p>
+  </div>
+</section>
+
+</main>
+<footer class="foot">
+  <div class="wrap footbar">
+    <span class="brand small"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="3"/></svg>Helm</span>
+    <span>Free software under the GNU GPL v3.</span>
+    <span class="links"><a href="https://github.com/aarondebbs/helm-app">Source</a><a href="https://github.com/aarondebbs/helm-app/releases">Releases</a><a href="docs.html">Docs</a></span>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
