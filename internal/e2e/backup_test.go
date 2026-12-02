@@ -76,7 +76,7 @@ func TestBackupsAndRestore(t *testing.T) {
 		Version  string
 		Warnings []string
 	}
-	if st := e.json("GET", "/api/health", nil, &h); st != 200 || h.Version != "2.0.3" {
+	if st := e.json("GET", "/api/health", nil, &h); st != 200 || h.Version != "2.0.4" {
 		t.Errorf("health: %d %+v", st, h)
 	}
 }

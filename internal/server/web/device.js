@@ -751,14 +751,14 @@ async function tabSecurity(body, dev, id) {
 async function tabSoftware(body, dev, id) {
   const my = routeToken;
   const host = h('div', null, h('span', { class: 'spinner' })); body.append(host);
-  let v, q = '';
+  let v, q = '', live = false;
   const draw = () => {
     const vuln = {};
     for (const x of v.findings) if (x.kind === 'cve') { const k = x.software + '|' + x.version; (vuln[k] = vuln[k] || []).push(x); }
     const f = v.software.filter(s => !q || (s.name + ' ' + s.publisher).toLowerCase().includes(q)).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
     const search = h('input', { type: 'search', placeholder: 'Search installed software…', value: q, 'aria-label': 'Search software', style: { width: '100%' } });
     search.addEventListener('input', () => { q = search.value.toLowerCase(); const p = search.selectionStart; draw(); const n = $('input[aria-label="Search software"]'); if (n) { n.focus(); n.setSelectionRange(p, p); } });
-    clear(host).append(h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, search), h('span', { class: 'muted' }, plural(f.length, 'program')),
+    clear(host).append(...(live ? [h('div', { class: 'notice', style: { marginBottom: '12px' } }, 'Read from the PC just now. Run a security scan on the Security tab to check these programs for vulnerabilities.')] : []), h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, search), h('span', { class: 'muted' }, plural(f.length, 'program')),
       dev.online ? actionButton('Install from catalog…', () => installFromCatalog(dev), 'primary') : null),
       h('div', { class: 'panel flush' }, table(['Software', 'Version', 'Publisher', 'Installed', 'Vulnerabilities'].map(x => ({ label: x })), f.map(s => {
         const vs = vuln[s.name + '|' + s.version] || [];
@@ -770,7 +770,16 @@ async function tabSoftware(body, dev, id) {
   const sevRank2 = s => ({ critical: 4, high: 3, medium: 2, low: 1 })[s] || 0;
   try {
     v = await api('GET', `/api/devices/${id}/scan`); if (my !== routeToken) return;
-    if (!v || !v.haveSoftware) {
+    if ((!v || !v.haveSoftware) && dev.online) {
+      // never scanned: read the list from the PC right now so the tab is not empty
+      try {
+        const raw = await runCmd(id, 'software.list', {}, { wait: 60 }); if (my !== routeToken) return;
+        const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? [raw] : [];
+        v = { software: list.map(x => ({ name: String(x.name || ''), version: String(x.version || ''), publisher: String(x.publisher || ''), installDate: String(x.installDate || '') })).filter(x => x.name), findings: [] };
+        live = true;
+      } catch (e) { if (e.message === 'cancelled') return; v = null; }
+    }
+    if (!live && (!v || !v.haveSoftware)) {
       clear(host).append(h('div', { class: 'panel' }, emptyState('📦', 'No software inventory yet', 'Software is collected by a security scan.', dev.online ? actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); location.hash = `#/d/${id}/security`; }, 'primary') : null)));
       return;
     }
