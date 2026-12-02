@@ -63,7 +63,7 @@ func (s *Server) notify(text string) {
 			defer s.wg.Done()
 			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 			defer cancel()
-			subj := "Helm: " + firstLine(text, 90)
+			subj := "Helm Cloud: " + firstLine(text, 90)
 			if err := sendEmail(ctx, set.Email, subj, text); err != nil {
 				s.log.Printf("email: %v", err)
 			}
@@ -229,7 +229,7 @@ func (s *Server) evalAlerts() {
 		if a.Detail != "" {
 			msg += "\n" + a.Detail
 		}
-		s.notify("Helm: " + msg)
+		s.notify("Helm Cloud: " + msg)
 	}
 	for _, a := range cleared {
 		if a.Rule == RuleCustom {
@@ -237,7 +237,7 @@ func (s *Server) evalAlerts() {
 			continue
 		}
 		if a.Rule == RuleOffline || a.Rule == RuleDiskLow {
-			s.notify("Helm: ✅ Resolved: " + a.Title)
+			s.notify("Helm Cloud: ✅ Resolved: " + a.Title)
 		}
 	}
 }

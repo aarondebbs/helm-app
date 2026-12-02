@@ -1,6 +1,7 @@
 'use strict';
 /* Applies the saved look (mode, accent, density) before the page paints, to avoid a flash of the wrong theme. */
 var HELM_ACCENTS = {
+  brass:    { name: 'Brass',    l: ['#8a6200', '#6d4e00', '#f7ecd2', '#ffffff', '#e2c98a'], d: ['#e3b04b', '#f0c262', '#2b2412', '#1a1204', '#5c4a1c'] },
   teal:     { name: 'Teal',     l: ['#0d7a70', '#09605a', '#dcf1ee', '#ffffff', '#a6d8d1'], d: ['#5fd0c4', '#8be4da', '#11302e', '#04201c', '#1e5d57'] },
   blue:     { name: 'Blue',     l: ['#2563c9', '#1c4fa3', '#e0eafa', '#ffffff', '#b3caf0'], d: ['#7aa7ff', '#a3c2ff', '#14233f', '#06142e', '#264a85'] },
   violet:   { name: 'Violet',   l: ['#6d4fd6', '#573eb3', '#ece7fb', '#ffffff', '#cdc1f2'], d: ['#a89bff', '#c4baff', '#1f1a3d', '#10092e', '#40367f'] },
@@ -18,14 +19,14 @@ var HELM_ACCENTS = {
 };
 /* Ready-made looks. Each sets all five choices at once; any of them can still be changed afterwards. */
 var HELM_LOOKS = {
-  helm:     { name: 'Helm',        note: 'The default. Dark, teal, rounded.',                      mode: 'dark',  accent: 'teal',     density: 'comfortable', shape: 'round', nav: 'ink' },
+  helm:     { name: 'Helm',        note: 'The default. Dark navy, brass, rounded.',                mode: 'dark',  accent: 'brass',     density: 'comfortable', shape: 'round', nav: 'ink' },
   daylight: { name: 'Daylight',    note: 'Light and airy for bright rooms.',                       mode: 'light', accent: 'blue',     density: 'comfortable', shape: 'round', nav: 'ink' },
   ledger:   { name: 'Ledger',      note: 'Paper-white, square corners, tight rows. Built for long lists.', mode: 'light', accent: 'graphite', density: 'compact',     shape: 'sharp', nav: 'paper' },
   uptime:   { name: 'Uptime',      note: 'Light with a paper menu and a blue accent. Status strips stand out.', mode: 'light', accent: 'blue',     density: 'comfortable', shape: 'round', nav: 'paper' },
   watch:    { name: 'Night watch', note: 'Low glare, amber signals, small type for a second screen.', mode: 'dark',  accent: 'amber',    density: 'compact',     shape: 'sharp', nav: 'ink' },
 };
 function helmLook() {
-  var look = { mode: 'dark', accent: (window.HELM_BRAND_ACCENT && HELM_ACCENTS[window.HELM_BRAND_ACCENT]) ? window.HELM_BRAND_ACCENT : 'teal', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default', text: 'default' };
+  var look = { mode: 'dark', accent: (window.HELM_BRAND_ACCENT && HELM_ACCENTS[window.HELM_BRAND_ACCENT]) ? window.HELM_BRAND_ACCENT : 'brass', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default', text: 'default' };
   try {
     var t = JSON.parse(localStorage.getItem('helm.theme')); if (t === 'dark' || t === 'light' || t === 'system') look.mode = t;
     var l = JSON.parse(localStorage.getItem('helm.look')) || {};
@@ -54,7 +55,7 @@ function helmApplyLook() {
   root.style.setProperty('--side-accent', HELM_ACCENTS[look.accent].d[0]);
   root.style.setProperty('--side-accent-soft', HELM_ACCENTS[look.accent].d[2]);
   for (var i = 0; i < names.length; i++) {
-    if (look.accent === 'teal') root.style.removeProperty(names[i]); else root.style.setProperty(names[i], v[i]);
+    if (look.accent === 'brass') root.style.removeProperty(names[i]); else root.style.setProperty(names[i], v[i]);
   }
 }
 helmApplyLook();

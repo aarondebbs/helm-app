@@ -163,7 +163,7 @@ func (s *Server) handleEmailTest(w http.ResponseWriter, r *http.Request, sess *s
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
-	if err := sendEmail(ctx, set.Email, "Helm: test notification", "This is a test from your Helm server.\nAlerts will arrive at this address."); err != nil {
+	if err := sendEmail(ctx, set.Email, "Helm Cloud: test notification", "This is a test from your Helm Cloud server.\nAlerts will arrive at this address."); err != nil {
 		writeErr(w, 502, err.Error())
 		return
 	}

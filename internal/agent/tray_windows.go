@@ -311,7 +311,7 @@ func (t *trayApp) requestSupport(s TrayStatus) {
 	case err != nil:
 		messageBox("Helm Agent", "Could not reach the Helm agent on this PC.")
 	case resp.StatusCode == http.StatusNoContent:
-		messageBox("Helm Agent", "Your request was sent. Your administrator will see it in the Helm portal.")
+		messageBox("Helm Agent", "Your request was sent. Your administrator will see it in the Helm Cloud portal.")
 	case resp.StatusCode == http.StatusTooManyRequests:
 		messageBox("Helm Agent", "A request was sent a moment ago. Please wait a minute before sending another.")
 	default:

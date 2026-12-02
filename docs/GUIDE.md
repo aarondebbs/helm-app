@@ -1,4 +1,4 @@
-# Helm guide
+# Helm Cloud guide
 
 How the features work and what to know before relying on them. Installing is in [INSTALL.md](INSTALL.md).
 
@@ -7,7 +7,7 @@ How the features work and what to know before relying on them. Installing is in 
 Every PC joins by installing the agent from **Download agent** (pick the OS, then create the installer). Each installer
 is made for **one PC**, works once and expires after 30 minutes. When the PC connects, the console opens its
 **onboarding**: choose a plan, name, group and tags. As soon as a plan is saved,
-Helm sets the PC up by itself: it installs the antivirus engine (ClamAV on Linux, a Defender check on Windows), makes sure
+Helm Cloud sets the PC up by itself: it installs the antivirus engine (ClamAV on Linux, a Defender check on Windows), makes sure
 the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions. **PC → Plan → Set up
 this PC** runs the same steps again. The server enforces the plan: a PC with only Antivirus cannot be sent an RMM command.
 
@@ -56,7 +56,7 @@ The first administrator is the **owner**. In *My account* the owner can add more
 
 ## Authenticator in a password manager
 
-When you turn on two-step verification, Helm shows the QR code, the **key** and a **setup link**. To keep the code in 1Password, Bitwarden, Proton Pass or Apple Passwords, copy the key (or the link) into the one-time-password field of a Helm login item.
+When you turn on two-step verification, Helm Cloud shows the QR code, the **key** and a **setup link**. To keep the code in 1Password, Bitwarden, Proton Pass or Apple Passwords, copy the key (or the link) into the one-time-password field of a Helm login item.
 
 ## When the authenticator code is asked for
 
@@ -122,11 +122,11 @@ you cannot fix. Findings for programs whose vendor publishes no update are marke
 ## Remote screen
 
 With several monitors a picker lets you choose which one to watch and control. Send my clipboard and Get PC clipboard
-move plain text between your browser and the PC. The frame rate and quality you choose are ceilings: Helm lowers them by
+move plain text between your browser and the PC. The frame rate and quality you choose are ceilings: Helm Cloud lowers them by
 itself while the connection is slow and raises them again when it recovers. These features run only on Windows.
 
 The viewer acknowledges every frame it draws, and the PC never has more than two frames in flight, so a slow
-link can no longer build up a queue of stale frames. Helm now measures the real round trip to your browser (not the local
+link can no longer build up a queue of stale frames. Helm Cloud now measures the real round trip to your browser (not the local
 socket) to pick the frame rate and quality. Text and flat areas are sent as compact palette PNG, photos and video as JPEG,
 the screen is captured right after a click or key press, and it sharpens by itself once the picture stops changing. Older
 browser tabs that do not acknowledge frames keep working, unthrottled. Capture reuses one bitmap, only changed tiles are copied and compressed, and capturing the next frame overlaps compressing
@@ -145,7 +145,7 @@ PC's own RDP port. Windows Home cannot host RDP – use the in-browser screen th
 When a PC is set up, the agent turns Wake-on-LAN on in the network card (Windows power settings with Fast Startup off,
 `ethtool` plus a saved setting on Linux, `pmset` on macOS; Wi-Fi cards are left alone). *Wake it* on an offline PC then
 sends the magic packet from another online PC on the same network; if there is none, the server sends it itself (only
-works when the server is on that network). Some PCs also need Wake-on-LAN switched on in the BIOS, and Helm must have
+works when the server is on that network). Some PCs also need Wake-on-LAN switched on in the BIOS, and Helm Cloud must have
 seen the PC's MAC address while it was online.
 
 ## Network scan and remote install
@@ -198,12 +198,12 @@ A penetration test of a private test instance covered login, sessions, 2FA, role
 - Slow request bodies are cut off after 30 seconds.
 - Extra headers: Permissions-Policy, COOP, CORP.
 
-Run Helm behind Tailscale ACLs or an allow-list where you can, and keep admin accounts on 2FA. Admins can run commands on enrolled PCs by design.
+Run Helm Cloud behind Tailscale ACLs or an allow-list where you can, and keep admin accounts on 2FA. Admins can run commands on enrolled PCs by design.
 
 ## Antivirus false positives
 
 See [ANTIVIRUS.md](ANTIVIRUS.md).
 
-## Appearance and branding
+## Appearance and brand colour
 
-Settings, Appearance: mode (system, light, dark; the top-bar button toggles it), accent colour (six palettes checked for contrast) and density are saved in the browser, so each person sees their own. A name and PNG logo (up to 64 KB) for the sign-in page and menu are shared by everyone; viewers cannot change them.
+Settings, Appearance: mode (system, light, dark; the top-bar button toggles it), accent colour (six palettes checked for contrast) and density are saved in the browser, so each person sees their own. The brand colour (Settings, Look, Brand colour) is shared by everyone and is also the colour of the agent on each PC; viewers cannot change it. The console is always Helm Cloud: it has no custom name or logo.

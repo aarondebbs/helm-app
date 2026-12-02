@@ -1,4 +1,4 @@
-# Installing and updating Helm
+# Installing and updating Helm Cloud
 
 Everything about getting the server running, adding PCs, updating and building from source. The short version is in the [README](../README.md).
 
@@ -39,7 +39,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now helm-server
 
 ## Updates and choosing a version later
 
-Every Helm installs from the same public repository, so there is nothing to enter. In the console open **Settings →
+Every Helm Cloud installs from the same public repository, so there is nothing to enter. In the console open **Settings →
 Updates**: it shows the logo and the exact version you run, checks for a new version every hour, and under **Versions and
 release logs** lists every release with its real change log. Each has **Install** (newer) or **Roll back to this** (older).
 A backup is taken first, the file is verified against the release signature, and the server restarts by itself (PCs
@@ -54,7 +54,7 @@ Fork the repository, add the contents of `keys/release.key` as the repository se
 `go run ./cmd/helm-sign keygen -out keys/release.key`; keep it private). Releases then build **automatically**: bump
 `VERSION` and the top entry of `internal/server/web/changelog.js` and push to `main`. The workflow builds and tests
 everything, signs it and publishes the release, using that changelog entry as the release notes. You can also run
-**Actions → release** by hand with a tag such as `v2.0.1`. Settings in the console read from `aarondebbs/helm-app`;
+**Actions → release** by hand with a tag such as `v2.0.2`. Settings in the console read from `aarondebbs/helm-app`;
 a fork changes `officialRepo` in `internal/server/server.go`.
 
 

@@ -1,6 +1,6 @@
 # Antivirus and false positives
 
-Remote-management agents look like remote-access tools to heuristics. Helm reduces that risk but cannot guarantee zero detections without a code-signing certificate.
+Remote-management agents look like remote-access tools to heuristics. Helm Cloud reduces that risk but cannot guarantee zero detections without a code-signing certificate.
 
 ## What the build does
 - Windows binaries are not stripped and carry an embedded manifest (asInvoker, supported OS list) and version info (company, product, description).

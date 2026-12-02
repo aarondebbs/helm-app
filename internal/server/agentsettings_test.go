@@ -41,30 +41,25 @@ func TestAgentSettingsPerPC(t *testing.T) {
 	}
 }
 
-func TestAgentWearsPortalLogo(t *testing.T) {
+func TestAgentIgnoresOldPortalNameAndLogo(t *testing.T) {
 	s := newTestServer(t)
-	png := logoPrefix + "iVBORw0KGgo="
-	s.db.update(func(d *dbData) { d.Settings.Brand.Logo = png })
-	r := httptest.NewRequest("GET", "/", nil)
-	if f := s.configFrame(r, Device{}); !strings.Contains(string(f.Data), "iVBORw0KGgo=") {
-		t.Fatalf("a PC should get the console logo: %s", f.Data)
-	}
-	// An old per-PC logo no longer overrides the console's.
-	own := Device{Profile: &Profile{Logo: logoPrefix + "T1dO"}}
-	if f := s.configFrame(r, own); strings.Contains(string(f.Data), "T1dO") || !strings.Contains(string(f.Data), "iVBORw0KGgo=") {
-		t.Fatalf("the console logo must win: %s", f.Data)
+	// A name and logo saved by an earlier version are no longer sent to the PCs.
+	s.db.update(func(d *dbData) { d.Settings.Brand = Brand{Name: "Old name", Logo: logoPrefix + "iVBORw0KGgo="} })
+	f := s.configFrame(httptest.NewRequest("GET", "/", nil), Device{})
+	if strings.Contains(string(f.Data), "Old name") || strings.Contains(string(f.Data), "iVBORw0KGgo=") {
+		t.Fatalf("the console no longer has its own name or logo: %s", f.Data)
 	}
 }
 
 func TestAgentInheritsConsoleBranding(t *testing.T) {
 	s := newTestServer(t)
-	s.db.update(func(d *dbData) { d.Settings.Brand = Brand{Name: "Acme IT", Accent: "#2563c9", AccentKey: "blue"} })
+	s.db.update(func(d *dbData) { d.Settings.Brand = Brand{Accent: "#2563c9", AccentKey: "blue"} })
 	r := httptest.NewRequest("GET", "/", nil)
 	// A PC whose old profile carries its own look still gets the console's.
 	f := s.configFrame(r, Device{ID: "d1", Profile: &Profile{Org: "Other", Accent: "#c42b2b", SupportText: "desk 4"}})
 	var cfg struct{ Org, Accent, SupportText string }
 	_ = json.Unmarshal(f.Data, &cfg)
-	if cfg.Org != "Acme IT" || cfg.Accent != "#2563c9" || cfg.SupportText != "desk 4" {
-		t.Fatalf("agent should wear the console's name and colour: %+v", cfg)
+	if cfg.Org != "" || cfg.Accent != "#2563c9" || cfg.SupportText != "desk 4" {
+		t.Fatalf("agent should wear the console's colour only: %+v", cfg)
 	}
 }

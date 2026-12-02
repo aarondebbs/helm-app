@@ -5,8 +5,8 @@ const chatPage = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chat with support</title>
 <style>
-:root{--bg:#0f1519;--panel:#151d22;--line:#243038;--ink:#e8eef0;--mute:#8da0a8;--accent:#5fd0c4;--accent-ink:#06211e;--me:#1c3b38}
-@media (prefers-color-scheme:light){:root{--bg:#f6f8f8;--panel:#fff;--line:#dbe3e5;--ink:#162023;--mute:#5b6e74;--accent:#0f8f84;--accent-ink:#fff;--me:#dff3f0}}
+:root{--bg:#0b1b2b;--panel:#12263a;--line:#1f3650;--ink:#eaf0f6;--mute:#8da2b8;--accent:#e3b04b;--accent-ink:#1a1204;--me:#3a2f12}
+@media (prefers-color-scheme:light){:root{--bg:#f3f6fa;--panel:#fff;--line:#dbe3ec;--ink:#0b1b2b;--mute:#66788b;--accent:#8a6200;--accent-ink:#fff;--me:#dff3f0}}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
 header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:var(--panel)}

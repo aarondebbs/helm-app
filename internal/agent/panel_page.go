@@ -6,12 +6,12 @@ const panelPage = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Helm</title>
 <style>
-:root{color-scheme:light;--bg:#f0f4f4;--panel:#fff;--panel2:#e8eeee;--text:#17201e;--text2:#3c4a47;--muted:#66756f;--line:#dae1de;--accent:#0d7a70;--accent-hover:#09605a;--accent-soft:#dcf1ee;--accent-text:#fff;--ok:#1b8348;--ok-soft:#e1f2e7;--warn:#9a5f08;--warn-soft:#fbf0d9;--bad:#b93228;--bad-soft:#fbe6e3;--side:#15211f}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0a0e13;--panel:#11171e;--panel2:#18202a;--text:#e6eeec;--text2:#b8c6c2;--muted:#8a9c97;--line:#232d38;--accent:#5fd0c4;--accent-hover:#7fe0d5;--accent-soft:#12302d;--accent-text:#06211e;--ok:#5fcf8f;--ok-soft:#12301f;--warn:#e0b050;--warn-soft:#33270c;--bad:#ee7b70;--bad-soft:#3a1a17}}
+:root{color-scheme:light;--bg:#f3f6fa;--panel:#fff;--panel2:#e9eef4;--text:#0b1b2b;--text2:#3b4d60;--muted:#66788b;--line:#dbe3ec;--accent:#8a6200;--accent-hover:#6d4e00;--accent-soft:#f7ecd2;--accent-text:#fff;--ok:#1b8348;--ok-soft:#e1f2e7;--warn:#9a5f08;--warn-soft:#fbf0d9;--bad:#b93228;--bad-soft:#fbe6e3;--side:#0b1b2b}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b1b2b;--panel:#12263a;--panel2:#18202a;--text:#e6eeec;--text2:#b8c6c2;--muted:#8da2b8;--line:#1f3650;--accent:#e3b04b;--accent-hover:#f0c262;--accent-soft:#2b2412;--accent-text:#1a1204;--ok:#5fcf8f;--ok-soft:#12301f;--warn:#e0b050;--warn-soft:#33270c;--bad:#ee7b70;--bad-soft:#3a1a17}}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--text);font:14px/1.45 "Inter","Segoe UI",system-ui,-apple-system,"SF Pro Text",sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
 header{background:var(--side);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:11px;min-height:56px}
-header svg{width:24px;height:24px;color:var(--ac,#5fd0c4);flex:none}
+header svg{width:24px;height:24px;color:var(--ac,#e3b04b);flex:none}
 #logo{height:26px;max-width:110px;object-fit:contain;flex:none}
 #org{font-weight:650;font-size:15px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}

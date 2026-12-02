@@ -48,7 +48,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	dir := t.TempDir()
 	dataDir := filepath.Join(dir, "srv")
-	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "2.0.0"})
+	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "2.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func (e *env) login() {
 
 func (e *env) startAgent(t *testing.T, token string) (context.CancelFunc, string) {
 	t.Helper()
-	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.0.0",
+	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.0.1",
 		AllowInsecure: true, ConsentMode: agent.ConsentPromptIfPresent, UpdatePubKey: e.pub},
 		log.New(io.Discard, "", 0))
 	if err != nil {
@@ -712,10 +712,6 @@ func TestNetworkSources(t *testing.T) {
 func TestDeployProfileAndSupport(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	// the agent wears the console's own name, so it is set once in the portal's branding
-	if st, b := e.do("PUT", "/api/brand", map[string]any{"name": "Acme Ltd", "logo": ""}); st != 200 {
-		t.Fatalf("set branding: %d %s", st, b)
-	}
 	// the person deploying customises the installer in the portal
 	st, b := e.do("POST", "/api/tokens", map[string]any{"label": "hq", "hours": 1, "maxUses": 1, "profile": map[string]any{
 		"group": "Reception", "tags": []string{"office", "laptop"}, "namePrefix": "HQ-", "autoApprove": true, "supportText": "IT desk: it@acme.test"}})
@@ -742,12 +738,12 @@ func TestDeployProfileAndSupport(t *testing.T) {
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		raw, err := os.ReadFile(filepath.Join(agent.PublicDir(), "status.json"))
-		if err == nil && json.Unmarshal(raw, &s) == nil && s.Org == "Acme Ltd" && s.State == "connected" && s.Control != "" {
+		if err == nil && json.Unmarshal(raw, &s) == nil && s.State == "connected" && s.Control != "" {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	if s.Org != "Acme Ltd" || s.State != "connected" || s.SupportText == "" || !s.ShowTray || !s.AllowSupport {
+	if s.State != "connected" || s.SupportText == "" || !s.ShowTray || !s.AllowSupport {
 		t.Fatalf("tray status: %+v", s)
 	}
 	// "Request support" from the tray reaches the portal as an alert

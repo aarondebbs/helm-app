@@ -237,7 +237,7 @@ func (s *Server) pushSubjectNow() string {
 
 // pushPayload turns an alert message into a notification.
 func pushPayload(text string) []byte {
-	text = strings.TrimSpace(strings.TrimPrefix(text, "Helm:"))
+	text = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(text, "Helm Cloud:"), "Helm:"))
 	title, body, _ := strings.Cut(text, "\n")
 	b, _ := json.Marshal(map[string]string{"title": firstLine(title, 120), "body": firstLine(strings.TrimSpace(body), 300), "url": "/#/alerts", "tag": "helm-" + firstLine(title, 40)})
 	return b
@@ -397,7 +397,7 @@ func (s *Server) handlePushTest(w http.ResponseWriter, r *http.Request, sess *se
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	payload, sent := pushPayload("Helm: Test notification\nThis is how Helm alerts will look on this device."), 0
+	payload, sent := pushPayload("Helm Cloud: Test notification\nThis is how Helm Cloud alerts will look on this device."), 0
 	var lastErr string
 	for _, sub := range subs {
 		if _, err := s.sendPush(ctx, sub, payload, s.baseURL(r)); err != nil {

@@ -8,7 +8,7 @@ SITE = os.path.join(ROOT, 'site')
 BASE = 'https://aarondebbs.github.io/'
 REL = 'https://github.com/aarondebbs/helm-app/releases/latest/download/'
 REPO = 'https://github.com/aarondebbs/helm-app'
-LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="3"/></svg>'
+LOGO = '<svg viewBox="-35 -35 70 70" aria-hidden="true"><circle r="6.5" fill="currentColor"/><g transform="rotate(0)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(45)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(90)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(135)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(180)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(225)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></g><g transform="rotate(270)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(315)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g></svg>'
 NAV = [('features.html', 'Features'), ('download.html', 'Download'), ('docs.html', 'Docs'), ('whats-new.html', "What's new")]
 
 def page(fname, title, desc, body, og='img/home.png', extra=''):
@@ -21,7 +21,7 @@ def page(fname, title, desc, body, og='img/home.png', extra=''):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
-<meta name="theme-color" content="#0a0e13">
+<meta name="theme-color" content="#0b1b2b">
 <link rel="canonical" href="{url}">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -37,7 +37,7 @@ def page(fname, title, desc, body, og='img/home.png', extra=''):
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="index.html" aria-label="Helm home">{LOGO}<span>Helm</span></a>
+    <a class="brand" href="index.html" aria-label="Helm Cloud home">{LOGO}<span>Helm</span></a>
     <nav aria-label="Main">{nav}<a href="{REPO}">GitHub</a></nav>
     <a class="btn small" href="download.html">Download</a>
   </div>
@@ -47,7 +47,7 @@ def page(fname, title, desc, body, og='img/home.png', extra=''):
 </main>
 <footer class="foot">
   <div class="wrap footbar">
-    <span class="brand small">{LOGO}Helm</span>
+    <span class="brand small">{LOGO}Helm Cloud</span>
     <span>Free software under the GNU GPL v3.</span>
     <span class="links"><a href="{REPO}">Source</a><a href="{REPO}/releases">Releases</a><a href="docs.html">Docs</a></span>
   </div>
@@ -94,7 +94,7 @@ home = f'''<section class="hero" id="top">
     <h1><span class="ln"><span>Every PC,</span></span> <span class="ln"><span>one calm screen.</span></span></h1>
     <p class="lead rise">Helm is a small agent and a web console you host yourself. See every Windows PC, Mac and Linux machine you look after, fix problems from a browser or your phone, and keep them patched and safe.</p>
     <div class="cta rise">
-      <a class="btn primary big" href="download.html">Download Helm</a>
+      <a class="btn primary big" href="download.html">Download Helm Cloud</a>
       <a class="btn big" href="features.html">See what it does</a>
     </div>
     <p class="fine rise">Free and open source under the GPL. Runs on a Raspberry Pi.</p>
@@ -110,7 +110,7 @@ home = f'''<section class="hero" id="top">
   <div class="wrap">
     <figure class="shot hero-shot" data-scale>
       <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
-      <img src="img/home.png" width="1440" height="900" alt="The Helm home screen: three things need attention, seven of eight PCs online, an average security score of 94, and a list of alerts.">
+      <img src="img/home.png" width="1440" height="900" alt="The Helm Cloud home screen: three things need attention, seven of eight PCs online, an average security score of 94, and a list of alerts.">
     </figure>
   </div>
 </section>
@@ -118,7 +118,7 @@ home = f'''<section class="hero" id="top">
 <section class="three">
   <div class="wrap threegrid">
     <div><h2>Manage every machine</h2><p>Live CPU, memory and disk for each PC. Windows Update and winget, power actions, scripts, schedules and patch windows. Remote screen, terminal and files open right in your browser.</p></div>
-    <div><h2>Keep protection running</h2><p>Helm drives the antivirus a PC already has: Microsoft Defender, ClamAV or XProtect. It installs one where it is missing and keeps definitions fresh. Helm ships no signature database of its own.</p></div>
+    <div><h2>Keep protection running</h2><p>Helm drives the antivirus a PC already has: Microsoft Defender, ClamAV or XProtect. It installs one where it is missing and keeps definitions fresh. Helm Cloud ships no signature database of its own.</p></div>
     <div><h2>Contain a problem fast</h2><p>Process, network and start-up telemetry flags suspicious programs. Cut a PC off from the network in one click. The isolation lifts itself after the time you choose.</p></div>
   </div>
 </section>
@@ -126,7 +126,7 @@ home = f'''<section class="hero" id="top">
 <section class="custom" id="custom">
   <div class="wrap">
     <h2>Make it yours</h2>
-    <p class="sublead">The console follows your taste, and your clients'. Pick a look, an accent, a name. The preview changes as you go.</p>
+    <p class="sublead">The console follows your taste. Pick a look and an accent; the preview changes as you go.</p>
     <div class="customgrid">
       <div class="controls" role="group" aria-label="Customize the console">
         <div class="ctl"><span class="ctl-l">Look</span><div class="chips" data-ctl="look"></div></div>
@@ -134,11 +134,10 @@ home = f'''<section class="hero" id="top">
         <div class="ctl"><span class="ctl-l">Mode</span><div class="seg" data-ctl="mode"></div></div>
         <div class="ctl"><span class="ctl-l">Density</span><div class="seg" data-ctl="density"></div></div>
         <div class="ctl"><span class="ctl-l">Corners</span><div class="seg" data-ctl="shape"></div></div>
-        <div class="ctl"><label class="ctl-l" for="brandname">Your name on it</label><input id="brandname" class="brandin" type="text" maxlength="22" value="Acme IT" autocomplete="off"></div>
-        <p class="codenote">The same choices live under Settings, Appearance. A name and logo set there show on the sign-in page and in the menu for everyone.</p>
+        <p class="codenote">The same choices live under Settings, Appearance.</p>
       </div>
       <div class="pv" id="pv" aria-label="Live preview of the customized console">
-        <aside class="pv-side"><div class="pv-brand"><span class="pv-logo" id="pv-logo">A</span><b id="pv-name">Acme IT</b></div><span class="pv-nav on">Home</span><span class="pv-nav">PCs</span><span class="pv-nav">Security</span><span class="pv-nav">Software</span><span class="pv-nav">Settings</span></aside>
+        <aside class="pv-side"><div class="pv-brand"><span class="pv-logo">H</span><b>Helm Cloud</b></div><span class="pv-nav on">Home</span><span class="pv-nav">PCs</span><span class="pv-nav">Security</span><span class="pv-nav">Software</span><span class="pv-nav">Settings</span></aside>
         <div class="pv-main">
           <h3>3 things need you.</h3>
           <div class="pv-cards"><div><b>7 of 8</b><small>PCs online</small></div><div><b>94</b><small>Security score</small></div><div><b>3</b><small>Open alerts</small></div></div>
@@ -179,11 +178,11 @@ home = f'''<section class="hero" id="top">
 '''
 
 # ---------------------------------------------------------------- features
-features = pagehead('What Helm does', 'Everything you need to look after other people\'s computers, from one screen you can open on any device.')
+features = pagehead('What Helm Cloud does', 'Everything you need to look after other people\'s computers, from one screen you can open on any device.')
 STORY = [
     ('Your whole fleet at a glance', 'Every machine with its live load, group, tags and a security score from 0 to 100. Search, filter by group or tag, and act on many PCs at once. Offline PCs are hatched, so a quiet fleet and a broken one never look the same.', 'img/pcs.png', 'The PCs list: each machine with live CPU and memory bars, its group and tags, and a security score.', 1440, 900),
     ('Open any PC and fix it', 'A side pane shows vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, a real terminal on Linux, files, processes, services, event logs and a two-way chat with the person at the PC.', 'img/pc-detail.png', 'One PC open in a side pane: processor, memory and drive meters, suggested fixes, and a menu of tools.', 1440, 900),
-    ('See what is risky before it bites', 'Installed software is matched against known vulnerabilities, and the ones being actively exploited are flagged. Pending patches and settings such as the firewall, disk encryption and Remote Desktop are checked too, then scored. Matches are marked as potentially affected; Helm does not try to exploit anything to prove it.', 'img/security.png', 'The Security page listing findings across the fleet, worst first.', 1440, 900),
+    ('See what is risky before it bites', 'Installed software is matched against known vulnerabilities, and the ones being actively exploited are flagged. Pending patches and settings such as the firewall, disk encryption and Remote Desktop are checked too, then scored. Matches are marked as potentially affected; Helm Cloud does not try to exploit anything to prove it.', 'img/security.png', 'The Security page listing findings across the fleet, worst first.', 1440, 900),
     ('Install apps on any PC, whenever', 'Pick from a catalogue of common apps, or search all of winget and Homebrew. Choose the PCs, install now or at a set time, and get a result for every machine. Windows installs run silently with winget. Macs use Homebrew.', 'img/app-store.gif', 'Searching the app store, selecting three apps, and scheduling their installation for a set time.', 900, 570),
 ]
 steps = ''.join('<article class="step%s" data-step="%d"><h2>%s</h2><p>%s</p></article>' % (' on' if i == 0 else '', i, html.escape(t), html.escape(d)) for i, (t, d, *_r) in enumerate(STORY))
@@ -213,13 +212,13 @@ features += f'''<section class="three more3">
 features += feature('In your pocket too',
     ['Install the console from your phone\'s browser and it behaves like an app. Alerts arrive as push notifications, and every screen is laid out for a small display.'],
     'On an iPhone, add it to the Home Screen first. Notifications only work from there.',
-    '<div class="phones"><img loading="lazy" src="img/phone-home.png" width="786" height="1704" alt="Helm on a phone: the home screen."><img loading="lazy" src="img/phone-pc.png" width="786" height="1704" alt="Helm on a phone: one PC with its vitals and suggested fixes."></div>')
-features += '<section class="endcta"><div class="wrap"><h2>Ready to try it?</h2><p>Install the server on a spare PC or a Raspberry Pi and add your first machine in a few minutes.</p><a class="btn primary" href="download.html">Download Helm</a></div></section>\n'
+    '<div class="phones"><img loading="lazy" src="img/phone-home.png" width="786" height="1704" alt="Helm Cloud on a phone: the home screen."><img loading="lazy" src="img/phone-pc.png" width="786" height="1704" alt="Helm Cloud on a phone: one PC with its vitals and suggested fixes."></div>')
+features += '<section class="endcta"><div class="wrap"><h2>Ready to try it?</h2><p>Install the server on a spare PC or a Raspberry Pi and add your first machine in a few minutes.</p><a class="btn primary" href="download.html">Download Helm Cloud</a></div></section>\n'
 
 # ---------------------------------------------------------------- download
 def dl(name, label, note):
     return f'<li><a href="{REL}{name}"><span>{label}</span><small>{note}</small></a></li>'
-download = pagehead('Download Helm', 'Download the server and install it once. The PC agents come from your own server, so there is nothing else to download.')
+download = pagehead('Download Helm Cloud', 'Download the server and install it once. The PC agents come from your own server, so there is nothing else to download.')
 download += f'''<section class="download">
   <div class="wrap">
     <div class="dlgrid">
@@ -279,7 +278,7 @@ sudo tailscale funnel --bg 8787</code></pre>
       </li>
       <li>
         <h3>Choose what it gets</h3>
-        <p>When the PC connects, pick its plan. Helm sets up the rest by itself.</p>
+        <p>When the PC connects, pick its plan. Helm Cloud sets up the rest by itself.</p>
       </li>
     </ol>
     <p class="more">Details, updates and troubleshooting are in the <a href="docs.html">docs</a>.</p>
@@ -290,7 +289,7 @@ sudo tailscale funnel --bg 8787</code></pre>
 # ---------------------------------------------------------------- docs
 def sec(i, t, body): return f'<section id="{i}"><h2>{t}</h2>{body}</section>\n'
 toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('security','Security')]
-docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm. The full text is in the <a href="' + REPO + '#readme">README</a>.')
+docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm Cloud. The full text is in the <a href="' + REPO + '#readme">README</a>.')
 docs += '<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in toc) + '</ul></nav><div class="prose">\n'
 docs += sec('overview', 'How it fits together', '''<p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
 <p>The agent only connects the PC. The console decides what each PC gets: management (RMM), antivirus, EDR, or any mix.</p>''')
@@ -303,12 +302,12 @@ docs += sec('linux', 'Install the server on Linux or a Raspberry Pi', f'''<p>Use
 <p>The server listens on <code>127.0.0.1:8787</code>. To reach it from anywhere over HTTPS, install Tailscale and run <code>tailscale funnel --bg 8787</code>.</p>''')
 docs += sec('signin', 'Signing in', '''<p>You sign in with a password and an authenticator code (or Google, if you set it up). Dangerous actions, such as running a script on many PCs, ask for a fresh code from the last 30 minutes.</p>
 <p>If you forget the password or lose the authenticator, run <code>helm-server reset-password</code> or <code>helm-server reset-2fa</code> on the server. This needs access to the machine itself.</p>
-''' + dshot('signin.png', 'The Helm sign-in page: a headline on the left and the sign-in form on the right.', 'The sign-in page. Your PCs connect to this server only.') + '''''')
+''' + dshot('signin.png', 'The Helm Cloud sign-in page: a headline on the left and the sign-in form on the right.', 'The sign-in page. Your PCs connect to this server only.') + '''''')
 docs += sec('addpc', 'Add a PC', '''<p>In the console open <b>Download agent</b>, pick Windows, Mac or Linux and create the installer. It is made for one PC, works once and expires after 30 minutes. The page shows the exact command for each system and waits for the PC to appear.</p>
 <p>On Windows the command looks like <code>msiexec /i https://your-server/dl/Helm-Agent.msi /qn SERVER=https://your-server TOKEN=hlm_...</code>, run in an elevated prompt. The token is deleted from the PC after use.</p>
 <p>For remote screen the person at the PC gets an Allow or Deny prompt and a banner while you are connected. At the sign-in screen, or when nobody is signed in, it connects directly. Terminal and file access do not prompt, because they are administrator tools that run as SYSTEM.</p>
 ''' + dshot('addpc.png', 'The Download agent page with a choice of Windows, Linux and macOS.', 'Download agent: pick the system and run the one-PC installer.') + '''''')
-docs += sec('plans', 'Plans and onboarding', '''<p>When a new PC connects, the console opens its onboarding: choose a plan, a name, a group and tags. Once a plan is saved, Helm sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
+docs += sec('plans', 'Plans and onboarding', '''<p>When a new PC connects, the console opens its onboarding: choose a plan, a name, a group and tags. Once a plan is saved, Helm Cloud sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
 <p>The server enforces the plan. A PC with only Antivirus cannot be sent an RMM command.</p>
 <p>Plans live under Fleet, Plans. They are named and reusable: change one and every PC on it follows. A plan sets the modules, the update window, the antivirus schedule, automatic fixes and PC options, and a PC can override any section for itself.</p>
 <p>Five default plans are built in and never change. <b>Customise</b> makes a copy you can edit, with a tab for General, Remote management, Antivirus, EDR and Self management. A tab is greyed out until its module is ticked.</p>
@@ -350,16 +349,16 @@ def release(e, cls=''):
 new = pagehead("What's new", f'The latest release is {html.escape(entries[0]["v"])}. Each one is also on <a href="{REPO}/releases">GitHub</a>.')
 new += '<div class="wrap releases">' + release(entries[0], ' latest') + f'<p class="olderlink">Looking for an earlier version? <a href="archive.html">Browse the archive of all {len(entries)} releases</a>.</p></div>\n'
 side = ''.join(f'<li><a href="#v{html.escape(e["v"])}"><b>{html.escape(e["v"])}</b><span>{html.escape(e["title"])}</span></a></li>' for e in entries)
-archive = '<div class="wrap archhead"><h1>Archive</h1><p>Every Helm release. Pick a version to read what changed in it.</p></div>'
+archive = '<div class="wrap archhead"><h1>Archive</h1><p>Every Helm Cloud release. Pick a version to read what changed in it.</p></div>'
 archive += f'<div class="wrap docgrid archive"><nav class="toc vers" aria-label="Versions"><ul>{side}</ul></nav><div class="archmain">' + ''.join(release(e) for e in entries) + '</div></div>\n'
 
 out = {
- 'index.html': ('Helm: manage every PC from one calm screen', 'Helm is a small agent and a web console you host yourself. Manage Windows PCs, Macs and Linux machines, keep them patched and safe, from a browser or your phone. Free and open source.', home),
- 'features.html': ('Features: Helm', 'Fleet view, one-click fixes, vulnerability checks, an app store, antivirus control and a phone app. See what Helm does.', features),
- 'download.html': ('Download: Helm', 'Download the Helm server for Windows, Raspberry Pi or Linux and add your first PC.', download),
- 'docs.html': ('Docs: Helm', 'Install, sign in, add PCs, update and secure Helm. The essentials in one page.', docs),
- 'whats-new.html': ("What's new: Helm", 'The latest Helm release and what changed in it.', new),
- 'archive.html': ('Archive: Helm', 'Every Helm release and what changed in it, one version at a time.', archive),
+ 'index.html': ('Helm Cloud: manage every PC from one calm screen', 'Helm Cloud is a small agent and a web console you host yourself. Manage Windows PCs, Macs and Linux machines, keep them patched and safe, from a browser or your phone. Free and open source.', home),
+ 'features.html': ('Features: Helm Cloud', 'Fleet view, one-click fixes, vulnerability checks, an app store, antivirus control and a phone app. See what Helm Cloud does.', features),
+ 'download.html': ('Download: Helm Cloud', 'Download the Helm server for Windows, Raspberry Pi or Linux and add your first PC.', download),
+ 'docs.html': ('Docs: Helm Cloud', 'Install, sign in, add PCs, update and secure Helm Cloud. The essentials in one page.', docs),
+ 'whats-new.html': ("What's new: Helm Cloud", 'The latest Helm Cloud release and what changed in it.', new),
+ 'archive.html': ('Archive: Helm Cloud', 'Every Helm Cloud release and what changed in it, one version at a time.', archive),
 }
 for f, (t, d, b) in out.items():
     open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra='<script src="custom.js" defer></script>' if f == 'index.html' else '<script src="archive.js" defer></script>' if f == 'archive.html' else ''))

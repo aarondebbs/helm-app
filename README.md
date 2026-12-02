@@ -1,8 +1,10 @@
-# Helm
+<p align="center"><img src="docs/img/logo.png" width="88" alt="Helm Cloud logo"></p>
+
+# Helm Cloud
 
 [![release](https://github.com/aarondebbs/helm-app/actions/workflows/release.yml/badge.svg)](https://github.com/aarondebbs/helm-app/actions/workflows/release.yml)
 
-Manage PCs from anywhere. One small background agent (Windows, Mac, Linux) plus a web console you host yourself on a
+Manage PCs from anywhere, on a cloud you own. One small background agent (Windows, Mac, Linux) plus a web console you host yourself on a
 Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://aarondebbs.github.io>
 
 * **Agent:** a service that dials *out* to your server, so no inbound ports or firewall changes on the PCs. It only connects the PC;
@@ -48,12 +50,12 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
   network scan and remote install.
 * **Plans:** five default plans plus your own, each with settings per module (RMM, Antivirus, EDR, Self management) and
   per-PC overrides. **Self management** lets the agent update, fix, remove threats and keep the PC healthy on its own.
-* **Antivirus:** Helm drives the engine the OS already has (Microsoft Defender, ClamAV, XProtect), installs it where it is
+* **Antivirus:** Helm Cloud drives the engine the OS already has (Microsoft Defender, ClamAV, XProtect), installs it where it is
   missing and keeps definitions fresh. It ships no signature database of its own.
 * **EDR:** process, network and start-up telemetry with flags for suspicious programs, and network isolation that
   releases itself after a time you choose.
 * **Console:** vulnerability scanner with CVE matching, one-click fixes, alerts by push, e-mail and Telegram, reports,
-  users with roles, daily backups, branding, installable on a phone.
+  users with roles, daily backups, a brand colour, installable on a phone.
 
 ## Install
 

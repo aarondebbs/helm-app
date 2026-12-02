@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Docs: Helm</title>
-<meta name="description" content="Install, sign in, add PCs, update and secure Helm. The essentials in one page.">
-<meta name="theme-color" content="#0a0e13">
+<title>Docs: Helm Cloud</title>
+<meta name="description" content="Install, sign in, add PCs, update and secure Helm Cloud. The essentials in one page.">
+<meta name="theme-color" content="#0b1b2b">
 <link rel="canonical" href="https://aarondebbs.github.io/docs.html">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Docs: Helm">
-<meta property="og:description" content="Install, sign in, add PCs, update and secure Helm. The essentials in one page.">
+<meta property="og:title" content="Docs: Helm Cloud">
+<meta property="og:description" content="Install, sign in, add PCs, update and secure Helm Cloud. The essentials in one page.">
 <meta property="og:image" content="https://aarondebbs.github.io/img/home.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
@@ -21,13 +21,13 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="index.html" aria-label="Helm home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="3"/></svg><span>Helm</span></a>
+    <a class="brand" href="index.html" aria-label="Helm Cloud home"><svg viewBox="-35 -35 70 70" aria-hidden="true"><circle r="6.5" fill="currentColor"/><g transform="rotate(0)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(45)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(90)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(135)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(180)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(225)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></g><g transform="rotate(270)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(315)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g></svg><span>Helm</span></a>
     <nav aria-label="Main"><a href="features.html">Features</a><a href="download.html">Download</a><a href="docs.html" aria-current="page">Docs</a><a href="whats-new.html">What's new</a><a href="https://github.com/aarondebbs/helm-app">GitHub</a></nav>
     <a class="btn small" href="download.html">Download</a>
   </div>
 </header>
 <main id="main">
-<section class="pagehead"><div class="wrap"><h1>Documentation</h1><p class="lead">The essentials for installing, running and updating Helm. The full text is in the <a href="https://github.com/aarondebbs/helm-app#readme">README</a>.</p></div></section>
+<section class="pagehead"><div class="wrap"><h1>Documentation</h1><p class="lead">The essentials for installing, running and updating Helm Cloud. The full text is in the <a href="https://github.com/aarondebbs/helm-app#readme">README</a>.</p></div></section>
 <div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul><li><a href="#overview">How it fits together</a></li><li><a href="#windows">Install the server on Windows</a></li><li><a href="#linux">Install the server on Linux or a Pi</a></li><li><a href="#signin">Signing in</a></li><li><a href="#addpc">Add a PC</a></li><li><a href="#plans">Plans and onboarding</a></li><li><a href="#updates">Updates and rolling back</a></li><li><a href="#backups">Backups</a></li><li><a href="#security">Security</a></li></ul></nav><div class="prose">
 <section id="overview"><h2>How it fits together</h2><p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
 <p>The agent only connects the PC. The console decides what each PC gets: management (RMM), antivirus, EDR, or any mix.</p></section>
@@ -40,12 +40,12 @@
 <p>The server listens on <code>127.0.0.1:8787</code>. To reach it from anywhere over HTTPS, install Tailscale and run <code>tailscale funnel --bg 8787</code>.</p></section>
 <section id="signin"><h2>Signing in</h2><p>You sign in with a password and an authenticator code (or Google, if you set it up). Dangerous actions, such as running a script on many PCs, ask for a fresh code from the last 30 minutes.</p>
 <p>If you forget the password or lose the authenticator, run <code>helm-server reset-password</code> or <code>helm-server reset-2fa</code> on the server. This needs access to the machine itself.</p>
-<div class="docshot"><figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><img loading="lazy" src="img/docs-signin.png" width="1280" height="800" alt="The Helm sign-in page: a headline on the left and the sign-in form on the right."></figure><p class="cap">The sign-in page. Your PCs connect to this server only.</p></div></section>
+<div class="docshot"><figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><img loading="lazy" src="img/docs-signin.png" width="1280" height="800" alt="The Helm Cloud sign-in page: a headline on the left and the sign-in form on the right."></figure><p class="cap">The sign-in page. Your PCs connect to this server only.</p></div></section>
 <section id="addpc"><h2>Add a PC</h2><p>In the console open <b>Download agent</b>, pick Windows, Mac or Linux and create the installer. It is made for one PC, works once and expires after 30 minutes. The page shows the exact command for each system and waits for the PC to appear.</p>
 <p>On Windows the command looks like <code>msiexec /i https://your-server/dl/Helm-Agent.msi /qn SERVER=https://your-server TOKEN=hlm_...</code>, run in an elevated prompt. The token is deleted from the PC after use.</p>
 <p>For remote screen the person at the PC gets an Allow or Deny prompt and a banner while you are connected. At the sign-in screen, or when nobody is signed in, it connects directly. Terminal and file access do not prompt, because they are administrator tools that run as SYSTEM.</p>
 <div class="docshot"><figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><img loading="lazy" src="img/docs-addpc.png" width="1280" height="800" alt="The Download agent page with a choice of Windows, Linux and macOS."></figure><p class="cap">Download agent: pick the system and run the one-PC installer.</p></div></section>
-<section id="plans"><h2>Plans and onboarding</h2><p>When a new PC connects, the console opens its onboarding: choose a plan, a name, a group and tags. Once a plan is saved, Helm sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
+<section id="plans"><h2>Plans and onboarding</h2><p>When a new PC connects, the console opens its onboarding: choose a plan, a name, a group and tags. Once a plan is saved, Helm Cloud sets the PC up by itself: it installs the antivirus engine where needed, makes sure the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions.</p>
 <p>The server enforces the plan. A PC with only Antivirus cannot be sent an RMM command.</p>
 <p>Plans live under Fleet, Plans. They are named and reusable: change one and every PC on it follows. A plan sets the modules, the update window, the antivirus schedule, automatic fixes and PC options, and a PC can override any section for itself.</p>
 <p>Five default plans are built in and never change. <b>Customise</b> makes a copy you can edit, with a tab for General, Remote management, Antivirus, EDR and Self management. A tab is greyed out until its module is ticked.</p>
@@ -68,7 +68,7 @@
 </main>
 <footer class="foot">
   <div class="wrap footbar">
-    <span class="brand small"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="3"/></svg>Helm</span>
+    <span class="brand small"><svg viewBox="-35 -35 70 70" aria-hidden="true"><circle r="6.5" fill="currentColor"/><g transform="rotate(0)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(45)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(90)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(135)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(180)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(225)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></g><g transform="rotate(270)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(315)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g></svg>Helm Cloud</span>
     <span>Free software under the GNU GPL v3.</span>
     <span class="links"><a href="https://github.com/aarondebbs/helm-app">Source</a><a href="https://github.com/aarondebbs/helm-app/releases">Releases</a><a href="docs.html">Docs</a></span>
   </div>

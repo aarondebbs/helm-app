@@ -423,20 +423,24 @@ function themeButton() {
   draw(); return b;
 }
 
-// The console's own logo and name (Settings, Appearance). Falls back to the Helm mark.
+// The console's logo and name: always the Helm Cloud mark.
 function brandMark() {
-  const b = S.brand || {};
-  const mark = b.logo ? h('img', { class: 'brandimg', src: '/api/brand/logo?x=' + (S.brandRev || 0), alt: '' }) : LOGO();
-  return [mark, h('span', null, b.name || 'Helm')];
+  return [LOGO(), h('span', null, 'Helm Cloud')];
 }
 function paintBrand() { S.brandRev = Date.now(); document.querySelectorAll('.sidebar .brand').forEach(n => { clear(n).append(...brandMark()); }); }
 
 // ---------- layout ----------
 const LOGO = () => {
-  const s = svg('svg', { viewBox: '0 0 32 32' });
-  s.append(svg('circle', { cx: 16, cy: 16, r: 13, fill: 'none', stroke: 'currentColor', 'stroke-width': 3 }),
-    svg('circle', { cx: 16, cy: 16, r: 4, fill: 'currentColor' }),
-    svg('path', { d: 'M16 3v6M16 23v6M3 16h6M23 16h6', stroke: 'currentColor', 'stroke-width': 3 }));
+  // The Helm Cloud mark: a hub, eight spokes and eight PC tiles; one tile is hollow (offline).
+  const s = svg('svg', { viewBox: '-35 -35 70 70' });
+  s.append(svg('circle', { r: 6.5, fill: 'currentColor' }));
+  for (let k = 0; k < 8; k++) {
+    const g = svg('g', { transform: 'rotate(' + k * 45 + ')' });
+    g.append(svg('line', { x1: 10, y1: 0, x2: 22, y2: 0, stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: '.55' }),
+      k === 5 ? svg('rect', { x: 24.5, y: -4, width: 8, height: 8, rx: 2.2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, style: '--k:' + k })
+        : svg('rect', { x: 24.5, y: -4, width: 8, height: 8, rx: 2.2, fill: 'currentColor', style: '--k:' + k }));
+    s.append(g);
+  }
   return s;
 };
 
@@ -516,7 +520,7 @@ function shell(active, content) {
       if (key === 'alerts' || key === 'inbox') a.append(badge(key === 'alerts' ? 'alerts' : 'chat'));
       return a;
     })]),
-    h('div', { class: 'sidefoot' }, h('span', null, 'Helm console'), h('a', { id: 'ver', href: '#/whatsnew', title: 'What\'s new', class: 'verlink' }, S.version ? 'v' + S.version : '', unseenVersion() ? h('i', { id: 'verdot', class: 'verdot' }) : null)));
+    h('div', { class: 'sidefoot' }, h('span', null, 'Helm Cloud'), h('a', { id: 'ver', href: '#/whatsnew', title: 'What\'s new', class: 'verlink' }, S.version ? 'v' + S.version : '', unseenVersion() ? h('i', { id: 'verdot', class: 'verdot' }) : null)));
   const bodyEl = h('div', { class: 'container' }, content);
   const tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Main' },
     TABBAR.map(([href, label, ic, key]) => { const a = h('a', { href, class: 'tab' + (active === key ? ' active' : '') }, h('span', { class: 'tico' }, icon(ic), key === 'alerts' || key === 'inbox' ? badge(key === 'alerts' ? 'alerts' : 'chat') : null), h('span', null, label)); return a; }),
@@ -545,7 +549,7 @@ function tileStrip(n, cls) {
 // Shown while the console finds out whether you are already signed in. Never longer than it has to be, never shorter than a blink.
 function showSplash() {
   const el = h('div', { id: 'splash', role: 'status', 'aria-label': 'Loading Helm' },
-    h('div', { class: 'splashin' }, h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm')), tileStrip(20, 'strip-splash')));
+    h('div', { class: 'splashin' }, h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm Cloud')), tileStrip(20, 'strip-splash')));
   document.body.append(el);
   const t0 = performance.now();
   return () => {
@@ -607,7 +611,7 @@ function fleetField(canvas, ticker) {
     for (let i = packets.length - 1; i >= 0; i--) {
       const k = packets[i], n = k.n; k.p += dt / 1.1;
       const e = k.p * k.p * (3 - 2 * k.p), x = n.sx + (hub.x - n.sx) * e, y = n.sy + (hub.y - n.sy) * e;
-      ctx.fillStyle = k.kind === 'patch' ? '#e5b94e' : '#9be8df';
+      ctx.fillStyle = k.kind === 'patch' ? '#e5b94e' : '#f0c262';
       ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill();
       if (k.p >= 1) {
         packets.splice(i, 1); rings.push({ x: hub.x, y: hub.y, r: 4, a: .8, c: '95,208,196' });
@@ -621,9 +625,9 @@ function fleetField(canvas, ticker) {
       ctx.strokeStyle = 'rgba(' + r.c + ',' + r.a + ')'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 7); ctx.stroke();
     }
     alarm = Math.max(0, alarm - dt);
-    ctx.fillStyle = alarm > 0 ? '#e8665a' : '#5fd0c4';
+    ctx.fillStyle = alarm > 0 ? '#e8665a' : '#e3b04b';
     ctx.beginPath(); ctx.arc(hub.x, hub.y, 6, 0, 7); ctx.fill();
-    ctx.strokeStyle = alarm > 0 ? 'rgba(232,102,90,.55)' : 'rgba(95,208,196,.4)'; ctx.beginPath(); ctx.arc(hub.x, hub.y, 11 + Math.sin(t * 2) * 1.2, 0, 7); ctx.stroke();
+    ctx.strokeStyle = alarm > 0 ? 'rgba(232,102,90,.55)' : 'rgba(227,176,75,.4)'; ctx.beginPath(); ctx.arc(hub.x, hub.y, 11 + Math.sin(t * 2) * 1.2, 0, 7); ctx.stroke();
     if (!calm) raf = requestAnimationFrame(frame);
   };
   const ro = new ResizeObserver(layout); ro.observe(canvas); layout();
@@ -656,7 +660,6 @@ function showLogin(msg) {
   const orline = h('div', { class: 'orline hidden' }, h('span', null, 'or'));
   fetch('/api/auth/config').then(r => r.json()).then(c => {
     if (c && c.totp === false) { codeField.classList.add('hidden'); code.required = false; }
-    if (c && c.brand && (c.brand.name || c.brand.logo)) { const bb = $('.loginbrand'); if (bb) { clear(bb); S.brand = c.brand; bb.append(...brandMark()); } }
     if (c && c.version) { const lv = $('.loginver'); if (lv) lv.textContent = 'Helm v' + String(c.version).replace(/^v/, ''); }
     if (c && c.google) { const gl = h('span', null, 'Continue with Google'); gbox.append(h('a', { class: 'gbtn', href: '/api/auth/google/start', onclick: e => { e.currentTarget.classList.add('busy'); gl.textContent = 'Opening Google…'; } }, h('span', { class: 'btnspin dark', 'aria-hidden': 'true' }), GLOGO(), gl)); gbox.classList.remove('hidden'); orline.classList.remove('hidden'); }
   }).catch(() => { /* password sign-in still works */ });
@@ -671,7 +674,7 @@ function showLogin(msg) {
     card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); if (fx) fx.deny();
   };
   const btnText = h('span', null, 'Sign in');
-  btn.textContent = ''; btn.append(h('span', { class: 'btnspin', 'aria-hidden': 'true' }), btnText);
+  btn.textContent = ''; btn.append(h('span', { class: 'btnspin spinner', 'aria-hidden': 'true' }), btnText);
   const welcome = (who) => {
     // The card turns into a short welcome while the console loads: a tick draws itself and a bar fills.
     const page = $('.loginpage');
@@ -706,7 +709,7 @@ function showLogin(msg) {
   clear($('#app')).append(h('div', { class: 'loginpage split' },
     h('aside', { class: 'loginart' },
       h('div', { class: 'loginbg', 'aria-hidden': 'true' }, canvas),
-      h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm')),
+      h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm Cloud')),
       h('div', { class: 'loginpitch' },
         h('h2', null, 'Every PC, one calm screen.'),
         tileStrip(26, 'strip-login')),
@@ -714,7 +717,7 @@ function showLogin(msg) {
     h('div', { class: 'themefloat' }, themeButton()),
     h('main', { class: 'login' },
       h('h1', null, 'Sign in'),
-      h('p', { class: 'tagline' }, 'to continue to your Helm console'),
+      h('p', { class: 'tagline' }, 'to continue to Helm Cloud'),
       card,
       h('p', { class: 'loginver' }))));
   fx = fleetField(canvas, ticker);
@@ -1017,7 +1020,7 @@ function viewEnroll() {
       h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Put the PC in group'), pGroup), h('label', { class: 'field' }, h('span', null, 'Tags'), pTags), h('label', { class: 'field' }, h('span', null, 'Name prefix'), pPrefix)),
       h('label', { class: 'field' }, h('span', null, 'Onboarding'), pApprove), presetBox,
       h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Support contact'), pSupport)),
-      h('p', { class: 'muted small-text', style: { margin: 0 } }, 'The agent on the PC uses the name, logo and colour from Settings > Look > Branding.'),
+      h('p', { class: 'muted small-text', style: { margin: 0 } }, 'The agent on the PC uses the colour from Settings > Look > Brand colour.'),
       h('label', { class: 'row' }, pTray, 'Show the Helm icon in the taskbar on the PC'),
       h('label', { class: 'row' }, pBtn, 'Let the person at the PC press “Request support”')));
   let info = { baseUrl: location.origin, msi: false, releases: {} };
@@ -1248,7 +1251,7 @@ async function viewActivity() {
         case 'backup_restore': return T('', 'Restored a backup', '', 'admin', 'warn', 'bad');
         case 'backup_downloaded': return T('', 'Downloaded a backup', '', 'admin', 'download');
         case 'backup_uploaded': return T('', 'Uploaded a backup', '', 'admin', 'download');
-        case 'server_updated': return T('', 'Updated the Helm server', '', 'admin', 'zap', 'ok');
+        case 'server_updated': return T('', 'Updated the Helm Cloud server', '', 'admin', 'zap', 'ok');
         case 'agents_updated': return T('', 'Updated agents on the PCs', '', 'admin', 'zap', 'ok');
         case 'script_run': return T('', 'Ran a saved script', dev, 'pc', 'zap');
         case 'script_saved': return T('', 'Saved a script', '', 'admin', 'file');

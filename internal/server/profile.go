@@ -34,7 +34,7 @@ func cleanProfile(p *Profile) (*Profile, error) {
 		return nil, errors.New("the name prefix can use letters, digits, - and _ (20 characters)")
 	}
 	if c.Accent != "" && !reAccent.MatchString(c.Accent) {
-		return nil, errors.New("the brand colour must look like #0d7a70")
+		return nil, errors.New("the brand colour must look like #e3b04b")
 	}
 	if err := checkPNGLogo(c.Logo); err != nil {
 		return nil, err
@@ -56,15 +56,15 @@ func cleanProfile(p *Profile) (*Profile, error) {
 	return &c, nil
 }
 
-// configFrame builds the config frame sent to an agent when it connects. The name, logo and colour always come from
-// the console's branding, so the agent on a PC looks like the portal; only tray and support choices are per PC.
+// configFrame builds the config frame sent to an agent when it connects. The colour always comes from
+// the console's brand colour, so the agent on a PC looks like the portal; only tray and support choices are per PC.
 func (s *Server) configFrame(r *http.Request, d Device) proto.Frame {
 	cfg := proto.Config{ShowTray: true, AllowSupport: true}
 	if p := d.Profile; p != nil {
 		cfg.SupportText, cfg.ShowTray, cfg.AllowSupport = p.SupportText, !p.HideTray, !p.NoSupportBtn
 	}
 	br := s.db.settings().Brand
-	cfg.Org, cfg.Accent, cfg.Logo = br.Name, br.Accent, strings.TrimPrefix(br.Logo, logoPrefix)
+	cfg.Accent = br.Accent
 	b, _ := json.Marshal(cfg)
 	return proto.Frame{T: proto.TConfig, Data: b}
 }

@@ -1,17 +1,14 @@
 package server
 
 import (
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"net/http"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 )
 
-// Brand is the name and logo shown in the console itself (sign-in page and menu).
+// Brand holds the console's brand colour. The name and logo fields are no longer used: the console is always Helm Cloud.
 type Brand struct {
 	Name string `json:"name,omitempty"`
 	Logo string `json:"logo,omitempty"` // PNG as a data URL, at most 64 KB
@@ -48,48 +45,15 @@ func (s *Server) handleBrandPut(w http.ResponseWriter, r *http.Request, sess *se
 	if !readJSON(w, r, &req) {
 		return
 	}
-	req.Name = strings.TrimSpace(req.Name)
-	if utf8.RuneCountInString(req.Name) > 40 || strings.ContainsAny(req.Name, "\x00\r\n") {
-		writeErr(w, 400, "the name can be up to 40 characters")
-		return
-	}
-	if err := checkPNGLogo(req.Logo); err != nil {
-		writeErr(w, 400, err.Error())
-		return
-	}
+	// Only the colour can be set: the console is always Helm Cloud, with its own mark.
+	req.Name, req.Logo = "", ""
 	if (req.Accent != "" && !reAccent.MatchString(req.Accent)) || !reAccentKey.MatchString(req.AccentKey) {
 		writeErr(w, 400, "the brand colour is not valid")
 		return
 	}
 	s.db.update(func(d *dbData) { d.Settings.Brand = req })
 	s.pushConfigs(r)
-	writeJSON(w, 200, map[string]any{"name": req.Name, "logo": req.Logo != "", "accent": req.Accent, "accentKey": req.AccentKey})
-}
-
-// handleBrandLogo serves the logo to the sign-in page, which has no session yet.
-func (s *Server) handleBrandLogo(w http.ResponseWriter, r *http.Request) {
-	raw, ok := strings.CutPrefix(s.db.settings().Brand.Logo, logoPrefix)
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-	b, err := base64.StdEncoding.DecodeString(raw)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	sum := sha256.Sum256(b)
-	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
-	w.Header().Set("ETag", etag)
-	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'")
-	w.Header().Set("Cache-Control", "no-cache")
-	if r.Header.Get("If-None-Match") == etag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	_, _ = w.Write(b)
+	writeJSON(w, 200, map[string]any{"accent": req.Accent, "accentKey": req.AccentKey})
 }
 
 var reMakerKey = regexp.MustCompile(`^[a-z0-9][a-z0-9 .+-]{0,29}$`)

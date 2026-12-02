@@ -338,7 +338,7 @@ func (s *Server) notifyCustom(a Alert, event string) {
 		text += "\n" + a.Detail
 	}
 	if rule.Telegram {
-		s.notify("Helm: " + text)
+		s.notify("Helm Cloud: " + text)
 	}
 	if rule.Webhook != "" {
 		s.wg.Add(1)
@@ -511,7 +511,7 @@ func (s *Server) handleAlertRuleTest(w http.ResponseWriter, r *http.Request, ses
 		return
 	}
 	if rule.Telegram {
-		s.notify("Helm: " + text)
+		s.notify("Helm Cloud: " + text)
 	}
 	if rule.Webhook != "" {
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)

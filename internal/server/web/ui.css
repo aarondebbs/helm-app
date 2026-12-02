@@ -126,7 +126,7 @@ button.pc-main:focus-visible { outline-offset: 0; }
 .logincard.shake { animation: shake .35s ease-in-out; }
 .gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; height: 42px; border: 1px solid var(--line3, var(--line2, #c9d0d4)); border-radius: 999px; background: var(--bg); color: var(--text); font-weight: 560; text-decoration: none; transition: background .15s, box-shadow .15s; }
 .gbtn:hover { background: var(--hover, rgba(127,127,127,.08)); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-.gbtn:focus-visible { outline: 2px solid var(--accent, #1a8f86); outline-offset: 2px; }
+.gbtn:focus-visible { outline: 2px solid var(--accent, #e3b04b); outline-offset: 2px; }
 .orline { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--muted); font-size: .85rem; }
 .orline::before, .orline::after { content: ""; flex: 1; height: 1px; background: var(--line2, var(--line)); }
 .loginfoot { margin: 20px 0 0; font-size: .8rem; color: var(--muted); text-align: center; }
@@ -705,24 +705,24 @@ html[data-motion="off"] .stbar { animation: none; }
 .plangrid{align-items:stretch}
 
 /* ---- 1.5: loading screen and sign-in, in the website's look ---- */
-#splash { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #0a0e13; color: #e8eef0; transition: opacity .34s ease; }
+#splash { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #0b1b2b; color: #eaf0f6; transition: opacity .34s ease; }
 #splash.out { opacity: 0; pointer-events: none; }
 .splashin { display: grid; gap: 26px; justify-items: center; }
-.splashin .loginbrand { margin: 0; font-size: 1.5rem; letter-spacing: -.02em; } .splashin .loginbrand svg { width: 34px; height: 34px; color: #5fd0c4; }
+.splashin .loginbrand { margin: 0; font-size: 1.5rem; letter-spacing: -.02em; } .splashin .loginbrand svg { width: 34px; height: 34px; color: #e3b04b; }
 .tilestrip { display: flex; flex-wrap: wrap; gap: 6px; }
-.tilestrip i { width: 18px; height: 18px; border-radius: 5px; background: #17302e; border: 1px solid #1e4a46; opacity: 0; animation: tileOn .45s ease-out forwards; }
+.tilestrip i { width: 18px; height: 18px; border-radius: 5px; background: #14302a; border: 1px solid #1f4d3d; opacity: 0; animation: tileOn .45s ease-out forwards; }
 .tilestrip i.warn { animation: tileOn .45s ease-out forwards, tileWarn 2.4s 1.4s ease-in-out forwards; }
 .strip-splash { max-width: 300px; justify-content: center; } .strip-splash i { width: 12px; height: 12px; border-radius: 4px; }
 @keyframes tileOn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
-@keyframes tileWarn { 0%, 55% { background: #4a3f17; border-color: #8a7222; } 100% { background: #17302e; border-color: #1e4a46; } }
+@keyframes tileWarn { 0%, 55% { background: #4a3317; border-color: #8a5a22; } 100% { background: #14302a; border-color: #1f4d3d; } }
 .loginpage.split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr); min-height: 100vh; background: var(--bg); position: relative; }
-.loginart { position: relative; overflow: hidden; background: #0a0e13; color: #e8eef0; padding: 36px 48px; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid #1d262f; }
+.loginart { position: relative; overflow: hidden; background: #0b1b2b; color: #eaf0f6; padding: 36px 48px; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid #1f3650; }
 .loginart .loginbg { position: absolute; inset: 0; opacity: .55; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 62%); mask-image: linear-gradient(180deg, #000 0%, transparent 62%); }
 .loginart .loginbrand, .loginart .loginpitch, .loginart .loginfoot { position: relative; }
-.loginart .loginbrand { margin: 0; } .loginart .loginbrand svg { color: #5fd0c4; }
+.loginart .loginbrand { margin: 0; } .loginart .loginbrand svg { color: #e3b04b; }
 .loginpitch h2 { font-size: clamp(2.6rem, 5.2vw, 4.6rem); line-height: 1.02; letter-spacing: -.04em; font-weight: 700; margin: 0 0 32px; max-width: 9em; }
 .strip-login { max-width: 420px; } .strip-login i { width: 20px; height: 20px; }
-.loginart .loginfoot { margin: 0; color: #8798a0; text-align: left; max-width: 34em; }
+.loginart .loginfoot { margin: 0; color: #8da2b8; text-align: left; max-width: 34em; }
 .loginpage.split .login { align-self: center; justify-self: center; width: min(400px, calc(100% - 48px)); padding: 40px 0; }
 .loginpage.split .login h1 { font-size: 2rem; letter-spacing: -.03em; font-weight: 700; margin: 0 0 6px; }
 .loginpage.split .tagline { margin: 0 0 26px; color: var(--muted); }
@@ -730,7 +730,7 @@ html[data-motion="off"] .stbar { animation: none; }
 .loginpage.split .themefloat { position: absolute; top: 20px; right: 20px; }
 @media (max-width: 860px) {
   .loginpage.split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .loginart { padding: 24px 24px 28px; gap: 22px; border-right: 0; border-bottom: 1px solid #1d262f; }
+  .loginart { padding: 24px 24px 28px; gap: 22px; border-right: 0; border-bottom: 1px solid #1f3650; }
   .loginpitch h2 { font-size: 2.2rem; margin-bottom: 20px; } .strip-login i { width: 14px; height: 14px; }
   .loginart .loginfoot { display: none; }
   .loginpage.split .login { padding: 28px 0 40px; align-self: start; }
@@ -740,15 +740,15 @@ html[data-motion="off"] .stbar { animation: none; }
 /* lively: tiles keep beating, the headline and form arrive in turn */
 .tilestrip i { animation: tileOn .45s ease-out forwards, tileBeat var(--beat, 3s) ease-in-out infinite; }
 .tilestrip i.warn { animation: tileOn .45s ease-out forwards, tileWarn 7s ease-in-out infinite; }
-@keyframes tileBeat { 0%, 70%, 100% { background: #17302e; border-color: #1e4a46; } 82% { background: #2c6f67; border-color: #5fd0c4; } }
-@keyframes tileWarn { 0%, 40% { background: #4a3f17; border-color: #8a7222; } 55%, 100% { background: #2c6f67; border-color: #5fd0c4; } 70% { background: #17302e; border-color: #1e4a46; } }
+@keyframes tileBeat { 0%, 70%, 100% { background: #14302a; border-color: #1f4d3d; } 82% { background: #2a7a56; border-color: #4cc38a; } }
+@keyframes tileWarn { 0%, 40% { background: #4a3317; border-color: #8a5a22; } 55%, 100% { background: #2a7a56; border-color: #4cc38a; } 70% { background: #14302a; border-color: #1f4d3d; } }
 .loginpitch h2 { animation: riseIn .7s .1s cubic-bezier(.2,.7,.2,1) both; }
 .loginpage.split .login h1, .loginpage.split .tagline { animation: riseIn .6s .25s cubic-bezier(.2,.7,.2,1) both; }
 .loginpage.split .logincard > * { animation: riseIn .6s .4s cubic-bezier(.2,.7,.2,1) both; }
 .loginpage.split .logincard form > :nth-child(2) { animation: riseIn .6s .5s cubic-bezier(.2,.7,.2,1) both; }
 .loginpage.split .logincard form > :nth-child(3), .loginpage.split .logincard form > :nth-child(4) { animation: riseIn .6s .6s cubic-bezier(.2,.7,.2,1) both; }
 .loginpage.split .logincard form .primary { transition: transform .15s ease, box-shadow .15s ease; }
-.loginpage.split .logincard form .primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 22px -8px rgba(95,208,196,.55); }
+.loginpage.split .logincard form .primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 22px -8px rgba(227, 176, 75,.55); }
 @keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tilestrip i, .tilestrip i.warn, .loginpitch h2, .loginpage.split .login h1, .loginpage.split .tagline, .loginpage.split .logincard > *, .loginpage.split .logincard form > * { animation: none !important; opacity: 1; } }
 
@@ -784,3 +784,16 @@ html[data-motion="off"] .stbar { animation: none; }
 
 .loginver { margin: 22px 0 0; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .loginver:empty { display: none; }
+
+/* ---- loading: the Helm Cloud mark, with a light that chases around the ring ---- */
+.spinner { display: inline-block; position: relative; overflow: hidden; width: 24px; height: 24px; margin-right: 6px; vertical-align: -7px; border: 0; border-radius: 0; animation: none; background: color-mix(in srgb, var(--accent) 24%, transparent); -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%22-37%20-37%2074%2074%22%3E%3Ccircle%20r=%227.5%22%20fill=%22%23000%22/%3E%3Cg%20transform=%22rotate%280%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%2845%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%2890%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28135%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28180%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28225%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22none%22%20stroke=%22%23000%22%20stroke-width=%222%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28270%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28315%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%22-37%20-37%2074%2074%22%3E%3Ccircle%20r=%227.5%22%20fill=%22%23000%22/%3E%3Cg%20transform=%22rotate%280%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%2845%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%2890%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28135%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28180%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28225%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22none%22%20stroke=%22%23000%22%20stroke-width=%222%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28270%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3Cg%20transform=%22rotate%28315%29%22%3E%3Cline%20x1=%229%22%20y1=%220%22%20x2=%2223%22%20y2=%220%22%20stroke=%22%23000%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Crect%20x=%2225%22%20y=%22-4.6%22%20width=%229.2%22%20height=%229.2%22%20rx=%222.4%22%20fill=%22%23000%22/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.spinner::before { content: ""; position: absolute; inset: -50%; background: conic-gradient(from 0deg, transparent 0 50%, var(--accent) 100%); animation: spin 1.15s linear infinite; }
+.dloading .spinner, .sessionbar .spinner { width: 44px; height: 44px; margin: 0; vertical-align: middle; }
+.btnspin.spinner { --accent: currentColor; width: 18px; height: 18px; margin: 0; vertical-align: middle; }
+.gbtn.busy .btnspin.spinner { display: inline-block; border: 0; animation: none; }
+@keyframes hlbeat { 0%, 100% { opacity: .3; transform: scale(.85); } 30% { opacity: 1; transform: scale(1.18); } }
+@keyframes hlhub { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+.splashin .loginbrand svg circle { transform-box: fill-box; transform-origin: center; animation: hlhub 1.2s ease-in-out infinite; }
+.splashin .loginbrand svg rect { transform-box: fill-box; transform-origin: center; animation: hlbeat 1.2s ease-in-out infinite; animation-delay: calc(var(--k, 0) * .15s); }
+.splashin .loginbrand svg { width: 44px; height: 44px; }
+@media (prefers-reduced-motion: reduce) { .spinner::before { animation: none; } .splashin .loginbrand svg circle, .splashin .loginbrand svg rect { animation: none; } }

@@ -471,7 +471,7 @@ function tabTerminalPty(body, dev, id) {
     if (!term) {
       term = new window.Terminal({ cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
-        theme: { background: '#0b0f14', foreground: '#d7e0e8', cursor: '#5fd0c4', selectionBackground: '#2a4a52' } });
+        theme: { background: '#0b0f14', foreground: '#d7e0e8', cursor: '#e3b04b', selectionBackground: '#3a5877' } });
       fit = new window.FitAddon.FitAddon(); term.loadAddon(fit);
       term.open(host); fit.fit();
       term.onData(d => send({ t: 'in', d }));

@@ -18,7 +18,7 @@ function appearancePanel() {
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
     const cards = Object.entries(HELM_LOOKS).map(([k, l]) => {
       const A = HELM_ACCENTS[l.accent], d = l.mode === 'dark', v = A[d ? 'd' : 'l'];
-      const prev = h('div', { class: 'lookprev', style: { '--lp-bg': d ? '#0a0e13' : '#f0f4f4', '--lp-panel': d ? '#11171e' : '#ffffff', '--lp-line': d ? '#26313c' : '#c3cdca', '--lp-nav': l.nav === 'paper' ? (d ? '#11171e' : '#ffffff') : '#15211f', '--lp-acc': v[0], '--lp-r': l.shape === 'sharp' ? '1px' : '5px', '--lp-gap': l.density === 'compact' ? '2px' : '4px' } },
+      const prev = h('div', { class: 'lookprev', style: { '--lp-bg': d ? '#0a0e13' : '#f0f4f4', '--lp-panel': d ? '#11171e' : '#ffffff', '--lp-line': d ? '#26313c' : '#c3cdca', '--lp-nav': l.nav === 'paper' ? (d ? '#11171e' : '#ffffff') : '#0b1b2b', '--lp-acc': v[0], '--lp-r': l.shape === 'sharp' ? '1px' : '5px', '--lp-gap': l.density === 'compact' ? '2px' : '4px' } },
         h('i', { class: 'lp-nav' }), h('span', { class: 'lp-body' }, h('b'), h('b'), h('b'), h('b')));
       return h('button', { type: 'button', class: 'lookcard' + (same(cur, l) ? ' on' : ''), 'aria-pressed': String(same(cur, l)), onclick: () => { applyWholeLook(l); draw(); } }, prev, h('b', null, l.name), h('span', { class: 'muted small-text' }, l.note));
     });
@@ -43,35 +43,19 @@ function brandPanel() {
   const box = h('div', { class: 'stack' }, h('span', { class: 'spinner' }));
   (async () => {
     let info; try { info = await api('GET', '/api/info'); } catch (e) { clear(box).append(h('div', { class: 'notice bad' }, e.message)); return; }
-    let logo = null, remove = false; // logo: a new data URL
     let accKey = (info.brand && info.brand.accentKey) || '';
     const accBody = () => ({ accent: accKey && HELM_ACCENTS[accKey] ? HELM_ACCENTS[accKey].l[0] : '', accentKey: accKey });
     const sw = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Brand colour' });
     const drawSw = () => clear(sw).append(...Object.entries(HELM_ACCENTS).map(([k, a]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === accKey), 'aria-label': a.name, title: a.name, class: 'swatch' + (k === accKey ? ' on' : ''), style: { '--sw': a.l[0] }, onclick: () => { accKey = accKey === k ? '' : k; drawSw(); } })));
     drawSw();
-    const name = h('input', { type: 'text', maxLength: 40, value: (info.brand && info.brand.name) || '', placeholder: 'e.g. Acme IT' });
-    const file = h('input', { type: 'file', accept: 'image/png' });
-    const cur = h('img', { class: 'brandprev' + (info.brand && info.brand.logo ? '' : ' hidden'), alt: 'Current logo', src: '/api/brand/logo?x=' + Date.now() });
-    file.addEventListener('change', () => {
-      const f = file.files[0]; if (!f) return;
-      if (f.type !== 'image/png' || f.size > 64 * 1024) { toast('Use a PNG of at most 64 KB', 'bad'); file.value = ''; return; }
-      const rd = new FileReader(); rd.onload = () => { logo = String(rd.result); remove = false; cur.src = logo; cur.classList.remove('hidden'); }; rd.readAsDataURL(f);
-    });
     clear(box).append(
-      h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Shown on the sign-in page and at the top of the menu for everyone who uses this console.'),
-      h('label', { class: 'field' }, h('span', null, 'Name'), name),
-      h('div', { class: 'field' }, h('span', null, 'Brand colour'), sw, h('span', { class: 'hint' }, 'The default accent of this console and the colour of the Helm agent on every PC. Each person can still pick their own accent for their screen. Select the chosen colour again to go back to the default.')),
-      h('label', { class: 'field' }, h('span', null, 'Logo (PNG, up to 64 KB, a square or wide image on a transparent background works best)'), h('span', { class: 'row' }, file, cur)),
+      h('div', { class: 'field' }, h('span', null, 'Brand colour'), sw, h('span', { class: 'hint' }, 'The default accent of this console and the colour of the Helm agent on every PC. Each person can still pick their own accent for themselves under Theme.')),
       h('div', { class: 'row' },
-        actionButton('Save branding', async () => {
-          const keep = info.brand && info.brand.logo && !logo && !remove;
-          let body = { name: name.value.trim(), logo: logo || '', ...accBody() };
-          if (keep) { const r = await fetch('/api/brand/logo'); const b = await r.blob(); body.logo = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(String(rd.result)); rd.readAsDataURL(b); }); }
-          const r = await api('PUT', '/api/brand', body); S.brand = r; window.HELM_BRAND_ACCENT = r.accentKey || ''; helmApplyLook(); toast('Branding saved', 'ok'); paintBrand();
-        }, 'primary'),
-        info.brand && info.brand.logo ? h('button', { type: 'button', onclick: async () => { await api('PUT', '/api/brand', { name: name.value.trim(), logo: '', ...accBody() }); S.brand = { name: name.value.trim(), logo: false, ...accBody() }; cur.classList.add('hidden'); toast('Logo removed', 'ok'); paintBrand(); } }, 'Remove logo') : null));
+        actionButton('Save colour', async () => {
+          const r = await api('PUT', '/api/brand', accBody()); S.brand = r; window.HELM_BRAND_ACCENT = r.accentKey || ''; helmApplyLook(); toast('Brand colour saved', 'ok');
+        }, 'primary')));
   })();
-  return panel('Branding', 'Name, logo and colour for the console and the agents', null, box);
+  return panel('Brand colour', 'The colour of the console and of the agents', null, box);
 }
 
 // ---------- Google sign-in ----------
@@ -564,7 +548,7 @@ async function viewSettings() {
     const hero = h('div', { class: 'updhero ' + state },
       h('div', { class: 'updmark' }, brandMark()[0]),
       h('div', { class: 'updmain' },
-        h('div', { class: 'updtitle' }, h('b', null, 'Helm'), h('span', { class: 'updver' }, 'Version ' + (u.current || S.version || '…'))),
+        h('div', { class: 'updtitle' }, h('b', null, 'Helm Cloud'), h('span', { class: 'updver' }, 'Version ' + (u.current || S.version || '…'))),
         h('div', { class: 'updstate' }, h('span', { class: 'sdot ' + (state === 'ok' ? 'ok' : state === 'err' ? 'bad' : 'wait') }), h('b', null, headline)), h('div', { class: 'updago muted' }, checked)),
       h('div', { class: 'updacts' },
         u.canApply && u.serverNewer ? actionButton('Update to ' + u.latest, async () => {
@@ -696,10 +680,10 @@ async function viewSettings() {
     grid.querySelectorAll('.panel').forEach(p => { const t = p.querySelector('h3'); if (t) by[t.textContent] = p; });
     by['Google sign-in'] = googlePanel();
     by['Theme'] = appearancePanel();
-    if (S.role !== 'viewer') { by['Branding'] = brandPanel(); by['Maker logos'] = makerLogosPanel(); }
+    if (S.role !== 'viewer') { by['Brand colour'] = brandPanel(); by['Maker logos'] = makerLogosPanel(); }
     by['Patch window'] = patchWindowPanel();
     by['Phone notifications'] = pushPanel();
-    const groups = [['look', 'Look', 'Theme, density, branding', ['Theme', 'Branding', 'Maker logos']],
+    const groups = [['look', 'Look', 'Theme, density, brand colour', ['Theme', 'Brand colour', 'Maker logos']],
       ['updates', 'Updates', 'Versions and patching', ['Updates', 'Patch window']],
       ['alerts', 'Alerts', 'Rules, thresholds, phone, Telegram, e-mail', ['Alert rules', 'Thresholds', 'Phone notifications', 'Telegram notifications', 'E-mail notifications']],
       ['scanning', 'Scanning', 'Vulnerability database', ['Vulnerability scanning']],

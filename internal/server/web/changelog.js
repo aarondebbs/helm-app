@@ -1,6 +1,15 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.0.1', date: '2026-12-02', title: 'Helm Cloud', new: [
+    'A new name and look: Helm Cloud, with a new logo (a hub with a ring of PCs) and a navy and brass colour scheme.',
+    'New app icons for the phone app, the browser tab and the icon in each PC\u2019s notification area.',
+  ], better: [
+    'Brass is the new default accent. Teal and the other accents are still in Appearance.',
+    'Warnings are now orange, so they never look like the brass accent.',
+    'Loading indicators now use the new mark, with a light that chases around the ring.',
+    'The console is always Helm Cloud: the custom name and logo option is gone. The brand colour stays.',
+  ] },
   { v: '2.0.0', date: '2026-12-02', title: 'First release', new: [
     'Manage every Windows PC, Mac and Linux machine from one console you host yourself, from a browser or your phone.',
     'Remote management: live vitals, remote screen, terminal (a real one on Linux), files, processes, services, event logs, chat with the person at the PC, power actions, Wake-on-LAN, scripts and schedules.',

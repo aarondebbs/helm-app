@@ -273,7 +273,7 @@ function tabPlan(body, dev, id) {
     const sup = h('input', { type: 'text', maxLength: 200, value: pr.supportText || '', placeholder: 'e.g. IT desk: it@example.com, ext 4400' });
     const tray = h('input', { type: 'checkbox', checked: !pr.hideTray }), btn = h('input', { type: 'checkbox', checked: !pr.noSupportBtn });
     body.append(h('div', { class: 'panel stack' }, h('h3', { style: { margin: 0 } }, 'Agent settings'),
-      h('p', { class: 'muted', style: { margin: 0 } }, 'The settings you can also choose in the installer. The name, logo and colour come from Settings > Look > Branding. Changes reach this PC right away when it is online, or when it next connects.'),
+      h('p', { class: 'muted', style: { margin: 0 } }, 'The settings you can also choose in the installer. The colour comes from Settings > Look > Brand colour. Changes reach this PC right away when it is online, or when it next connects.'),
       h('label', { class: 'field' }, h('span', null, 'Support contact'), sup, h('span', { class: 'hint' }, 'Shown in the tray menu and flyout on the PC.')),
       h('label', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } }, tray, h('span', null, h('b', null, 'Show the Helm icon in the tray'), h('span', { class: 'muted' }, '  The icon next to the clock, with the connection status and the support contact.'))),
       h('label', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } }, btn, h('span', null, h('b', null, 'Show the Request support button'), h('span', { class: 'muted' }, '  Lets the person at the PC ask you for help from the tray.'))),
