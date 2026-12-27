@@ -3,7 +3,6 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -26,6 +25,10 @@ import (
 // WebSocket; the service relays frames to the server.
 
 var (
+	procGetLastInputInfo    = user32.NewProc("GetLastInputInfo")
+	procFindWindow          = user32.NewProc("FindWindowW")
+	procPostMessage         = user32.NewProc("PostMessageW")
+	procGetTickCount        = kernel32.NewProc("GetTickCount")
 	procOpenInputDesktop    = user32.NewProc("OpenInputDesktop")
 	procSetThreadDesktop    = user32.NewProc("SetThreadDesktop")
 	procCloseDesktop        = user32.NewProc("CloseDesktop")
@@ -99,9 +102,19 @@ func RunHelper(args []string) int {
 
 	// --- consent ---
 	present := userPresentOnDesktop()
-	need := *consent == ConsentAlwaysPrompt || (*consent == ConsentPromptIfPresent && present)
+	need := *consent == ConsentAlwaysPrompt || (*consent == ConsentPromptIfPresent && present && idleTime() < idleAfter)
+	sig := readSignals(c)
+	banner := bannerText
+	if !need && present && *consent == ConsentPromptIfPresent {
+		banner = bannerUnasked
+	}
 	if need {
-		if !askConsent(60 * time.Second) {
+		_ = sendJSON(c, map[string]any{"t": "asking"})
+		ok, skipped := askConsent(60*time.Second, sig)
+		if skipped {
+			banner = bannerUnasked
+		}
+		if !ok {
 			_ = sendJSON(c, map[string]any{"t": "consent", "ok": false, "msg": "the person at the PC declined or did not answer the request"})
 			time.Sleep(300 * time.Millisecond)
 			return 0
@@ -110,19 +123,14 @@ func RunHelper(args []string) int {
 	_ = sendJSON(c, map[string]any{"t": "consent", "ok": true})
 
 	// --- wait for start ---
-	c.SetIdleTimeout(60 * time.Second)
-	for {
-		op, msg, err := c.ReadMessage()
-		if err != nil {
-			return 0
-		}
-		if op == ws.OpText && bytes.Contains(msg, []byte(`"start"`)) {
-			break
-		}
+	select {
+	case <-sig.start:
+	case <-sig.gone:
+		return 0
 	}
 	c.SetIdleTimeout(0)
 
-	go runBanner(func() { // clicking the banner ends the session
+	go runBanner(banner, func() { // clicking the banner ends the session
 		c.Close(ws.CloseNormal, "ended by the person at the PC")
 		os.Exit(0)
 	})
@@ -193,7 +201,20 @@ func userPresentOnDesktop() bool {
 	return name == "Default"
 }
 
-func askConsent(timeout time.Duration) bool {
+// idleTime is how long nobody has touched the mouse or keyboard of this session.
+func idleTime() time.Duration {
+	info := struct{ Size, Time uint32 }{Size: 8}
+	if r, _, _ := procGetLastInputInfo.Call(uintptr(unsafe.Pointer(&info))); r == 0 {
+		return 0 // unknown counts as in use
+	}
+	now, _, _ := procGetTickCount.Call()
+	return time.Duration(uint32(now)-info.Time) * time.Millisecond // both wrap around after 49 days, their difference does not
+}
+
+const consentTitle = "Remote access request"
+
+// askConsent asks the person at the PC. It ends early when the administrator connects without waiting (skipped) or gives up.
+func askConsent(timeout time.Duration, sig helperSignals) (ok, skipped bool) {
 	host, _ := os.Hostname()
 	text := "Your administrator wants to view and control this PC (" + host + ") using Helm.\n\nAllow this remote session?\n\n" +
 		"A banner stays visible at the top of the screen during the session. Click it at any time to end the session."
@@ -202,15 +223,35 @@ func askConsent(timeout time.Duration) bool {
 		runtime.LockOSThread()
 		const flags = 0x4 | 0x20 | 0x1000 | 0x10000 | 0x40000 // YESNO | ICONQUESTION | SYSTEMMODAL | SETFOREGROUND | TOPMOST
 		t, _ := syscall.UTF16PtrFromString(text)
-		c, _ := syscall.UTF16PtrFromString("Remote access request")
+		c, _ := syscall.UTF16PtrFromString(consentTitle)
 		r, _, _ := procMessageBox.Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)), flags)
 		res <- r == 6 // IDYES
 	}()
 	select {
-	case ok := <-res:
-		return ok
+	case ok = <-res:
+		return ok, false
+	case <-sig.now:
+		closeConsent(res)
+		return true, true
+	case <-sig.gone:
 	case <-time.After(timeout):
-		return false
+	}
+	return false, false
+}
+
+// closeConsent takes the question off the screen. It is a Yes/No box, which has no close button, so it is answered with No.
+func closeConsent(res <-chan bool) {
+	t, _ := syscall.UTF16PtrFromString(consentTitle)
+	for i := 0; i < 20; i++ { // it may be about to appear
+		if h, _, _ := procFindWindow.Call(0, uintptr(unsafe.Pointer(t))); h != 0 {
+			const wmCommand, idNo = 0x0111, 7
+			procPostMessage.Call(h, wmCommand, idNo, 0)
+		}
+		select {
+		case <-res:
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
 	}
 }
 
@@ -252,14 +293,17 @@ type paintStruct struct {
 	Reserved [32]byte
 }
 
-const bannerText = "Helm: remote session active. Click here to end it."
+const (
+	bannerText    = "Helm: remote session active. Click here to end it."
+	bannerUnasked = "Helm: an administrator is connected. Click here to end it."
+)
 
-func runBanner(onClick func()) {
+func runBanner(message string, onClick func()) {
 	defer func() { _ = recover() }() // the banner must never take the session down
 	runtime.LockOSThread()
 	hInst, _, _ := procGetModuleHandle.Call(0)
 	className, _ := syscall.UTF16PtrFromString("HelmBanner")
-	text, _ := syscall.UTF16PtrFromString(bannerText)
+	text, _ := syscall.UTF16PtrFromString(message)
 	brush, _, _ := procCreateSolidBrush.Call(uintptr(0x2020B4)) // COLORREF 0x00BBGGRR -> red-ish
 	cursor, _, _ := procLoadCursor.Call(0, uintptr(32649))      // IDC_HAND
 

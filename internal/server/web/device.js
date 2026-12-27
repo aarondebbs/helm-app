@@ -571,7 +571,7 @@ function tabScreen(body, dev, id) {
   if (!needOnline(dev, body)) return;
   const canvas = h('canvas', { tabIndex: 0, width: 640, height: 360 });
   const box = h('div', { class: 'screenbox' }, canvas);
-  const status = h('div', { class: 'notice' }, 'Not connected. When someone is signed in at the PC they are asked to allow the session first; at the sign-in screen it connects directly.');
+  const status = h('div', { class: 'notice' }, 'Not connected. If someone is using the PC they are asked to allow the session first. At the sign-in screen, or when nobody has touched the PC for 5 minutes, it connects directly.');
   const ctx = canvas.getContext('2d', { alpha: false });
   let ws = null, chain = Promise.resolve(), viewOnly = false, live = false, lastMove = 0, lastRepair = -5000;
   // live numbers for the stats line: frames and bytes per second, and how long the picture takes to answer an action
@@ -608,22 +608,62 @@ function tabScreen(body, dev, id) {
     catch (e) { toast('Your browser did not allow reading the clipboard', 'bad'); }
   };
 
-  // The native Helm Viewer app: it gets a one-time ticket through a helm:// link, so nothing secret is typed or saved.
-  const openViewer = actionButton('Open in Helm Viewer', async () => {
+  // Nobody answers at the PC: connect anyway. The server asks for a fresh code, logs it, and the PC shows a notice.
+  const connectNow = () => actionButton('Connect now', async () => { await api('POST', `/api/devices/${id}/connect-now`, {}); }, 'primary small');
+  const askingNote = now => [h('span', { class: 'spinner' }), ' Asking the person at the PC to allow this. They have a minute to answer. ',
+    now ? h('span', { class: 'asknow' }, connectNow(), h('span', { class: 'muted small-text' }, ' does not wait for an answer. The PC shows that you are connected, and the activity log keeps it.'))
+      : h('span', { class: 'muted small-text' }, dev.hello.consentMode === 'always_prompt' ? 'This PC is set to always ask.' : '')];
+
+  // The native Helm Viewer app: it gets a one-time ticket through a helm:// link, so nothing secret is typed or saved. A browser
+  // does not say whether the app opened, but the server knows when the ticket is used, so this page follows that.
+  const vtitle = h('h3', { style: { margin: 0 } }), vtext = h('div', { class: 'stack', style: { gap: '10px' } }), vbtns = h('div', { class: 'row' });
+  let follow = 0;
+  onLeave(() => { follow = 0; });
+  const show = (title, text, btns) => { vtitle.textContent = title; clear(vtext).append(...[].concat(text).map(t => typeof t === 'string' ? h('p', { class: 'muted', style: { margin: 0 } }, t) : t)); clear(vbtns).append(...(btns || [])); };
+  const again = (label, cls) => actionButton(label, () => launch(), cls || 'primary');
+  const useBrowser = () => h('button', { type: 'button', onclick: () => { follow = 0; mode('browser', false); } }, 'Use the browser this time');
+  const launch = async () => {
     await ensureStepUp();
     const r = await api('POST', '/api/viewer-ticket', { device: id, viewOnly: vo.checked });
-    const href = 'helm://viewer?server=' + encodeURIComponent(location.origin) + '&ticket=' + encodeURIComponent(r.ticket) + '&name=' + encodeURIComponent(dev.name) + (vo.checked ? '&viewonly=1' : '');
-    // Browsers only hand a helm:// link to another program when a person clicked it, and some block it silently when the
-    // click came a moment earlier. So the link is tried once automatically, and shown as a real link to click as well.
+    const light = document.documentElement.dataset.theme === 'light', acc = HELM_ACCENTS[helmLook().accent][light ? 'l' : 'd']; // its window wears the console's colours
+    const href = 'helm://viewer?server=' + encodeURIComponent(location.origin) + '&ticket=' + encodeURIComponent(r.ticket) + '&name=' + encodeURIComponent(dev.name) + (vo.checked ? '&viewonly=1' : '') + '&mode=' + (light ? 'light' : 'dark') + '&accent=' + acc[0].slice(1) + '&ink=' + acc[3].slice(1);
+    const run = ++launches; follow = run;
+    show('Opening Helm Viewer…', 'If your browser asks, allow it to open Helm Viewer. Tick \u201cAlways allow\u201d and it opens straight away next time.', [useBrowser()]);
     const a = h('a', { href, style: { display: 'none' } }); document.body.append(a); a.click(); a.remove();
-    status.className = 'notice';
-    clear(status).append('Opening Helm Viewer… If nothing opened, ', h('a', { href, class: 'btn small primary' }, 'Open Helm Viewer'), ' ',
-      h('button', { type: 'button', class: 'small', onclick: async () => { try { await navigator.clipboard.writeText(href); toast('Link copied. Paste it in the Windows Run box (Win+R).', 'ok'); } catch (e) { toast('Your browser did not allow copying', 'bad'); } } }, 'Copy link'),
-      h('div', { class: 'muted small-text', style: { marginTop: '6px' } }, 'The link works for 30 seconds. Still nothing? Press Win+R, type helm://test and press Enter: a message from Helm Viewer means it is installed and your browser is blocking the link (allow it in the browser prompt, or in the site settings under "Insecure content / Protocol handlers"). No message means the installer did not register it, so run the installer again.'));
-  });
+    const t0 = performance.now(); let last = '', missed = false, coded = false;
+    while (follow === run) {
+      await new Promise(ok => setTimeout(ok, last === 'connected' ? 2500 : 600));
+      if (follow !== run) return;
+      let v; try { v = (await rawFetch('GET', '/api/viewer-ticket/' + r.ticket)).data; } catch (e) { continue; }
+      if (!v) return;
+      if (!v.state) {
+        if (missed || performance.now() - t0 < 7000) continue;
+        missed = true;
+        show('Helm Viewer did not open', ['Either your browser is still waiting for your permission, or Helm Viewer is not installed on this computer.',
+          h('div', null, 'If Windows said \u201cApplication not found\u201d, install it again. That also repairs the link the console uses.')],
+        [again('Try again'), onWindows ? h('a', { class: 'btn', href: '/dl/Helm-Viewer-Setup.msi', download: 'Helm-Viewer-Setup.msi' }, 'Install Helm Viewer') : null, useBrowser()].filter(Boolean));
+        continue;
+      }
+      if (v.state === 'asking' && v.code && !coded) { // Connect now was pressed in Helm Viewer: the code is entered here
+        coded = true;
+        try { await api('POST', `/api/devices/${id}/connect-now`, {}); } catch (e) { if (e.message !== 'cancelled') toast(e.message, 'bad'); }
+        continue;
+      }
+      if (v.state === last) continue;
+      last = v.state;
+      if (v.state === 'opening') show('Helm Viewer is open', h('p', { class: 'muted', style: { margin: 0 } }, h('span', { class: 'spinner' }), ' Contacting the PC…'));
+      else if (v.state === 'asking') show('Waiting for the person at the PC', h('div', null, askingNote(v.now)));
+      else if (v.state === 'connected') show('Connected in Helm Viewer', 'The remote screen is in its own window. You can close this tab.');
+      else {
+        show(v.state === 'refused' ? 'Could not connect' : 'The session has ended', v.msg ? cap(v.msg) : 'Open it again whenever you need it.', [again('Open again'), useBrowser()]);
+        return;
+      }
+    }
+  };
+  let launches = 0;
   const viewerLink = h('span', null, h('a', { href: '/dl/Helm-Viewer-Setup.msi', download: 'Helm-Viewer-Setup.msi' }, 'Download the installer'), h('span', { class: 'muted' }, ' (Start menu entry, removable from Settings > Apps) or '), h('a', { href: '/dl/Helm-Viewer.exe', download: 'Helm-Viewer.exe' }, 'the portable app'), '.');
   const connect = actionButton('Connect', async () => {
-    stop(); status.className = 'notice'; status.textContent = 'Connecting… waiting for permission on the PC if someone is signed in.';
+    stop(); status.className = 'notice'; status.textContent = 'Connecting…';
     await ensureStepUp();
     viewOnly = vo.checked;
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=screen&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}` + (viewOnly ? '&viewOnly=1' : '');
@@ -640,6 +680,7 @@ function tabScreen(body, dev, id) {
         else if (m.t === 'fr') { chain = chain.then(() => { st.frames++; if (st.acted) { const d = performance.now() - st.acted; st.resp = st.resp ? st.resp * .7 + d * .3 : d; st.acted = 0; } send({ t: 'ack', n: m.n }); }); }
         else if (m.t === 'monitors') { showMonitors(m); }
         else if (m.t === 'clip') { clipFromPC(m); }
+        else if (m.t === 'asking') { clear(status).append(...askingNote(m.now)); }
         else if (m.t === 'status') { status.textContent = m.msg; }
         else if (m.t === 'error' || (m.t === 'consent' && m.ok === false)) { status.className = 'notice bad'; status.textContent = m.msg || 'Refused'; }
         return;
@@ -701,8 +742,22 @@ function tabScreen(body, dev, id) {
   const key = t => e => { e.preventDefault(); send({ t, code: e.code, key: e.key, c: e.ctrlKey, a: e.altKey, m: e.metaKey }); };
   canvas.addEventListener('keydown', key('kd')); canvas.addEventListener('keyup', key('ku'));
 
-  body.append(h('div', { class: 'panel stack' },
-    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => stop(), 'small'), openViewer, h('label', null, vo, ' View only'), h('label', { title: 'When this computer and the PC can reach each other, the picture goes straight between them. Otherwise it goes over your Helm server as usual.' }, dr, ' Direct when possible'), q, fps, scale, mon,
+  // Where the remote screen opens on this computer. Helm Viewer is an app for Windows and Macs; elsewhere there is only the browser.
+  const onWindows = /Windows NT/.test(navigator.userAgent), hasViewer = onWindows || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2);
+  const where = h('select', { 'aria-label': 'Open the remote screen in' }, [['viewer', 'Helm Viewer'], ['browser', 'This browser']].map(([v, l]) => h('option', { value: v }, l)));
+  where.addEventListener('change', () => { store.set('screenApp', where.value); mode(where.value, true); });
+  const voRow = h('label', null, vo, ' View only');
+  const viewerPart = h('div', { class: 'viewerpart stack' }, vtitle, vtext, vbtns), webPart = h('div', { class: 'stack' }), webBar = h('span', { class: 'hidden' });
+  function mode(m, go) {
+    where.value = m;
+    viewerPart.classList.toggle('hidden', m !== 'viewer'); webPart.classList.toggle('hidden', m === 'viewer');
+    if (m !== 'viewer') { follow = 0; return; }
+    stop(); show('Helm Viewer', 'The remote screen opens in its own window, with full screen, the Windows key and Alt+Tab.', [again('Open Helm Viewer')]);
+    if (go) launch().catch(e => { if (e.message !== 'cancelled') show('Could not open Helm Viewer', e.message || 'Unknown error', [again('Try again'), useBrowser()]); });
+  }
+  body.append(h('div', { class: 'panel stack' }, h('div', { class: 'row' }, hasViewer ? h('label', { class: 'row tight' }, 'Opens in', where) : null, voRow), viewerPart, webPart));
+  webPart.append(
+    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => stop(), 'small'), h('label', { title: 'When this computer and the PC can reach each other, the picture goes straight between them. Otherwise it goes over your Helm server as usual.' }, dr, ' Direct when possible'), q, fps, scale, mon,
       h('button', { class: 'small', onclick: () => send({ t: 'cad' }) }, 'Ctrl+Alt+Del'),
       h('button', { class: 'small', onclick: () => send({ t: 'refresh' }) }, 'Refresh'),
       h('button', { class: 'small', onclick: sendClip }, 'Send my clipboard'),

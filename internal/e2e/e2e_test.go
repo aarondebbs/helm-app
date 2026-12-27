@@ -42,6 +42,7 @@ type env struct {
 	csrf    string
 	secret  string
 	cookie  string
+	consent string // how the PCs of this test ask before a remote screen; empty for the usual way
 }
 
 func newEnv(t *testing.T) *env {
@@ -106,7 +107,7 @@ func (e *env) login() {
 func (e *env) startAgent(t *testing.T, token string) (context.CancelFunc, string) {
 	t.Helper()
 	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.1.0",
-		AllowInsecure: true, ConsentMode: agent.ConsentPromptIfPresent, UpdatePubKey: e.pub},
+		AllowInsecure: true, ConsentMode: e.consent, UpdatePubKey: e.pub},
 		log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)

@@ -60,14 +60,15 @@ func (s *Server) handleUIChannel(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, "device is offline or not approved")
 		return
 	}
-	s.serveChannel(w, withActor(r, sess.User), sess, kind, device, q.Get("viewOnly") == "1", q.Get("shell"))
+	s.serveChannel(w, withActor(r, sess.User), sess, kind, device, q.Get("viewOnly") == "1", q.Get("shell"), nil)
 }
 
 // serveChannel pairs an operator's WebSocket (the browser, or the native viewer after a ticket check) with an agent data
 // channel and relays between them until either side ends.
-func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *session, kind, device string, viewOnly bool, shell string) {
+func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *session, kind, device string, viewOnly bool, shell string, tk *viewerTicket) {
 	key := device + "/" + kind
 	if _, busy := activeSessions.LoadOrStore(key, struct{}{}); busy {
+		tk.note("refused", "Another "+kind+" session is open on this PC. Close it first.", false)
 		writeErr(w, 409, "a "+kind+" session is already open for this device")
 		return
 	}
@@ -95,9 +96,75 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 	if kind == proto.KindTerminal {
 		args.Shell = shell
 	}
-	sendStatus(c, "status", "contacting the PC (waiting for permission if someone is using it)…")
-	ac, err := s.hub.openChannel(device, kind, args, 80*time.Second)
+	// The operator's side is read from the start, so that a closed tab or window ends the wait as well.
+	in := make(chan []byte, 64) // what arrives before the PC has answered waits here
+	left := make(chan struct{})
+	gone := make(chan struct{}) // the operator closed the session, or was signed out
+	over := make(chan struct{}) // this function has returned
+	defer close(over)
+	go func() {
+		defer close(left)
+		for {
+			op, d, err := c.ReadMessage()
+			if err != nil {
+				return
+			}
+			if op != ws.OpText {
+				continue
+			}
+			if string(d) == `{"t":"now"}` { // Connect now, pressed in Helm Viewer
+				if _, err := s.connectNow(r, sess, device); errors.Is(err, errNeedCode) {
+					tk.needCode()
+					_ = c.WriteMessage(ws.OpText, []byte(`{"t":"needcode"}`))
+				}
+				continue
+			}
+			select {
+			case in <- d:
+			case <-over:
+				return
+			}
+		}
+	}()
+	go func() {
+		defer close(gone)
+		select {
+		case <-left:
+		case <-out:
+		case <-over:
+		}
+	}()
+	tk.note("opening", "", false)
+	sendStatus(c, "status", "Contacting the PC…")
+	wt := &waiting{sess: sess, now: make(chan struct{})}
+	unasked := ""
+	ac, err := s.hub.openChannelWith(device, kind, args, 95*time.Second, opener{gaveUp: gone, now: wt.now, asking: func(mayskip bool) {
+		wt.mayskip.Store(mayskip)
+		waitingFor.Store(device, wt)
+		tk.note("asking", "", mayskip)
+		msg := "Asking the person at the PC to allow this…"
+		sendStatus(c, "status", msg)
+		b, _ := json.Marshal(map[string]any{"t": "asking", "now": mayskip})
+		_ = c.WriteMessage(ws.OpText, b)
+	}})
+	waitingFor.CompareAndDelete(device, wt)
+	if wt.used.Load() {
+		unasked = " connected without waiting for an answer"
+	}
+	if errors.Is(err, errGaveUp) {
+		select {
+		case <-out:
+			sendStatus(c, "error", signedOutMsg)
+			tk.note("ended", signedOutMsg, false)
+		default:
+			tk.note("ended", "", false)
+		}
+		s.record(r, kind+"_refused", device, err.Error())
+		s.sessionRefused(r, device, kind, err.Error())
+		return
+	}
 	if err != nil {
+		tk.note("refused", err.Error(), false)
 		s.record(r, kind+"_refused", device, err.Error())
 		s.sessionRefused(r, device, kind, err.Error())
 		sendStatus(c, "error", err.Error())
@@ -116,7 +183,9 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 	// dropped the whole session on those, so allow what the agent is allowed to send.
 	ac.SetReadLimit(32 << 20)
 	started := time.Now()
-	s.record(r, kind+"_start", device, fmt.Sprintf("viewOnly=%v", viewOnly))
+	s.record(r, kind+"_start", device, fmt.Sprintf("viewOnly=%v", viewOnly)+unasked)
+	tk.note("connected", "", false)
+	defer tk.note("ended", "", false)
 	recID := s.sessionStart(r, device, kind, viewOnly)
 	defer func() {
 		why := ""
@@ -155,12 +224,11 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 	go func() { // browser -> agent
 		defer func() { done <- "" }()
 		for {
-			op, d, err := c.ReadMessage()
-			if err != nil {
+			var d []byte
+			select {
+			case d = <-in:
+			case <-left:
 				return
-			}
-			if op != ws.OpText {
-				continue
 			}
 			if kind == proto.KindScreen && viewOnly && !viewOnlyAllowed(d) {
 				continue
@@ -173,6 +241,7 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 	// Tell the person why it ended when the PC's side did; otherwise the viewer only sees a bare "closed (1000)".
 	why := <-done
 	ac.Close(ws.CloseNormal, "") // first, so nothing more reaches the PC however slow the operator's side is
+	tk.note("ended", why, false)
 	if why != "" {
 		sendStatus(c, "error", why)
 	}

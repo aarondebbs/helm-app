@@ -82,6 +82,8 @@ type Agent struct {
 	cmdSem   chan struct{}
 	updMu    sync.Mutex // serialises Windows Update / winget / self-update operations
 	screenMu sync.Mutex // one screen session at a time
+
+	opening sync.Map // sid -> *opening: screen sessions that have not started yet
 }
 
 // New creates an agent.
@@ -347,6 +349,10 @@ func (a *Agent) session(ctx context.Context) error {
 			a.runCommand(ctx, f)
 		case proto.TOpen:
 			go a.handleOpen(ctx, f)
+		case proto.TOpenNow, proto.TOpenStop:
+			if o, ok := a.opening.Load(f.SID); ok {
+				o.(*opening).tell(f.T)
+			}
 		}
 	}
 }

@@ -7,7 +7,10 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
+	"image"
+	"image/color"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +24,11 @@ import (
 	"unsafe"
 
 	"helm/internal/viewer"
+	"helm/internal/viewer/ui"
 )
+
+//go:embed icon.png
+var iconPNG []byte
 
 var version = "dev"
 
@@ -42,14 +49,12 @@ var (
 	pBeginPaint     = user32.NewProc("BeginPaint")
 	pEndPaint       = user32.NewProc("EndPaint")
 	pFillRect       = user32.NewProc("FillRect")
-	pDrawText       = user32.NewProc("DrawTextW")
 	pGetClient      = user32.NewProc("GetClientRect")
 	pGetWinRect     = user32.NewProc("GetWindowRect")
 	pInvalidate     = user32.NewProc("InvalidateRect")
 	pSetCapture     = user32.NewProc("SetCapture")
 	pReleaseCapture = user32.NewProc("ReleaseCapture")
 	pLoadCursor     = user32.NewProc("LoadCursorW")
-	pSetText        = user32.NewProc("SetWindowTextW")
 	pSetDPIAware    = user32.NewProc("SetProcessDPIAware")
 	pGetKeyState    = user32.NewProc("GetKeyState")
 	pGetAsyncKey    = user32.NewProc("GetAsyncKeyState")
@@ -57,15 +62,20 @@ var (
 	pSetHook        = user32.NewProc("SetWindowsHookExW")
 	pUnhook         = user32.NewProc("UnhookWindowsHookEx")
 	pNextHook       = user32.NewProc("CallNextHookEx")
-	pCreateMenu     = user32.NewProc("CreateMenu")
 	pCreatePopup    = user32.NewProc("CreatePopupMenu")
 	pAppendMenu     = user32.NewProc("AppendMenuW")
-	pSetMenu        = user32.NewProc("SetMenu")
+	pTrackMenu      = user32.NewProc("TrackPopupMenu")
+	pTrackLeave     = user32.NewProc("TrackMouseEvent")
+	pClientToScr    = user32.NewProc("ClientToScreen")
+	pSetTimer       = user32.NewProc("SetTimer")
+	pKillTimer      = user32.NewProc("KillTimer")
+	pGetDC          = user32.NewProc("GetDC")
+	pReleaseDC      = user32.NewProc("ReleaseDC")
+	pIconFromRes    = user32.NewProc("CreateIconFromResourceEx")
 	pDeleteMenu     = user32.NewProc("DeleteMenu")
 	pCheckItem      = user32.NewProc("CheckMenuItem")
 	pCheckRadio     = user32.NewProc("CheckMenuRadioItem")
 	pEnableItem     = user32.NewProc("EnableMenuItem")
-	pDrawMenuBar    = user32.NewProc("DrawMenuBar")
 	pGetLongPtr     = user32.NewProc("GetWindowLongPtrW")
 	pSetLongPtr     = user32.NewProc("SetWindowLongPtrW")
 	pSetWindowPos   = user32.NewProc("SetWindowPos")
@@ -84,11 +94,16 @@ var (
 
 	pStretchDIBits = gdi32.NewProc("StretchDIBits")
 	pSetStretch    = gdi32.NewProc("SetStretchBltMode")
+	pSaveDC        = gdi32.NewProc("SaveDC")
+	pRestoreDC     = gdi32.NewProc("RestoreDC")
+	pClipRect      = gdi32.NewProc("IntersectClipRect")
 	pStock         = gdi32.NewProc("GetStockObject")
-	pSetBkMode     = gdi32.NewProc("SetBkMode")
-	pSetTextColor  = gdi32.NewProc("SetTextColor")
+	pGetDevCaps    = gdi32.NewProc("GetDeviceCaps")
 	pCreateBrush   = gdi32.NewProc("CreateSolidBrush")
 	pDeleteObject  = gdi32.NewProc("DeleteObject")
+
+	pDwmSetAttr = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	uxtheme     = syscall.NewLazyDLL("uxtheme.dll")
 
 	pModule      = kernel32.NewProc("GetModuleHandleW")
 	pGlobalAlloc = kernel32.NewProc("GlobalAlloc")
@@ -118,6 +133,9 @@ const (
 	wmMDown       = 0x0207
 	wmMUp         = 0x0208
 	wmMouseWheel  = 0x020A
+	wmMouseLeave  = 0x02A3
+	wmTimer       = 0x0113
+	wmGetMinMax   = 0x0024
 	wmMouseHWheel = 0x020E
 	wmCaptureLost = 0x0215
 	wmApp         = 0x8000
@@ -203,6 +221,16 @@ type kbdHook struct {
 	Extra                 uintptr
 }
 
+// What the page shows about the person at the PC.
+const (
+	askNo    = iota
+	askWait      // being asked; this PC always asks
+	askNow       // being asked; Connect now may skip that
+	askSkip      // Connect now was pressed
+	askCode      // the console wants a code first
+	spinTick = 1 // timer
+)
+
 // ptrOf turns an address the system handed us into a pointer without tripping go vet.
 func ptrOf(p uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&p)) }
 
@@ -212,8 +240,18 @@ func u16(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
 
 var (
 	hwnd       uintptr
-	hMenu      uintptr
-	hMonSub    uintptr
+	clipMenu   uintptr // the menus under the buttons of the bar
+	viewMenu   uintptr
+	monMenu    uintptr
+	theme      ui.Theme
+	scale      = 1.0 // 1 is 96 dpi
+	bgBrush    uintptr
+	started    = time.Now()
+	festive    bool
+	hover      string       // the button of the bar, or "go" on the page, under the mouse
+	dragging   bool         // a mouse button went down on the picture
+	barShown   bool         // full screen: the bar has come down because the mouse is at the top
+	asking     atomic.Int32 // see the ask constants
 	hook       uintptr
 	sess       *viewer.Session
 	link       viewer.Link
@@ -250,10 +288,16 @@ func main() {
 	exe, _ := os.Executable()
 	if !installedCopy(exe) {
 		registerProtocol(exe) // a copy run from anywhere else registers itself for this user
+	} else {
+		dropOldLink()
 	}
 
 	if len(os.Args) < 2 || !strings.HasPrefix(strings.ToLower(os.Args[1]), "helm:") {
 		box("Helm Viewer is ready.\n\nOpen a PC in the Helm console, go to its Remote screen tab and choose “Open in Helm Viewer”.", "Helm Viewer", 0x40)
+		return
+	}
+	if strings.HasPrefix(strings.ToLower(os.Args[1]), "helm://test") {
+		box("Helm Viewer works on this computer.\n\nThe Helm console can open it now.", "Helm Viewer", 0x40)
 		return
 	}
 	l, err := viewer.ParseLink(os.Args[1])
@@ -262,6 +306,8 @@ func main() {
 		return
 	}
 	link = l
+	theme = ui.NewTheme(l.Light, l.Accent, l.Ink)
+	festive = ui.Christmas(time.Now())
 	runtime.LockOSThread()
 	statusText.Store("Connecting to the PC…")
 	titleStats.Store("")
@@ -313,6 +359,14 @@ func registerProtocol(exe string) {
 	run(k+`\shell\open\command`, "/ve", "/d", `"`+exe+`" "%1"`, "/f")
 }
 
+// dropOldLink removes the helm:// registration that a copy run from another folder made for this user. Windows prefers it to
+// the installer's, also when that copy is long gone, and then says "Application not found".
+func dropOldLink() {
+	c := exec.Command("reg", "delete", `HKCU\Software\Classes\helm`, "/f")
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	_ = c.Run()
+}
+
 // connect runs on its own goroutine: it dials, then reads until the session ends.
 func connect() {
 	s, err := viewer.Dial(context.Background(), link.WSURL(), viewer.Events{
@@ -324,6 +378,18 @@ func connect() {
 			if frameQueue.CompareAndSwap(false, true) {
 				pPostMessage.Call(hwnd, msgFrame, 0, 0)
 			}
+		},
+		Asking: func(now bool) {
+			if now {
+				asking.Store(askNow)
+			} else {
+				asking.Store(askWait)
+			}
+			pPostMessage.Call(hwnd, msgStatus, 0, 0)
+		},
+		NeedCode: func() {
+			asking.Store(askCode)
+			pPostMessage.Call(hwnd, msgStatus, 0, 0)
 		},
 		Status: func(m string, bad bool) {
 			statusText.Store(m)
@@ -351,8 +417,12 @@ func connect() {
 			if st.Cap > 0 {
 				line += fmt.Sprintf(" · carries %d KB/s", st.Cap)
 			}
-			titleStats.Store(line)
 			logStats(line)
+			speed := fmt.Sprintf("%.0f kbit/s", st.KBps*8)
+			if st.KBps >= 125 {
+				speed = fmt.Sprintf("%.1f Mbit/s", st.KBps/125)
+			}
+			titleStats.Store(fmt.Sprintf("%.0f fps · %s%s · link %d ms", st.FPS, route(st.Direct), speed, st.Net))
 			pPostMessage.Call(hwnd, msgTitle, 0, 0)
 		},
 	})
@@ -382,76 +452,101 @@ func createWindow() error {
 	inst, _, _ := pModule.Call(0)
 	cur, _, _ := pLoadCursor.Call(0, 32512) // IDC_ARROW
 	black, _, _ := pStock.Call(4)
+	if dc, _, _ := pGetDC.Call(0); dc != 0 {
+		if d, _, _ := pGetDevCaps.Call(dc, 90); d >= 96 { // LOGPIXELSY
+			scale = float64(d) / 96
+		}
+		pReleaseDC.Call(0, dc)
+	}
+	bgBrush, _, _ = pCreateBrush.Call(colorref(theme.Bg))
+	if v := windowsBuild(); theme.Dark && v >= 18362 && uxtheme.Load() == nil { // dark menus, from Windows 10 1903
+		callOrdinal(135, 2) // SetPreferredAppMode(ForceDark)
+		callOrdinal(136, 0) // FlushMenuThemes
+	}
+	icon, _, _ := pIconFromRes.Call(uintptr(unsafe.Pointer(&iconPNG[0])), uintptr(len(iconPNG)), 1, 0x00030000, 0, 0, 0)
 	cb := syscall.NewCallback(wndProc)
-	wc := wndClass{Size: uint32(unsafe.Sizeof(wndClass{})), WndProc: cb, Instance: inst, Cursor: cur, Background: black, ClassName: u16("HelmViewerWindow")}
+	wc := wndClass{Size: uint32(unsafe.Sizeof(wndClass{})), WndProc: cb, Instance: inst, Icon: icon, IconSm: icon, Cursor: cur, Background: black, ClassName: u16("HelmViewerWindow")}
 	if r, _, e := pRegisterClass.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
 		return e
 	}
-	hMenu = buildMenu()
-	w, h := 1280, 720
+	buildMenus()
+	w, h := int(1280*scale), int(720*scale)+barHeight()
 	if sw, _, _ := pGetSysMetrics.Call(0); sw > 0 && int(sw) < w+80 {
 		w = int(sw) - 80
-		h = w * 9 / 16
+		h = w*9/16 + barHeight()
 	}
 	r := rect{0, 0, int32(w), int32(h)}
-	pAdjustRect.Call(uintptr(unsafe.Pointer(&r)), wsOverlapped, 1, 0)
+	pAdjustRect.Call(uintptr(unsafe.Pointer(&r)), wsOverlapped, 0, 0)
 	title := "Helm Viewer"
 	if link.Name != "" {
 		title = link.Name + " — Helm Viewer"
 	}
 	h2, _, e := pCreateWindow.Call(0, uintptr(unsafe.Pointer(u16("HelmViewerWindow"))), uintptr(unsafe.Pointer(u16(title))),
-		wsOverlapped|wsVisible, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), 0, hMenu, inst, 0)
+		wsOverlapped|wsVisible, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), 0, 0, inst, 0)
 	if h2 == 0 {
 		return e
 	}
 	hwnd = h2
+	// the title bar follows: dark (20), and on Windows 11 in the bar's own colour with our text colour (35, 36)
+	dark := uint32(0)
+	if theme.Dark {
+		dark = 1
+	}
+	pDwmSetAttr.Call(hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
+	capCol, txtCol := uint32(colorref(theme.Bar)), uint32(colorref(theme.Muted))
+	pDwmSetAttr.Call(hwnd, 35, uintptr(unsafe.Pointer(&capCol)), 4)
+	pDwmSetAttr.Call(hwnd, 36, uintptr(unsafe.Pointer(&txtCol)), 4)
+	pSetTimer.Call(hwnd, spinTick, 60, 0)
 	pShowWindow.Call(hwnd, swShow)
 	installHook()
 	return nil
 }
 
-func buildMenu() uintptr {
-	bar, _, _ := pCreateMenu.Call()
+// buildMenus makes the menus that open under the buttons of the bar.
+func buildMenus() {
+	menu := func() uintptr { m, _, _ := pCreatePopup.Call(); return m }
 	add := func(m uintptr, flags, id uintptr, text string) {
 		pAppendMenu.Call(m, flags, id, uintptr(unsafe.Pointer(u16(text))))
 	}
-	sub := func() uintptr { m, _, _ := pCreatePopup.Call(); return m }
+	clipMenu, viewMenu, monMenu = menu(), menu(), menu()
+	add(clipMenu, 0, idSendClp, "Send my clipboard to the PC")
+	add(clipMenu, 0, idGetClp, "Copy the PC's clipboard to mine")
 
-	s := sub()
-	add(s, 0, idCAD, "Send Ctrl+Alt+Del")
-	add(s, 0, idSendClp, "Send my clipboard to the PC")
-	add(s, 0, idGetClp, "Copy the PC's clipboard to mine")
-	add(s, 0, idRefresh, "Redraw the picture")
-	add(s, 0x800, 0, "")
-	add(s, 0, idClose, "Disconnect")
-	add(bar, 0x10, s, "Session")
-
-	v := sub()
+	v := viewMenu
 	add(v, 0, idFull, "Full screen\tCtrl+Alt+Break")
 	add(v, 0x8, idFit, "Fit to window")
-	hMonSub = sub()
-	add(hMonSub, 0x2, 0, "One display")
-	add(v, 0x10, hMonSub, "Display")
-	add(bar, 0x10, v, "View")
-
-	q := sub()
-	add(q, 0, idQLow, "Lower quality, faster")
-	add(q, 0, idQMed, "Balanced")
-	add(q, 0, idQHigh, "Sharper")
-	add(q, 0x800, 0, "")
-	add(q, 0, idF15, "15 frames per second")
-	add(q, 0, idF30, "30 frames per second")
-	add(q, 0, idF60, "Up to 60 frames per second")
-	add(q, 0x800, 0, "")
-	add(q, 0, idHalf, "Half size (much less data)")
-	pCheckRadio.Call(q, idQLow, idQHigh, idQMed, 0)
-	pCheckRadio.Call(q, idF15, idF60, idF60, 0)
-	add(bar, 0x10, q, "Quality")
-	qualityMenu = q
-	return bar
+	add(v, 0, idRefresh, "Redraw the picture")
+	add(v, 0x800, 0, "")
+	add(v, 0, idQLow, "Lower quality, faster")
+	add(v, 0, idQMed, "Balanced")
+	add(v, 0, idQHigh, "Sharper")
+	add(v, 0x800, 0, "")
+	add(v, 0, idF15, "15 frames per second")
+	add(v, 0, idF30, "30 frames per second")
+	add(v, 0, idF60, "Up to 60 frames per second")
+	add(v, 0x800, 0, "")
+	add(v, 0, idHalf, "Half size (much less data)")
+	add(v, 0x800, 0, "")
+	add(v, 0, idClose, "Disconnect")
+	pCheckRadio.Call(v, idQLow, idQHigh, idQMed, 0)
+	pCheckRadio.Call(v, idF15, idF60, idF60, 0)
 }
 
-var qualityMenu uintptr
+// windowsBuild is the build number of this Windows. Below 18362 number 135 of uxtheme.dll is another function.
+func windowsBuild() int {
+	var maj, min, build uint32
+	syscall.NewLazyDLL("ntdll.dll").NewProc("RtlGetNtVersionNumbers").Call(uintptr(unsafe.Pointer(&maj)), uintptr(unsafe.Pointer(&min)), uintptr(unsafe.Pointer(&build)))
+	return int(build & 0xFFFF)
+}
+
+func colorref(c color.RGBA) uintptr { return uintptr(c.R) | uintptr(c.G)<<8 | uintptr(c.B)<<16 }
+
+// callOrdinal calls a function of uxtheme.dll that has a number and no name. An old Windows that lacks it keeps light menus.
+func callOrdinal(n, arg uintptr) {
+	if a, _, _ := kernel32.NewProc("GetProcAddress").Call(uxtheme.Handle(), n); a != 0 {
+		_, _, _ = syscall.SyscallN(a, arg)
+	}
+}
 
 func installHook() {
 	cb := syscall.NewCallback(func(code, wp, lp uintptr) uintptr {
@@ -507,7 +602,7 @@ func releaseAll() {
 	held = map[int]bool{}
 }
 
-// notice shows a short message in the title bar until the next statistics update.
+// notice shows a short message in the bar until the next statistics update.
 func notice(m string) {
 	titleStats.Store(m)
 	pPostMessage.Call(hwnd, msgTitle, 0, 0)
@@ -523,9 +618,24 @@ func clientSize() (int, int) {
 	return int(r.R), int(r.B)
 }
 
+func barHeight() int { return ui.BarHeight(scale) }
+
+// barVisible says whether the bar is on the screen; in full screen it comes down when the mouse touches the top edge.
+func barVisible() bool { return !fullscreen || barShown || !connected.Load() }
+
 // imageRect is where the PC's picture sits inside the window.
 func imageRect() (x, y, w, h int) {
-	cw, ch := clientSize()
+	x, y, w, h = pictureIn(clientSize())
+	if !fullscreen {
+		y += barHeight()
+	}
+	return
+}
+
+func pictureIn(cw, ch int) (x, y, w, h int) {
+	if !fullscreen {
+		ch = max(ch-barHeight(), 1)
+	}
 	fw, fh := 0, 0
 	if sess != nil {
 		fw, fh = sess.Size()
@@ -572,7 +682,12 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 		return 0
 	case msgFrame:
 		frameQueue.Store(false)
-		pInvalidate.Call(h, 0, 0)
+		if cw, ch := clientSize(); barVisible() { // the bar changes far less often than the picture
+			r := rect{0, int32(barHeight()), int32(cw), int32(ch)}
+			pInvalidate.Call(h, uintptr(unsafe.Pointer(&r)), 0)
+		} else {
+			pInvalidate.Call(h, 0, 0)
+		}
 		return 0
 	case msgResized:
 		pInvalidate.Call(h, 0, 0)
@@ -581,15 +696,15 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 		pInvalidate.Call(h, 0, 0)
 		return 0
 	case msgTitle:
-		s, _ := titleStats.Load().(string)
-		t := "Helm Viewer"
-		if link.Name != "" {
-			t = link.Name + " — Helm Viewer"
+		invalidateBar()
+		return 0
+	case wmTimer:
+		if fw, _ := pictureSize(); fw == 0 && !statusBad.Load() {
+			invalidatePage()
 		}
-		if s != "" {
-			t += " — " + s
-		}
-		pSetText.Call(h, uintptr(unsafe.Pointer(u16(t))))
+		return 0
+	case wmMouseLeave:
+		setHover("")
 		return 0
 	case msgMonitors:
 		pendingMon.Lock()
@@ -614,6 +729,12 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 			return 1
 		}
 	case wmMouseMove:
+		if !dragging && overBar(sx(lp), sy(lp)) || !connected.Load() {
+			trackLeave()
+			setHover(buttonAt(sx(lp), sy(lp)))
+			return 0
+		}
+		setHover("")
 		if sess != nil && connected.Load() && time.Since(lastMove) > 8*time.Millisecond {
 			lastMove = time.Now()
 			x, y := frac(lp)
@@ -621,13 +742,24 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case wmLDown, wmMDown, wmRDown:
+		if overBar(sx(lp), sy(lp)) || !connected.Load() {
+			pSetFocus.Call(h)
+			if m == wmLDown {
+				press(buttonAt(sx(lp), sy(lp)))
+			}
+			return 0
+		}
+		dragging = true
 		pSetCapture.Call(h)
 		pSetFocus.Call(h)
 		mouseButton(m, lp, true)
 		return 0
 	case wmLUp, wmMUp, wmRUp:
 		pReleaseCapture.Call()
-		mouseButton(m, lp, false)
+		if dragging { // not the end of a click on the bar
+			mouseButton(m, lp, false)
+			dragging = wp&(0x1|0x2|0x10) != 0 // another button is still down
+		}
 		return 0
 	case wmMouseWheel:
 		if sess != nil {
@@ -728,15 +860,15 @@ func command(id int) {
 		if fit {
 			f = 0x8
 		}
-		pCheckItem.Call(hMenu, idFit, f)
+		pCheckItem.Call(viewMenu, idFit, f)
 		pInvalidate.Call(hwnd, 0, 1)
 	case id >= idQLow && id <= idQHigh:
 		quality = map[int]int{idQLow: 40, idQMed: 60, idQHigh: 80}[id]
-		pCheckRadio.Call(qualityMenu, idQLow, idQHigh, uintptr(id), 0)
+		pCheckRadio.Call(viewMenu, idQLow, idQHigh, uintptr(id), 0)
 		tune()
 	case id >= idF15 && id <= idF60:
 		fpsCap = map[int]int{idF15: 15, idF30: 30, idF60: 60}[id]
-		pCheckRadio.Call(qualityMenu, idF15, idF60, uintptr(id), 0)
+		pCheckRadio.Call(viewMenu, idF15, idF60, uintptr(id), 0)
 		tune()
 	case id == idHalf:
 		half = !half
@@ -744,7 +876,7 @@ func command(id int) {
 		if half {
 			f = 0x8
 		}
-		pCheckItem.Call(qualityMenu, idHalf, f)
+		pCheckItem.Call(viewMenu, idHalf, f)
 		tune()
 	case id >= idMon0 && id < idMon0+16:
 		if sess != nil {
@@ -766,13 +898,10 @@ func tune() {
 
 func rebuildMonitors() {
 	for {
-		r, _, _ := pDeleteMenu.Call(hMonSub, 0, 0x400)
+		r, _, _ := pDeleteMenu.Call(monMenu, 0, 0x400)
 		if r == 0 {
 			break
 		}
-	}
-	if len(monitors) < 2 {
-		pAppendMenu.Call(hMonSub, 0x2, 0, uintptr(unsafe.Pointer(u16("One display"))))
 	}
 	for i, mo := range monitors {
 		if len(monitors) < 2 {
@@ -782,14 +911,12 @@ func rebuildMonitors() {
 		if mo.Primary {
 			label = fmt.Sprintf("Display %d, main  (%d×%d)", i+1, mo.W, mo.H)
 		}
-		pAppendMenu.Call(hMonSub, 0, uintptr(idMon0+i), uintptr(unsafe.Pointer(u16(label))))
+		pAppendMenu.Call(monMenu, 0, uintptr(idMon0+i), uintptr(unsafe.Pointer(u16(label))))
 	}
 	if len(monitors) >= 2 {
-		pCheckRadio.Call(hMonSub, uintptr(idMon0), uintptr(idMon0+len(monitors)-1), uintptr(idMon0+monCur), 0)
+		pCheckRadio.Call(monMenu, uintptr(idMon0), uintptr(idMon0+len(monitors)-1), uintptr(idMon0+monCur), 0)
 	}
-	if !fullscreen {
-		pDrawMenuBar.Call(hwnd)
-	}
+	invalidateBar()
 }
 
 func toggleFullscreen() {
@@ -800,81 +927,240 @@ func toggleFullscreen() {
 		mi := monitorInfo{Size: uint32(unsafe.Sizeof(monitorInfo{}))}
 		pGetMonInfo.Call(mon, uintptr(unsafe.Pointer(&mi)))
 		pSetLongPtr.Call(hwnd, gwlStyle, wsVisible)
-		pSetMenu.Call(hwnd, 0)
 		pSetWindowPos.Call(hwnd, 0, uintptr(mi.Monitor.L), uintptr(mi.Monitor.T), uintptr(mi.Monitor.R-mi.Monitor.L), uintptr(mi.Monitor.B-mi.Monitor.T), 0x20|0x200|0x40)
 		fullscreen = true
+		barShown = true // shown at first, so it is clear where it went
+		pInvalidate.Call(hwnd, 0, 0)
 		return
 	}
 	pSetLongPtr.Call(hwnd, gwlStyle, wsOverlapped|wsVisible)
-	pSetMenu.Call(hwnd, hMenu)
 	pSetWindowPos.Call(hwnd, 0, uintptr(savedRect.L), uintptr(savedRect.T), uintptr(savedRect.R-savedRect.L), uintptr(savedRect.B-savedRect.T), 0x20|0x200|0x40)
-	fullscreen = false
+	fullscreen, barShown = false, false
+	pInvalidate.Call(hwnd, 0, 0)
+}
+
+// ---- the bar and the page ----
+
+var (
+	barButtons  []ui.Button
+	pageButtons []ui.Button // in the page's own coordinates
+)
+
+func pictureSize() (int, int) {
+	if sess == nil {
+		return 0, 0
+	}
+	return sess.Size()
+}
+
+func overBar(x, y int) bool {
+	h := barHeight()
+	if fullscreen && connected.Load() { // comes down at the top edge and goes away below it
+		show := y <= 1 || (barShown && y < h+int(12*scale))
+		if show != barShown {
+			barShown = show
+			pInvalidate.Call(hwnd, 0, 0)
+		}
+	}
+	return barVisible() && y < h
+}
+
+// pageOrigin is where the page (see ui.DrawPage) sits in the window.
+func pageOrigin() (int, int) {
+	cw, ch := clientSize()
+	w, h := ui.PageSize(scale)
+	return (cw - w) / 2, barHeight() + max(ch-barHeight()-h, 0)/2
+}
+
+func buttonAt(x, y int) string {
+	if barVisible() && y < barHeight() {
+		return ui.At(barButtons, x, y)
+	}
+	if fw, _ := pictureSize(); fw == 0 {
+		ox, oy := pageOrigin()
+		return ui.At(pageButtons, x-ox, y-oy)
+	}
+	return ""
+}
+
+func setHover(id string) {
+	if id == hover {
+		return
+	}
+	hover = id
+	invalidateBar()
+	invalidatePage()
+}
+
+func trackLeave() {
+	t := struct {
+		Size, Flags uint32
+		Hwnd        uintptr
+		Time        uint32
+	}{Flags: 2, Hwnd: hwnd} // TME_LEAVE
+	t.Size = uint32(unsafe.Sizeof(t))
+	pTrackLeave.Call(uintptr(unsafe.Pointer(&t)))
+}
+
+func invalidateBar() {
+	if barVisible() {
+		w, _ := clientSize()
+		r := rect{0, 0, int32(w), int32(barHeight())}
+		pInvalidate.Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
+	}
+}
+
+func invalidatePage() {
+	if fw, _ := pictureSize(); fw == 0 {
+		x, y := pageOrigin()
+		w, h := ui.PageSize(scale)
+		r := rect{int32(x), int32(y), int32(x + w), int32(y + h)}
+		pInvalidate.Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
+	}
+}
+
+// press acts on a click on the bar or the page.
+func press(id string) {
+	drop := func(menu uintptr) {
+		for _, b := range barButtons {
+			if b.ID == id {
+				p := point{int32(b.R.Min.X), int32(b.R.Max.Y)}
+				pClientToScr.Call(hwnd, uintptr(unsafe.Pointer(&p)))
+				pTrackMenu.Call(menu, 0, uintptr(p.X), uintptr(p.Y), 0, hwnd, 0)
+				setHover("")
+			}
+		}
+	}
+	switch id {
+	case "cad":
+		command(idCAD)
+	case "full":
+		toggleFullscreen()
+	case "clip":
+		if connected.Load() {
+			drop(clipMenu)
+		}
+	case "display":
+		if connected.Load() {
+			drop(monMenu)
+		}
+	case "view":
+		drop(viewMenu)
+	case "go":
+		if sess != nil && asking.Load() == askNow {
+			asking.Store(askSkip)
+			go sess.ConnectNow()
+			invalidatePage()
+		}
+	}
+}
+
+func page() ui.Page {
+	st, _ := statusText.Load().(string)
+	p := ui.Page{Title: link.Name, Text: st, Festive: festive, Hover: hover == "go", Spin: float64(time.Since(started).Milliseconds()%1600) / 1600}
+	if p.Title == "" {
+		p.Title = "Helm Viewer"
+	}
+	if statusBad.Load() {
+		p.Bad, p.Spin = true, -1
+		return p
+	}
+	switch asking.Load() {
+	case askNow:
+		p.Button = "Connect now"
+		p.Note = "Does not wait for an answer. The PC shows that you are connected, and the activity log keeps it."
+	case askWait:
+		p.Note = "This PC is set to always ask."
+	case askSkip:
+		p.Text = "Connecting without waiting for an answer…"
+	case askCode:
+		p.Text = "Enter your code in the Helm console to connect now."
+		p.Note = "The console page that opened this window is asking for it."
+	}
+	return p
 }
 
 // ---- drawing ----
+
+// blit paints a picture of ours at x, y.
+func blit(hdc uintptr, m *image.RGBA, x, y int) {
+	ui.BGRA(m)
+	w, h := m.Rect.Dx(), m.Rect.Dy()
+	hdr := bmiHeader{Size: 40, Width: int32(w), Height: -int32(h), Planes: 1, Bits: 32}
+	pSetStretch.Call(hdc, 3)
+	pStretchDIBits.Call(hdc, uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0, uintptr(w), uintptr(h),
+		uintptr(unsafe.Pointer(&m.Pix[0])), uintptr(unsafe.Pointer(&hdr)), 0, 0x00CC0020)
+}
 
 func paint(h uintptr) {
 	var ps paintStruct
 	hdc, _, _ := pBeginPaint.Call(h, uintptr(unsafe.Pointer(&ps)))
 	defer pEndPaint.Call(h, uintptr(unsafe.Pointer(&ps)))
 	cw, ch := clientSize()
-	black, _, _ := pStock.Call(4)
-	whole := rect{0, 0, int32(cw), int32(ch)}
+	fill := func(r rect, brush uintptr) {
+		if r.R > r.L && r.B > r.T {
+			pFillRect.Call(hdc, uintptr(unsafe.Pointer(&r)), brush)
+		}
+	}
+	top := 0
+	if barVisible() {
+		top = barHeight()
+		if ps.Paint.T < int32(top) { // the picture changes many times a second, the bar does not
+			s, _ := titleStats.Load().(string)
+			if statusBad.Load() {
+				s = "Not connected"
+			} else if !connected.Load() || s == "" {
+				s = "Connecting"
+			}
+			if fw, _ := pictureSize(); fw == 0 && asking.Load() != askNo && !statusBad.Load() {
+				s = "Waiting"
+			}
+			var m *image.RGBA
+			m, barButtons = ui.DrawBar(cw, scale, theme, ui.Bar{Name: link.Name, Live: connected.Load(), Bad: statusBad.Load(), Stats: s,
+				Displays: len(monitors), Hover: hover, Full: fullscreen, Festive: festive})
+			blit(hdc, m, 0, 0)
+		}
+	}
 
-	fw, fh := 0, 0
-	if sess != nil {
-		fw, fh = sess.Size()
-	}
+	fw, fh := pictureSize()
 	drawn := false
-	if fw > 0 && fh > 0 {
-		x, y, w, hh := imageRect()
-		if w > 0 && hh > 0 {
-			// the bars around the picture
-			bar := func(r rect) {
-				if r.R > r.L && r.B > r.T {
-					pFillRect.Call(hdc, uintptr(unsafe.Pointer(&r)), black)
-				}
+	if x, y, w, hh := imageRect(); fw > 0 && fh > 0 && w > 0 && hh > 0 {
+		// the edges around the picture
+		black, _, _ := pStock.Call(4)
+		fill(rect{0, int32(top), int32(cw), int32(y)}, black)
+		fill(rect{0, int32(y + hh), int32(cw), int32(ch)}, black)
+		fill(rect{0, int32(max(y, top)), int32(x), int32(y + hh)}, black)
+		fill(rect{int32(x + w), int32(max(y, top)), int32(cw), int32(y + hh)}, black)
+		mode := uintptr(3) // COLORONCOLOR
+		if w < fw {
+			mode = 4 // HALFTONE when shrinking
+		}
+		save, _, _ := pSaveDC.Call(hdc)
+		pClipRect.Call(hdc, 0, uintptr(top), uintptr(cw), uintptr(ch)) // never over the bar
+		pSetStretch.Call(hdc, mode)
+		hdr := bmiHeader{Size: 40, Width: int32(fw), Height: -int32(fh), Planes: 1, Bits: 32}
+		sess.WithPixels(func(pix []byte, pw, ph int) {
+			if pw == fw && ph == fh && len(pix) >= fw*fh*4 {
+				pStretchDIBits.Call(hdc, uintptr(x), uintptr(y), uintptr(w), uintptr(hh), 0, 0, uintptr(fw), uintptr(fh),
+					uintptr(unsafe.Pointer(&pix[0])), uintptr(unsafe.Pointer(&hdr)), 0, 0x00CC0020)
+				drawn = true
 			}
-			bar(rect{0, 0, int32(cw), int32(y)})
-			bar(rect{0, int32(y + hh), int32(cw), int32(ch)})
-			bar(rect{0, int32(y), int32(x), int32(y + hh)})
-			bar(rect{int32(x + w), int32(y), int32(cw), int32(y + hh)})
-			mode := uintptr(3) // COLORONCOLOR
-			if w < fw {
-				mode = 4 // HALFTONE when shrinking
-			}
-			pSetStretch.Call(hdc, mode)
-			hdr := bmiHeader{Size: 40, Width: int32(fw), Height: -int32(fh), Planes: 1, Bits: 32}
-			sess.WithPixels(func(pix []byte, pw, ph int) {
-				if pw == fw && ph == fh && len(pix) >= fw*fh*4 {
-					pStretchDIBits.Call(hdc, uintptr(x), uintptr(y), uintptr(w), uintptr(hh), 0, 0, uintptr(fw), uintptr(fh),
-						uintptr(unsafe.Pointer(&pix[0])), uintptr(unsafe.Pointer(&hdr)), 0, 0x00CC0020)
-					drawn = true
-				}
-			})
-		}
+		})
+		pRestoreDC.Call(hdc, save)
 	}
-	if !drawn {
-		pFillRect.Call(hdc, uintptr(unsafe.Pointer(&whole)), black)
+	if drawn && !statusBad.Load() {
+		return
 	}
-	if st, _ := statusText.Load().(string); st != "" && (!drawn || statusBad.Load()) {
-		pSetBkMode.Call(hdc, 1)
-		col := uintptr(0xD0D0D0)
-		if statusBad.Load() {
-			col = 0x7070FF // light red (BGR)
-		}
-		pSetTextColor.Call(hdc, col)
-		r := whole
-		if drawn {
-			r.T = int32(ch - 40)
-		}
-		// DT_CENTER | DT_VCENTER | DT_WORDBREAK without DT_SINGLELINE needs the box as tall as the text; centre in two steps
-		r.L, r.R = int32(cw/10), int32(cw-cw/10)
-		if !drawn {
-			r.T, r.B = int32(ch/2-60), int32(ch/2+60)
-		}
-		pDrawText.Call(hdc, uintptr(unsafe.Pointer(u16(st))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), 0x1|0x10) // DT_CENTER | DT_WORDBREAK
-	}
+	// no picture yet, or the session is over: the page
+	var m *image.RGBA
+	m, pageButtons = ui.DrawPage(scale, theme, page())
+	ox, oy := pageOrigin()
+	w, hh := m.Rect.Dx(), m.Rect.Dy()
+	fill(rect{0, int32(top), int32(cw), int32(oy)}, bgBrush)
+	fill(rect{0, int32(oy + hh), int32(cw), int32(ch)}, bgBrush)
+	fill(rect{0, int32(oy), int32(ox), int32(oy + hh)}, bgBrush)
+	fill(rect{int32(ox + w), int32(oy), int32(cw), int32(oy + hh)}, bgBrush)
+	blit(hdc, m, ox, oy)
 }
 
 // ---- clipboard ----
@@ -952,7 +1238,7 @@ func logStats(line string) {
 	_, _ = fmt.Fprintf(statsLog.f, "%s  %s\n", time.Now().Format("15:04:05"), line)
 }
 
-// route names the way the picture takes, for the title bar.
+// route names the way the picture takes.
 func route(direct bool) string {
 	if direct {
 		return "direct · "

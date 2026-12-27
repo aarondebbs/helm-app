@@ -17,6 +17,9 @@ const (
 	TSupport  = "support"  // agent -> server: the person at the PC asked for help (Msg)
 	TChat     = "chat"     // both ways: a chat message (Msg); server -> agent carries the message ID in ID
 	TOpenFail = "openfail" // agent -> server: refused a TOpen (SID, Err)
+	TOpenWait = "openwait" // agent -> server: the person at the PC is being asked (SID); Msg "now" when a TOpenNow may skip that
+	TOpenNow  = "opennow"  // server -> agent: do not wait for the answer (SID)
+	TOpenStop = "openstop" // server -> agent: the operator gave up before the channel was there (SID)
 	TPolicy   = "policy"   // server -> agent: the self-management rules of the PC's plan (Data is a SelfPolicy)
 	TAway     = "away"     // agent -> server: why it was away (Data is an AwayReport)
 	TSelf     = "self"     // agent -> server: what self management did (Data is a []SelfEvent)

@@ -248,6 +248,18 @@ func fakeHelper(ctx context.Context, hl helperLaunch) {
 		time.Sleep(200 * time.Millisecond)
 		return
 	}
+	if os.Getenv("HELM_FAKE_CONSENT") == "wait" { // nobody answers until the administrator stops waiting
+		_ = sendJSON(c, map[string]any{"t": "asking"})
+		for {
+			_, msg, err := c.ReadMessage()
+			if err != nil {
+				return
+			}
+			if strings.Contains(string(msg), `"now"`) {
+				break
+			}
+		}
+	}
 	_ = sendJSON(c, map[string]any{"t": "consent", "ok": true})
 	for {
 		op, msg, err := c.ReadMessage()

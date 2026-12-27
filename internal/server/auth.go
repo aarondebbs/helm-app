@@ -307,6 +307,13 @@ func (s *sessions) stepUpValid(sess *session) bool {
 	return time.Now().Before(sess.StepUpUntil)
 }
 
+// stepUpFresh is stepUpValid with a code from the last five minutes, for the few things that ask each time.
+func (s *sessions) stepUpFresh(sess *session) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Now().Before(sess.StepUpUntil.Add(5*time.Minute - stepUpWindow))
+}
+
 func (s *sessions) grantStepUp(sess *session) {
 	s.mu.Lock()
 	sess.StepUpUntil = time.Now().Add(stepUpWindow)

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -174,15 +175,69 @@ func (m *macIO) stop() {
 }
 
 // macConsent asks the person at the Mac. It reports false when they decline or do not answer within a minute.
-func macConsent(org string) bool {
+func macConsent(ctx context.Context, org string) bool {
 	who := "Your administrator"
 	if org != "" {
 		who = org
 	}
 	script := fmt.Sprintf(`display dialog %q buttons {"Don't allow","Allow"} default button "Don't allow" cancel button "Don't allow" with title "Helm" with icon caution giving up after 60`,
 		who+" wants to see and control this screen. Allow it?")
-	out, err := exec.Command("osascript", "-e", script).Output()
+	out, err := exec.CommandContext(ctx, "osascript", "-e", script).Output()
 	return err == nil && strings.Contains(string(out), "button returned:Allow") && !strings.Contains(string(out), "gave up:true")
+}
+
+// macIdle is how long nobody has touched the mouse or keyboard; 0 when that is unknown.
+func macIdle() time.Duration {
+	out, err := exec.Command("/usr/sbin/ioreg", "-r", "-d", "1", "-c", "IOHIDSystem", "-k", "HIDIdleTime").Output()
+	if err != nil {
+		return 0
+	}
+	return parseMacIdle(string(out))
+}
+
+func parseMacIdle(out string) time.Duration {
+	_, v, ok := strings.Cut(out, `"HIDIdleTime" = `)
+	if !ok {
+		return 0
+	}
+	v, _, _ = strings.Cut(v, "\n")
+	n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+	if err != nil || n < 0 {
+		return 0
+	}
+	return time.Duration(n)
+}
+
+// macAsk asks the person at the Mac when the consent mode calls for it. unasked is true when the session starts without an
+// answer although someone is signed in: nobody has touched the Mac for a while, or the administrator did not wait.
+func macAsk(ctx context.Context, c *ws.Conn, mode string, sig helperSignals) (ok, unasked bool) {
+	if mode == ConsentUnattended {
+		return true, false
+	}
+	if mode == ConsentPromptIfPresent && macIdle() >= idleAfter {
+		return true, true
+	}
+	_ = sendJSON(c, map[string]any{"t": "asking"})
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel() // takes the question off the screen
+	res := make(chan bool, 1)
+	go func() { res <- macConsent(ctx, "") }()
+	select {
+	case ok = <-res:
+		return ok, false
+	case <-sig.now:
+		cancel()
+		<-res
+		return true, true
+	case <-sig.gone:
+		cancel()
+		<-res
+		return false, false
+	}
+}
+
+func macNotice(text string) {
+	_ = exec.Command("osascript", "-e", fmt.Sprintf(`display notification %q with title "Helm"`, text)).Run()
 }
 
 func runMacHelper(args []string) int {
@@ -206,7 +261,9 @@ func runMacHelper(args []string) int {
 	c.SetReadLimit(1 << 20)
 	c.KeepAlive(10 * time.Second)
 
-	if *consent != ConsentUnattended && !macConsent("") {
+	sig := readSignals(c)
+	ok, unasked := macAsk(ctx, c, *consent, sig)
+	if !ok {
 		_ = sendJSON(c, map[string]any{"t": "consent", "ok": false, "msg": "the person at the Mac declined or did not answer the request"})
 		time.Sleep(300 * time.Millisecond)
 		return 0
@@ -236,16 +293,13 @@ func runMacHelper(args []string) int {
 		return 0
 	}
 	_ = sendJSON(c, map[string]any{"t": "consent", "ok": true})
-
-	// wait for the start signal
-	for {
-		op, msg, err := c.ReadMessage()
-		if err != nil {
-			return 0
-		}
-		if op == ws.OpText && strings.Contains(string(msg), `"start"`) {
-			break
-		}
+	select { // wait for the start signal
+	case <-sig.start:
+	case <-sig.gone:
+		return 0
+	}
+	if unasked {
+		go macNotice("An administrator is connected to this Mac's screen.")
 	}
 
 	s := newMacSession(c, io0, *viewOnly)
@@ -463,9 +517,13 @@ func launchMacHelper(ctx context.Context, hl helperLaunch) (func(), error) {
 		return nil, err
 	}
 	return func() {
-		if cmd.Process != nil {
+		done := make(chan struct{})
+		go func() { _ = cmd.Wait(); close(done) }()
+		select {
+		case <-done: // it ends by itself when the connection to it closes, and takes a question off the screen first
+		case <-time.After(time.Second):
 			_ = cmd.Process.Kill()
+			<-done
 		}
-		_ = cmd.Wait()
 	}, nil
 }

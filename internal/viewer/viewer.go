@@ -15,6 +15,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"net/url"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -31,16 +32,24 @@ type Link struct {
 	Ticket   string
 	Name     string // the PC's name, for the window title
 	ViewOnly bool
+	Light    bool   // the console is in light mode
+	Accent   string // its accent colour and the text colour that goes on it, six hex digits each, or empty
+	Ink      string
 }
 
-// ParseLink reads helm://viewer?server=…&ticket=…&name=…&viewonly=1.
+var hex6 = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
+
+// ParseLink reads helm://viewer?server=…&ticket=…&name=…&viewonly=1, and the console's colours in mode, accent and ink.
 func ParseLink(raw string) (Link, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Scheme != "helm" {
 		return Link{}, errors.New("not a helm:// link")
 	}
 	q := u.Query()
-	l := Link{Server: q.Get("server"), Ticket: q.Get("ticket"), Name: q.Get("name"), ViewOnly: q.Get("viewonly") == "1"}
+	l := Link{Server: q.Get("server"), Ticket: q.Get("ticket"), Name: q.Get("name"), ViewOnly: q.Get("viewonly") == "1", Light: q.Get("mode") == "light"}
+	if a, i := q.Get("accent"), q.Get("ink"); hex6.MatchString(a) && hex6.MatchString(i) {
+		l.Accent, l.Ink = a, i
+	}
 	su, err := url.Parse(l.Server)
 	if err != nil || (su.Scheme != "https" && su.Scheme != "http") || su.Host == "" {
 		return Link{}, errors.New("the link has no valid server address")
@@ -91,6 +100,8 @@ type Events struct {
 	Monitors func(list []Monitor, cur int)
 	Clip     func(text string, ok bool)
 	Stats    func(Stats)
+	Asking   func(now bool) // the person at the PC is being asked; now: ConnectNow may skip that
+	NeedCode func()         // ConnectNow has to be confirmed with a code in the console
 }
 
 // Session is one connected remote screen.
@@ -132,6 +143,13 @@ func Dial(ctx context.Context, wsURL string, ev Events) (*Session, error) {
 
 // Close ends the session.
 func (s *Session) Close() { s.mx.Close(); s.c.Close(ws.CloseNormal, "") }
+
+// ConnectNow asks the server not to wait for the person at the PC.
+func (s *Session) ConnectNow() {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	_ = s.c.WriteText(`{"t":"now"}`)
+}
 
 // Direct reports whether the picture comes straight from the PC.
 func (s *Session) Direct() bool { return s.mx.Direct() }
@@ -193,6 +211,7 @@ func (s *Session) Run() error {
 			Win    int       `json:"win"`
 			Net    int       `json:"net"`
 			Cap    int       `json:"cap"`
+			Now    bool      `json:"now"`
 		}
 		if json.Unmarshal(d, &m) != nil {
 			continue
@@ -218,6 +237,14 @@ func (s *Session) Run() error {
 		case "clip":
 			if s.ev.Clip != nil {
 				s.ev.Clip(m.S, m.OK != nil && *m.OK)
+			}
+		case "asking":
+			if s.ev.Asking != nil {
+				s.ev.Asking(m.Now)
+			}
+		case "needcode":
+			if s.ev.NeedCode != nil {
+				s.ev.NeedCode()
 			}
 		case "status":
 			s.status(m.Msg, false)

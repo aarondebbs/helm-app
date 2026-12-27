@@ -375,6 +375,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/deploy", s.authed(s.handleDeploy, true))
 	mux.HandleFunc("GET /ws/ui", s.handleUIChannel)
 	mux.HandleFunc("POST /api/viewer-ticket", s.authed(s.handleViewerTicket, true))
+	mux.HandleFunc("GET /api/viewer-ticket/{ticket}", s.authed(s.handleViewerState, false))
+	mux.HandleFunc("POST /api/devices/{id}/connect-now", s.authed(s.handleConnectNow, true))
 	mux.HandleFunc("GET /ws/viewer", s.handleViewerWS)
 
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")

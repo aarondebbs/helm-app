@@ -157,6 +157,8 @@ type Hub struct {
 	chans  map[string]*chanWait
 	// refusals receives the agent's reason when it declines to open a channel.
 	refusals map[string]chan string
+	// asked receives a value when the person at the PC is being asked first: true when the operator may skip that.
+	asked map[string]chan bool
 	// onFinish is called (without locks held) with a snapshot of each finished job.
 	onFinish func(Job)
 	// onStart is called with a snapshot of every new job, onProgress for each progress report (pct < 0 when none).
@@ -166,7 +168,20 @@ type Hub struct {
 
 func newHub() *Hub {
 	return &Hub{agents: map[string]*Agent{}, jobs: map[string]*Job{}, chans: map[string]*chanWait{},
-		refusals: map[string]chan string{}}
+		refusals: map[string]chan string{}, asked: map[string]chan bool{}}
+}
+
+// asking delivers that the PC is asking the person there before a pending channel opens.
+func (h *Hub) asking(sid string, mayskip bool) {
+	h.mu.Lock()
+	ch := h.asked[sid]
+	h.mu.Unlock()
+	if ch != nil {
+		select {
+		case ch <- mayskip:
+		default:
+		}
+	}
 }
 
 // refuse delivers an agent's refusal for a pending channel open.
@@ -406,6 +421,19 @@ func (h *Hub) claimChannel(sid, deviceID string) (chan *ws.Conn, bool) {
 // openChannel asks the agent to open a data channel and waits for it.
 // The returned error describes agent-side refusals (e.g. consent denied).
 func (h *Hub) openChannel(deviceID, kind string, args any, wait time.Duration) (*ws.Conn, error) {
+	return h.openChannelWith(deviceID, kind, args, wait, opener{})
+}
+
+// opener follows a channel while it opens. All fields may be nil.
+type opener struct {
+	gaveUp <-chan struct{}    // closed when the operator is no longer waiting
+	now    <-chan struct{}    // closed when the operator does not want to wait for the person's answer
+	asking func(mayskip bool) // the person at the PC is being asked
+}
+
+var errGaveUp = errors.New("cancelled before the PC answered")
+
+func (h *Hub) openChannelWith(deviceID, kind string, args any, wait time.Duration, op opener) (*ws.Conn, error) {
 	a := h.online(deviceID)
 	if a == nil {
 		return nil, errOffline
@@ -423,18 +451,34 @@ func (h *Hub) openChannel(deviceID, kind string, args any, wait time.Duration) (
 	refused := make(chan string, 1)
 	h.mu.Lock()
 	h.refusals[sid] = refused
+	asked := make(chan bool, 1)
+	h.asked[sid] = asked
 	h.mu.Unlock()
-	defer func() { h.mu.Lock(); delete(h.refusals, sid); h.mu.Unlock() }()
+	defer func() { h.mu.Lock(); delete(h.refusals, sid); delete(h.asked, sid); h.mu.Unlock() }()
 	if err := a.send(proto.Frame{T: proto.TOpen, SID: sid, Kind: kind, Args: ab}); err != nil {
 		return nil, err
 	}
-	select {
-	case c := <-ch:
-		return c, nil
-	case msg := <-refused:
-		return nil, errors.New(msg)
-	case <-time.After(wait):
-		return nil, errors.New("timed out waiting for the PC (no response or consent prompt unanswered)")
+	timeout := time.After(wait)
+	for {
+		select {
+		case c := <-ch:
+			return c, nil
+		case msg := <-refused:
+			return nil, errors.New(msg)
+		case mayskip := <-asked:
+			if op.asking != nil {
+				op.asking(mayskip)
+			}
+		case <-op.now:
+			op.now = nil
+			_ = a.send(proto.Frame{T: proto.TOpenNow, SID: sid})
+		case <-op.gaveUp:
+			_ = a.send(proto.Frame{T: proto.TOpenStop, SID: sid})
+			return nil, errGaveUp
+		case <-timeout:
+			_ = a.send(proto.Frame{T: proto.TOpenStop, SID: sid})
+			return nil, errors.New("timed out waiting for the PC (no response or consent prompt unanswered)")
+		}
 	}
 }
 

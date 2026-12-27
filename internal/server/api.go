@@ -878,6 +878,8 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			} else if a.approved.Load() {
 				s.chatFromUser(dev.ID, dev.Name, f.Msg)
 			}
+		case proto.TOpenWait:
+			s.hub.asking(f.SID, f.Msg == "now")
 		case proto.TOpenFail:
 			s.hub.refuse(f.SID, f.Err)
 		}
