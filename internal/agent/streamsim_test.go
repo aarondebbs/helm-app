@@ -405,6 +405,7 @@ func TestStreamReport(t *testing.T) {
 	}{
 		{"450 KB/s, 225 ms", simLink{450 << 10, 225 * time.Millisecond}},
 		{"2 MB/s, 60 ms", simLink{2 << 20, 60 * time.Millisecond}},
+		{"130 KB/s, 300 ms", simLink{130 << 10, 300 * time.Millisecond}},
 	}
 	sc := simScenes(t)
 	for _, l := range links {
