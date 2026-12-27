@@ -15,6 +15,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"net/url"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -76,6 +77,7 @@ type Stats struct {
 	Target int     // frames per second the PC is aiming for
 	Win    int     // pictures the PC allows in flight
 	Net    int     // the connection's own delay in ms
+	Cap    int     // what the connection can carry in KB per second, 0 until it has been measured
 	Dec    float64 // ms this computer spends decoding one picture
 }
 
@@ -107,6 +109,7 @@ type Session struct {
 	perf          struct {
 		grab, enc        float64
 		target, win, net int
+		cap              int
 	}
 	live bool
 }
@@ -181,6 +184,7 @@ func (s *Session) Run() error {
 			Target int       `json:"target"`
 			Win    int       `json:"win"`
 			Net    int       `json:"net"`
+			Cap    int       `json:"cap"`
 		}
 		if json.Unmarshal(d, &m) != nil {
 			continue
@@ -197,6 +201,7 @@ func (s *Session) Run() error {
 			s.tick()
 		case "perf":
 			s.perf.grab, s.perf.enc, s.perf.target, s.perf.win, s.perf.net = m.Grab, m.Enc, m.Target, m.Win, m.Net
+			s.perf.cap = m.Cap
 		case "monitors":
 			if s.ev.Monitors != nil {
 				s.ev.Monitors(m.List, m.Cur)
@@ -246,7 +251,7 @@ func (s *Session) tick() {
 		if s.decN > 0 {
 			dec = float64(s.decNs) / 1e6 / float64(s.decN)
 		}
-		s.ev.Stats(Stats{Dec: dec, FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net})
+		s.ev.Stats(Stats{Dec: dec, FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net, Cap: s.perf.cap})
 	}
 	s.frames, s.bytes, s.since = 0, 0, time.Now()
 	s.decNs, s.decN = 0, 0
@@ -259,20 +264,46 @@ func (s *Session) drawTiles(b []byte) error {
 	if err != nil {
 		return err
 	}
+	// Decode on all processors and without the lock, so the window can keep painting the previous picture meanwhile.
+	imgs := make([]image.Image, len(tiles))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, runtime.NumCPU())
+	for i, t := range tiles {
+		if _, _, ok := t.CopySource(); ok {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer func() { <-sem; wg.Done() }()
+			var err error
+			if len(t.JPEG) > 2 && t.JPEG[0] == 0x89 {
+				imgs[i], err = png.Decode(bytes.NewReader(t.JPEG))
+			} else {
+				imgs[i], err = jpeg.Decode(bytes.NewReader(t.JPEG))
+			}
+			if err != nil {
+				imgs[i] = nil // one bad tile must not end the session; the next full refresh repairs it
+			}
+		}()
+	}
+	wg.Wait()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fb == nil {
 		return nil
 	}
-	for _, t := range tiles {
-		var img image.Image
-		if len(t.JPEG) > 2 && t.JPEG[0] == 0x89 {
-			img, err = png.Decode(bytes.NewReader(t.JPEG))
-		} else {
-			img, err = jpeg.Decode(bytes.NewReader(t.JPEG))
+	for i, t := range tiles { // in order: copies use what is on the screen before the new tiles
+		if x, y, ok := t.CopySource(); ok {
+			r := image.Rect(t.X, t.Y, t.X+t.W, t.Y+t.H)
+			if src := image.Rect(x, y, x+t.W, y+t.H); !r.Empty() && r.In(s.fb.Rect) && src.In(s.fb.Rect) {
+				agent.MovePixels(s.fb.Pix, s.fb.Stride, t.X, t.Y, x, y, t.W, t.H)
+			}
+			continue
 		}
-		if err != nil {
-			continue // one bad tile must not end the session; the next full refresh repairs it
+		img := imgs[i]
+		if img == nil {
+			continue
 		}
 		r := image.Rect(t.X, t.Y, t.X+img.Bounds().Dx(), t.Y+img.Bounds().Dy()).Intersect(s.fb.Rect)
 		if r.Empty() {
@@ -304,8 +335,9 @@ func (s *Session) send(v map[string]any) {
 // ---- input and settings the front end can send ----
 
 // Tune sets the most quality (20–90), frames per second (1–60) and the size divisor (1 full, 2 half) the PC may use.
+// It also says that this viewer can copy parts of its own picture, which makes scrolling cheap.
 func (s *Session) Tune(q, fps, scale int) {
-	s.send(map[string]any{"t": "q", "q": q, "fps": fps, "scale": scale})
+	s.send(map[string]any{"t": "q", "q": q, "fps": fps, "scale": scale, "cp": true})
 }
 
 // Move, Button and Wheel use positions as fractions (0..1) of the PC screen.

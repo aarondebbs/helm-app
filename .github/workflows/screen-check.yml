@@ -1,0 +1,49 @@
+name: screen-check
+# Runs the remote screen on real Windows and Mac machines: the stream tests, then a few seconds of capturing the machine's
+# own screen while a terminal scrolls on it. The numbers are in the log. It publishes nothing.
+on:
+  push:
+    paths: ['internal/agent/**', 'internal/viewer/**', 'installer/macos/**', 'installer/build-helmio.sh', '.github/workflows/screen-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes'
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache: false }
+      - name: Stream tests
+        shell: bash
+        run: go test ./internal/viewer && go test ./internal/agent -run "$TESTS"
+      - name: Build both programs
+        run: go build ./cmd/helm-agent ./cmd/helm-viewer
+      - name: Capture this PC's screen
+        shell: pwsh
+        env: { HELM_REAL_SCREEN: '1' }
+        run: |
+          Start-Process cmd -ArgumentList '/c','for /l %i in (1,1,200000) do @echo %i The quick brown fox jumps over the lazy dog'
+          go test ./internal/agent -run TestRealScreen -v -count=1
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache: false }
+      - name: Build HelmIO for both kinds of Mac
+        run: |
+          mkdir -p bin
+          for a in arm64 amd64; do installer/build-helmio.sh $a bin/HelmIO-$a; file bin/HelmIO-$a; otool -l bin/HelmIO-$a | grep -A3 -E 'LC_BUILD_VERSION|LC_LOAD_WEAK' ; done
+      - name: Stream tests
+        run: go test ./internal/viewer && go test ./internal/agent -run "$TESTS"
+      - name: Capture this Mac's screen
+        run: |
+          printf '#!/bin/bash\nfor i in $(seq 1 200000); do echo "$i The quick brown fox jumps over the lazy dog"; sleep 0.02; done\n' > /tmp/scroll.command
+          chmod +x /tmp/scroll.command; open /tmp/scroll.command || true; sleep 4
+          sw_vers
+          HELM_REAL_SCREEN="$PWD/bin/HelmIO-arm64" go test ./internal/agent -run TestRealScreen -v -count=1

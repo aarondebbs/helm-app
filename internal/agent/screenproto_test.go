@@ -1,33 +1,6 @@
 package agent
 
-import (
-	"testing"
-	"time"
-)
-
-func TestAdaptiveSlowsDownAndRecovers(t *testing.T) {
-	var a Adaptive
-	a.SetCeiling(12, 70)
-	for i := 0; i < 12; i++ {
-		a.Observe(400 * time.Millisecond)
-	}
-	if a.FPS() >= 12 || a.Quality() >= 70 {
-		t.Fatalf("slow sends must lower fps and quality, got %d fps q%d", a.FPS(), a.Quality())
-	}
-	if a.FPS() < 2 || a.Quality() < 30 {
-		t.Fatalf("floors broken: %d fps q%d", a.FPS(), a.Quality())
-	}
-	for i := 0; i < 60; i++ {
-		a.Observe(5 * time.Millisecond)
-	}
-	if a.FPS() != 12 || a.Quality() != 70 {
-		t.Fatalf("a recovered link must return to the ceiling, got %d fps q%d", a.FPS(), a.Quality())
-	}
-	a.SetCeiling(6, 50)
-	if a.FPS() != 6 || a.Quality() != 50 {
-		t.Fatalf("lowering the ceiling must clamp: %d fps q%d", a.FPS(), a.Quality())
-	}
-}
+import "testing"
 
 func TestAbsPointAcrossTwoMonitors(t *testing.T) {
 	// two 1920x1080 monitors side by side; virtual desktop is 3840x1080 at 0,0
@@ -75,17 +48,5 @@ func TestChangedRectsAndCopy(t *testing.T) {
 	rgba := RectRGBA(cur, w, Rect{70, 40, 1, 1})
 	if rgba[0] != 0 || rgba[1] != 9 || rgba[3] != 255 {
 		t.Fatalf("BGRA to RGBA: %v", rgba)
-	}
-}
-
-func TestMotionQuality(t *testing.T) {
-	if MotionQuality(55, 10, 100) != 55 {
-		t.Error("small changes keep the quality")
-	}
-	if MotionQuality(55, 60, 100) != 40 {
-		t.Error("large changes lower it")
-	}
-	if MotionQuality(35, 100, 100) != 30 {
-		t.Error("floor is 30")
 	}
 }

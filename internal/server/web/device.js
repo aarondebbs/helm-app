@@ -560,12 +560,12 @@ function tabScreen(body, dev, id) {
   const canvas = h('canvas', { tabIndex: 0, width: 640, height: 360 });
   const box = h('div', { class: 'screenbox' }, canvas);
   const status = h('div', { class: 'notice' }, 'Not connected. When someone is signed in at the PC they are asked to allow the session first; at the sign-in screen it connects directly.');
-  const ctx = canvas.getContext('2d');
-  let ws = null, chain = Promise.resolve(), viewOnly = false, live = false, lastMove = 0;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let ws = null, chain = Promise.resolve(), viewOnly = false, live = false, lastMove = 0, lastRepair = -5000;
   // live numbers for the stats line: frames and bytes per second, and how long the picture takes to answer an action
   const st = { frames: 0, bytes: 0, since: performance.now(), fps: 0, kbps: 0, resp: 0, acted: 0 };
   const stats = h('span', { class: 'muted small-text screenstats' });
-  const tickStats = () => { const n = performance.now(), dt = (n - st.since) / 1000; if (dt < 1) return; st.fps = Math.round(st.frames / dt); st.kbps = Math.round(st.bytes * 8 / dt / 1000); st.frames = 0; st.bytes = 0; st.since = n; stats.textContent = live ? st.fps + ' fps · ' + (st.kbps >= 1000 ? (st.kbps / 1000).toFixed(1) + ' Mbit/s' : st.kbps + ' kbit/s') + (st.resp ? ' · responds in ' + Math.round(st.resp) + ' ms' : '') + (st.perf ? ' · PC: capture ' + st.perf.grab + ' ms, encode ' + st.perf.enc + ' ms · link ' + st.perf.net + ' ms · ' + st.perf.win + ' in flight · target ' + st.perf.target + ' fps' : '') : ''; };
+  const tickStats = () => { const n = performance.now(), dt = (n - st.since) / 1000; if (dt < 1) return; st.fps = Math.round(st.frames / dt); st.kbps = Math.round(st.bytes * 8 / dt / 1000); st.frames = 0; st.bytes = 0; st.since = n; stats.textContent = live ? st.fps + ' fps · ' + (st.kbps >= 1000 ? (st.kbps / 1000).toFixed(1) + ' Mbit/s' : st.kbps + ' kbit/s') + (st.resp ? ' · responds in ' + Math.round(st.resp) + ' ms' : '') + (st.perf ? ' · PC: capture ' + st.perf.grab + ' ms, encode ' + st.perf.enc + ' ms · link ' + st.perf.net + ' ms · ' + st.perf.win + ' in flight · target ' + st.perf.target + ' fps' + (st.perf.cap ? ' · connection carries ' + (st.perf.cap / 128).toFixed(1) + ' Mbit/s' : '') : '') : ''; };
   every(1000, tickStats);
   const send = o => { if (ws && ws.readyState === 1 && live) { if (o.t === 'md' || o.t === 'kd' || o.t === 'wh') st.acted = performance.now(); ws.send(JSON.stringify(o)); } };
   const stop = () => { if (ws) { ws.close(); ws = null; } live = false; };
@@ -574,7 +574,7 @@ function tabScreen(body, dev, id) {
   const q = h('select', null, [[35, 'Low quality'], [55, 'Medium quality'], [75, 'High quality']].map(([v, l]) => h('option', { value: v, selected: v === 55 }, l)));
   const fps = h('select', null, [[10, '10 fps'], [20, '20 fps'], [30, '30 fps'], [60, 'Up to 60 fps']].map(([v, l]) => h('option', { value: v, selected: v === 30 }, l)));
   const scale = h('select', null, [[1, 'Full size'], [2, 'Half size (faster)']].map(([v, l]) => h('option', { value: v, selected: v === 1 }, l)));
-  const tune = () => send({ t: 'q', q: Number(q.value), fps: Number(fps.value), scale: Number(scale.value) });
+  const tune = () => send({ t: 'q', q: Number(q.value), fps: Number(fps.value), scale: Number(scale.value), cp: true }); // cp: this viewer can copy parts of its own picture
   [q, fps, scale].forEach(x => x.addEventListener('change', tune));
   const vo = h('input', { type: 'checkbox' });
   const mon = h('select', { class: 'hidden', 'aria-label': 'Monitor' });
@@ -628,7 +628,7 @@ function tabScreen(body, dev, id) {
         return;
       }
       const buf = ev.data; st.bytes += buf.byteLength;
-      chain = chain.then(() => drawTiles(buf)).catch(() => { });
+      chain = chain.then(() => drawTiles(buf)).catch(() => { const n = performance.now(); if (n - lastRepair > 5000) { lastRepair = n; send({ t: 'refresh' }); } }); // a picture that did not decode: ask for a whole one
     };
     ws.onclose = () => { live = false; ws = null; if (!status.classList.contains('bad')) status.textContent = 'Disconnected'; };
     ws.onerror = () => { status.className = 'notice bad'; status.textContent = 'Could not open a session (is one already open, or is the PC offline?)'; };
@@ -637,12 +637,18 @@ function tabScreen(body, dev, id) {
     const dv = new DataView(buf); const n = dv.getUint16(0); let o = 2; const jobs = [];
     for (let i = 0; i < n; i++) {
       const x = dv.getUint16(o), y = dv.getUint16(o + 2), len = dv.getUint32(o + 8); o += 12;
+      if (len === 6 && dv.getUint16(o) === 0x4843) { // "HC": scrolling, copy a part of the picture that is already here
+        jobs.push({ x, y, w: dv.getUint16(o - 8), h: dv.getUint16(o - 6), sx: dv.getUint16(o + 2), sy: dv.getUint16(o + 4) }); o += len; continue;
+      }
       // text and interface regions arrive as PNG (exact), pictures as JPEG
       const png = len > 4 && new Uint8Array(buf, o, 2)[0] === 0x89;
       jobs.push(createImageBitmap(new Blob([new Uint8Array(buf, o, len)], { type: png ? 'image/png' : 'image/jpeg' })).then(bmp => ({ bmp, x, y })));
       o += len;
     }
-    for (const t of await Promise.all(jobs)) { ctx.drawImage(t.bmp, t.x, t.y); t.bmp.close(); }
+    for (const t of await Promise.all(jobs)) { // in order: copies use what is on the screen before the new tiles
+      if (t.bmp) { ctx.drawImage(t.bmp, t.x, t.y); t.bmp.close(); }
+      else ctx.drawImage(canvas, t.sx, t.sy, t.w, t.h, t.x, t.y, t.w, t.h);
+    }
   }
 
   const frac = e => { const r = canvas.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };

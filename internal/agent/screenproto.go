@@ -3,7 +3,6 @@ package agent
 import (
 	"encoding/binary"
 	"errors"
-	"time"
 	"unicode/utf8"
 )
 
@@ -12,14 +11,15 @@ import (
 // Text frames (JSON): {"t":"screen","w":W,"h":H} announces the frame size;
 // {"t":"error","msg":...}. Binary frames carry changed tiles:
 //
-//	u16 count, then for each tile: u16 x, u16 y, u16 w, u16 h, u32 len, JPEG bytes
+//	u16 count, then for each tile: u16 x, u16 y, u16 w, u16 h, u32 len, data
 //
+// The data is a JPEG, a PNG or, for viewers that asked for it, a copy instruction (see scroll.go).
 // All integers are big endian. Coordinates are in the announced frame size.
 
 // TileSize is the edge length of the change-detection grid.
 const TileSize = 128
 
-// Tile is one changed rectangle encoded as JPEG.
+// Tile is one changed rectangle. JPEG holds its data, which can also be a PNG or a copy instruction.
 type Tile struct {
 	X, Y, W, H int
 	JPEG       []byte
@@ -85,12 +85,13 @@ type InputMsg struct {
 	Meta  bool    `json:"m,omitempty"`
 	Text  string  `json:"s,omitempty"`
 	Q     int     `json:"q,omitempty"`     // JPEG quality 20..90
-	FPS   int     `json:"fps,omitempty"`   // 1..15
+	FPS   int     `json:"fps,omitempty"`   // 1..60
 	Scale int     `json:"scale,omitempty"` // 1 or 2 (downscale divisor)
 	Scan  int     `json:"sc,omitempty"`    // "ks": a raw hardware scan code (native viewer)
 	Ext   bool    `json:"ex,omitempty"`    // "ks": extended-key flag
 	Up    bool    `json:"up,omitempty"`    // "ks": key released
 	N     int     `json:"n,omitempty"`     // "ack": the frame number the viewer has finished drawing
+	Copy  bool    `json:"cp,omitempty"`    // "q": the viewer understands copy tiles (see scroll.go)
 	// "mon" selects monitor number B; "clipset" puts Text on the PC's clipboard; "clipget" asks for the PC's clipboard text.
 }
 
@@ -221,100 +222,6 @@ func DecideKey(m InputMsg, up bool) KeyAction {
 	return KeyAction{Scan: sk.Scan, Ext: sk.Ext, Up: up, OK: true}
 }
 
-// Adaptive keeps a remote session usable on a slow link. The viewer chooses a ceiling (frame rate and JPEG quality);
-// this lowers both while sends to the server are slow and raises them again, up to the ceiling, when the link recovers.
-type Adaptive struct {
-	MaxFPS, MaxQ int
-	fps, q       int
-	ewma         float64 // smoothed duration of one frame send, in milliseconds
-	rtt          float64 // smoothed frame round-trip time, in milliseconds
-	floor        float64 // lowest recent round-trip time: the link's own delay
-}
-
-// SetCeiling applies the viewer's choice and clamps the current values to it.
-func (a *Adaptive) SetCeiling(fps, q int) {
-	a.MaxFPS, a.MaxQ = fps, q
-	if a.fps == 0 || a.fps > fps {
-		a.fps = fps
-	}
-	if a.q == 0 || a.q > q {
-		a.q = q
-	}
-}
-
-// Observe records how long the last frame took to send.
-func (a *Adaptive) Observe(d time.Duration) {
-	ms := float64(d) / float64(time.Millisecond)
-	if a.ewma == 0 {
-		a.ewma = ms
-	} else {
-		a.ewma = 0.7*a.ewma + 0.3*ms
-	}
-	switch {
-	case a.ewma > 150:
-		a.fps = max(2, a.fps*3/4)
-		a.q = max(30, a.q-5)
-	case a.ewma < 40:
-		if a.fps < a.MaxFPS {
-			a.fps++
-		}
-		if a.q < a.MaxQ {
-			a.q = min(a.MaxQ, a.q+2)
-		}
-	}
-}
-
-// ObserveRTT records the round-trip time of a frame (sent until the viewer finished drawing it). The lowest value seen
-// recently is the link's own delay; anything above it is a queue building up. The picture stays smooth while the queue
-// is short, so the rate and quality rise while it is under about 60 ms and fall when it passes about 160 ms. A long
-// link on its own (a high floor) is not a reason to slow down: see Window, which keeps more frames in flight instead.
-func (a *Adaptive) ObserveRTT(d time.Duration) {
-	ms := float64(d) / float64(time.Millisecond)
-	if a.rtt == 0 {
-		a.rtt = ms
-	} else {
-		a.rtt = 0.6*a.rtt + 0.4*ms
-	}
-	if a.floor == 0 || ms < a.floor {
-		a.floor = ms
-	} else {
-		a.floor += (ms - a.floor) * 0.01 // let the floor follow a link that has become slower
-	}
-	queue := a.rtt - a.floor
-	switch {
-	case queue > 160:
-		a.fps = max(3, a.fps*3/4)
-		a.q = max(30, a.q-6)
-	case queue < 60:
-		if a.fps < a.MaxFPS {
-			a.fps = min(a.MaxFPS, a.fps+3)
-		}
-		if a.q < a.MaxQ {
-			a.q = min(a.MaxQ, a.q+3)
-		}
-	}
-}
-
-// Floor is the link's own round-trip delay in milliseconds (0 until measured).
-func (a *Adaptive) Floor() float64 { return a.floor }
-
-// Window is how many frames may be in flight: enough to keep the link busy for a whole round trip at the current rate.
-// With two frames and a 200 ms link the stream could never exceed 10 frames per second, however fast everything else is.
-func (a *Adaptive) Window() int {
-	rtt := a.floor
-	if a.rtt > 0 && rtt == 0 {
-		rtt = a.rtt
-	}
-	n := int(float64(max(1, a.fps))*rtt/1000*1.3) + 2
-	return min(12, max(2, n))
-}
-
-// RTT returns the smoothed round-trip time in milliseconds (0 when unknown).
-func (a *Adaptive) RTT() float64 { return a.rtt }
-
-func (a *Adaptive) FPS() int     { return max(1, a.fps) }
-func (a *Adaptive) Quality() int { return max(20, a.q) }
-
 // MonRect is one monitor in virtual-desktop pixels.
 type MonRect struct {
 	X, Y, W, H int
@@ -388,11 +295,36 @@ func RectRGBA(src []byte, w int, r Rect) []byte {
 	return out
 }
 
-// MotionQuality lowers the JPEG quality when most of the screen changed (video, dragging a window), because there the
-// frame rate matters more than crispness, and a still picture is re-sent sharply a moment later by the next change.
-func MotionQuality(q, changed, total int) int {
-	if total > 0 && changed*100/total >= 40 {
-		return max(30, q-15)
+// TrimRect shrinks a changed tile to the part that really changed, on a grid of softBlock pixels, so typing one letter
+// sends a letter-sized picture. r must contain a difference and prev must have the size of cur.
+func TrimRect(prev, cur []byte, w, h int, r Rect) Rect {
+	x0, x1, y0, y1 := r.X+r.W, r.X, r.Y+r.H, r.Y
+	for y := r.Y; y < r.Y+r.H; y++ {
+		a, b := prev[(y*w+r.X)*4:(y*w+r.X+r.W)*4], cur[(y*w+r.X)*4:(y*w+r.X+r.W)*4]
+		if string(a) == string(b) {
+			continue
+		}
+		y0, y1 = min(y0, y), y+1
+		l := 0
+		for a[l] == b[l] {
+			l++
+		}
+		e := len(a) - 1
+		for a[e] == b[e] {
+			e--
+		}
+		x0, x1 = min(x0, r.X+l/4), max(x1, r.X+e/4+1)
 	}
-	return q
+	x0, y0 = x0/softBlock*softBlock, y0/softBlock*softBlock
+	x1, y1 = min(w, (x1+softBlock-1)/softBlock*softBlock), min(h, (y1+softBlock-1)/softBlock*softBlock)
+	return Rect{x0, y0, x1 - x0, y1 - y0}
+}
+
+// isActionInput reports whether an input should be answered with a new picture right away.
+func isActionInput(t string) bool {
+	switch t {
+	case "md", "mu", "kd", "ku", "wh", "txt":
+		return true
+	}
+	return false
 }

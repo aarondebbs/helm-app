@@ -11,8 +11,6 @@ import (
 	"net/http"
 	"os"
 	"runtime"
-	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -343,35 +341,26 @@ type bitmapInfoHeader struct {
 }
 
 type capturer struct {
-	perfGrab, perfEnc, perfN atomic.Int64 // nanoseconds spent capturing / encoding and frames counted, for the stats line
-	deskName                 string
-	held                     map[uint16]bool // scan codes the viewer is holding down, released if the session ends
-	deskH                    uintptr
-	w, h                     int // native screen size
-	sw, sh                   int // streamed size
-	scale                    int
-	quality                  int
-	fps                      int
-	dib                      []byte // persistent capture bitmap memory, overwritten by every grab
-	dibDC                    uintptr
-	dibBmp                   uintptr
-	dibOld                   uintptr
-	dibW                     int
-	dibH                     int
-	scaled                   []byte // half-size copy, only used when scale is 2
-	cur                      []byte // the frame to stream: dib itself, or scaled
-	prev                     []byte // what the viewer already has
-	force                    bool
-	ad                       Adaptive
-	adMu                     sync.Mutex // the sender goroutine records timings while the capture loop reads them
-	send                     func(v any)
-	mons                     []MonRect
-	mon                      int // index into mons; only used when there is more than one monitor
-	vx, vy                   int // virtual desktop origin and size, for mapping the pointer
-	vw, vh                   int
-	flow                     *FlowControl // frames in flight, acknowledged by the viewer
-	soft                     SoftRegions  // regions sent as lower-quality JPEG, sharpened once the picture is still
-	changed                  time.Time    // when the picture last changed
+	deskName string
+	held     map[uint16]bool // scan codes the viewer is holding down, released if the session ends
+	deskH    uintptr
+	w, h     int // native screen size
+	sw, sh   int // streamed size
+	scale    int
+	dib      []byte // persistent capture bitmap memory, overwritten by every grab
+	dibDC    uintptr
+	dibBmp   uintptr
+	dibOld   uintptr
+	dibW     int
+	dibH     int
+	scaled   []byte // half-size copy, only used when scale is 2
+	cur      []byte // the frame to stream: dib itself, or scaled
+	send     func(v any)
+	mons     []MonRect
+	mon      int // index into mons; only used when there is more than one monitor
+	vx, vy   int // virtual desktop origin and size, for mapping the pointer
+	vw, vh   int
+	st       *Streamer // what changed, encoding and pacing
 }
 
 // attach makes the calling thread use the desktop that currently receives input.
@@ -389,7 +378,7 @@ func (cp *capturer) attach() bool {
 			procCloseDesktop.Call(cp.deskH)
 		}
 		cp.deskH, cp.deskName = h, name
-		cp.force = true
+		cp.st.Refresh()
 		return true
 	}
 	procCloseDesktop.Call(h)
@@ -443,7 +432,6 @@ func (cp *capturer) makeDIB(hdc uintptr, w, h int) error {
 	cp.dibOld, _, _ = procSelectObject.Call(dc, bmp)
 	cp.dibDC, cp.dibBmp, cp.dibW, cp.dibH = dc, bmp, w, h
 	cp.dib = unsafe.Slice((*byte)(ptrOf(bits)), w*h*4)
-	cp.prev = nil
 	return nil
 }
 
@@ -482,151 +470,57 @@ func (cp *capturer) scaleFrame() {
 	cp.cur = cp.scaled
 }
 
-// encJob is one frame's worth of changed regions, already converted to RGBA so the capture buffer can be reused.
-type encJob struct {
-	rects   []Rect
-	pix     [][]byte
-	flat    []bool // palette PNG candidates (text, UI); the rest are JPEG
-	quality int
-	seq     int // frame number the viewer acknowledges
-}
-
-// encodeAndSend turns a job into JPEG tiles and writes them. It runs in its own goroutine so the next frame can be
-// captured while this one is still being compressed and sent.
-func (cp *capturer) encodeAndSend(c *ws.Conn, job encJob) error {
-	encStart := time.Now()
-	tiles := make([]Tile, len(job.rects))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, max(1, runtime.NumCPU()))
-	for i := range job.rects {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(i int) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			r := job.rects[i]
-			tiles[i] = Tile{X: r.X, Y: r.Y, W: r.W, H: r.H, JPEG: EncodeRegion(job.pix[i], r.W, r.H, job.flat[i], job.quality)}
-		}(i)
-	}
-	wg.Wait()
-	cp.perfEnc.Add(int64(time.Since(encStart)))
-	sendStart := time.Now()
-	for len(tiles) > 0 { // batches keep each WebSocket message modest
-		n, size := 0, 0
-		for n < len(tiles) && (n == 0 || size+len(tiles[n].JPEG) < 512<<10) && n < 200 {
-			size += len(tiles[n].JPEG)
-			n++
-		}
-		if err := c.WriteMessage(ws.OpBinary, EncodeTiles(tiles[:n])); err != nil {
-			return err
-		}
-		tiles = tiles[n:]
-	}
-	// The viewer answers this marker with an acknowledgement once the frame is drawn.
-	if err := c.WriteMessage(ws.OpText, []byte(fmt.Sprintf(`{"t":"fr","n":%d}`, job.seq))); err != nil {
-		return err
-	}
-	if !cp.flow.Capable() { // an old viewer: all there is to go on is how fast the local write was
-		cp.adMu.Lock()
-		cp.ad.Observe(time.Since(sendStart))
-		cp.adMu.Unlock()
-	}
-	return nil
-}
-
-func isActionInput(t string) bool {
-	switch t {
-	case "md", "mu", "kd", "ku", "wh", "txt":
-		return true
-	}
-	return false
-}
-
 func captureLoop(ctx context.Context, c *ws.Conn, in <-chan InputMsg, viewOnly bool) {
-	cp := &capturer{scale: 1, force: true, flow: NewFlowControl()}
-	cp.ad.SetCeiling(30, 55)
+	cp := &capturer{scale: 1, st: NewStreamer(c, 30, 55)}
 	defer cp.freeDIB()
 	defer cp.releaseHeld()
-	var sendMu sync.Mutex
-	cp.send = func(v any) { sendMu.Lock(); defer sendMu.Unlock(); _ = sendJSON(c, v) }
-
-	// Stage two: compress and send. The channel holds one job, so capture runs one frame ahead at most and slows down
-	// by itself when the link cannot keep up.
-	jobs := make(chan encJob, 1)
-	failed := make(chan struct{})
-	var done sync.WaitGroup
-	done.Add(1)
-	go func() {
-		defer done.Done()
-		for job := range jobs {
-			if cp.encodeAndSend(c, job) != nil {
-				close(failed)
-				for range jobs { // drain so the producer never blocks
-				}
-				return
+	defer cp.st.Close()
+	cp.send = func(v any) { _ = sendJSON(c, v) }
+	handle := func(m InputMsg, next *time.Time) {
+		cp.handle(m, viewOnly)
+		if isActionInput(m.T) { // show the result of a click or key press straight away, not at the next tick
+			if t := time.Now().Add(12 * time.Millisecond); t.Before(*next) {
+				*next = t
 			}
 		}
-	}()
-	defer func() { close(jobs); done.Wait() }()
+	}
 
-	frames := 0
-	lastW, lastH := 0, 0
-	next := time.Now()
-	lastPerf := time.Now()
+	next, lastPerf, lastMons := time.Now(), time.Now(), time.Time{}
+	var grabNs, grabs int64
 	for ctx.Err() == nil {
-		select {
-		case <-failed:
-			return
-		default:
-		}
 		// drain pending input first so controls feel responsive
 		for drain := true; drain; {
 			select {
 			case m := <-in:
-				cp.handle(m, viewOnly)
-				if isActionInput(m.T) { // show the result of a click or key press straight away, not at the next tick
-					if t := time.Now().Add(12 * time.Millisecond); t.Before(next) {
-						next = t
-					}
-				}
+				handle(m, &next)
 			default:
 				drain = false
 			}
 		}
-		if wait := time.Until(next); wait > 0 {
+		wait := time.Until(next)
+		if wait <= 0 && !cp.st.Ready() { // the link is full: do not queue more. An acknowledgement ends the wait.
+			wait = 15 * time.Millisecond
+		}
+		if wait > 0 {
 			select {
 			case m := <-in:
-				cp.handle(m, viewOnly)
-				if isActionInput(m.T) {
-					if t := time.Now().Add(12 * time.Millisecond); t.Before(next) {
-						next = t
-					}
-				}
-				continue
+				handle(m, &next)
 			case <-ctx.Done():
 				return
-			case <-failed:
+			case <-cp.st.Failed():
 				return
 			case <-time.After(wait):
 			}
+			continue
 		}
-		cp.adMu.Lock()
-		cp.fps, cp.quality = cp.ad.FPS(), cp.ad.Quality()
-		cp.adMu.Unlock()
 		// pace from the previous deadline, not from now, so one slow frame does not permanently lower the rate
-		next = next.Add(time.Second / time.Duration(max(1, cp.fps)))
+		next = next.Add(cp.st.Interval())
 		if now := time.Now(); next.Before(now) {
 			next = now
 		}
-		if frames%(max(1, cp.fps)*2) == 0 {
+		if time.Since(lastMons) > 2*time.Second {
+			lastMons = time.Now()
 			cp.refreshMonitors()
-		}
-		frames++
-		cp.adMu.Lock()
-		cp.flow.SetMax(cp.ad.Window())
-		cp.adMu.Unlock()
-		if !cp.flow.CanSend() { // the viewer is still drawing earlier frames: do not queue more
-			continue
 		}
 		if !cp.attach() {
 			continue
@@ -636,97 +530,15 @@ func captureLoop(ctx context.Context, c *ws.Conn, in <-chan InputMsg, viewOnly b
 			continue
 		}
 		cp.scaleFrame()
-		cp.perfGrab.Add(int64(time.Since(t0)))
-		cp.perfN.Add(1)
+		grabNs, grabs = grabNs+int64(time.Since(t0)), grabs+1
 		if time.Since(lastPerf) >= time.Second {
 			lastPerf = time.Now()
-			if n := cp.perfN.Swap(0); n > 0 {
-				cp.adMu.Lock()
-				win, floor := cp.ad.Window(), cp.ad.Floor()
-				cp.adMu.Unlock()
-				_ = sendJSON(c, map[string]any{"t": "perf", "grab": cp.perfGrab.Swap(0) / n / 1e6, "enc": cp.perfEnc.Swap(0) / n / 1e6, "win": win, "net": int(floor), "target": cp.fps})
-			}
+			cp.send(cp.st.Perf(grabNs / grabs / 1e6))
+			grabNs, grabs = 0, 0
 		}
-		if cp.sw != lastW || cp.sh != lastH {
-			lastW, lastH = cp.sw, cp.sh
-			cp.prev = nil
-			if sendJSON(c, map[string]any{"t": "screen", "w": cp.sw, "h": cp.sh}) != nil {
-				return
-			}
-		}
-		if cp.force {
-			cp.prev, cp.force = nil, false
-			cp.soft.Take() // everything is about to be sent again
-		}
-		if len(cp.prev) != len(cp.cur) {
-			cp.prev = nil
-		}
-		rects := ChangedRects(cp.prev, cp.cur, cp.sw, cp.sh, TileSize)
-		if len(rects) == 0 {
-			// Nothing moved. Once the picture has been still for a moment, send the regions that went out as
-			// low-quality JPEG again at high quality, so text and photos sharpen up by themselves.
-			if cp.soft.Len() > 0 && time.Since(cp.changed) > 250*time.Millisecond {
-				cp.queueJob(ctx, jobs, failed, cp.soft.Take(), nil, 90)
-			}
-			continue
-		}
-		cp.changed = time.Now()
-		if cp.prev == nil {
-			cp.prev = make([]byte, len(cp.cur))
-		}
-		cp.soft.Invalidate(rects)
-		total := ((cp.sw + TileSize - 1) / TileSize) * ((cp.sh + TileSize - 1) / TileSize)
-		flat := make([]bool, len(rects))
-		for i, r := range rects {
-			flat[i] = FlatBGRA(cp.cur, cp.sw, r)
-		}
-		merged, mflat := MergeRuns(rects, flat)
-		q := MotionQuality(cp.quality, len(rects), total)
-		if !cp.queueJob(ctx, jobs, failed, merged, mflat, q) {
+		if cp.st.Frame(cp.cur, cp.sw, cp.sh, false) != nil {
 			return
 		}
-		for _, r := range rects {
-			CopyRect(cp.prev, cp.cur, cp.sw, r) // the viewer will have this region once the job is sent
-		}
-	}
-}
-
-// queueJob converts regions of the current frame and hands them to the sender. It reports false when the session ended.
-// flat may be nil, meaning every region is JPEG (used for the sharpening pass).
-func (cp *capturer) queueJob(ctx context.Context, jobs chan<- encJob, failed <-chan struct{}, rects []Rect, flat []bool, quality int) bool {
-	if len(rects) == 0 {
-		return true
-	}
-	if flat == nil {
-		flat = make([]bool, len(rects))
-	}
-	job := encJob{rects: rects, pix: make([][]byte, len(rects)), flat: flat, quality: quality, seq: cp.flow.Sent()}
-	var cw sync.WaitGroup
-	sem := make(chan struct{}, max(1, runtime.NumCPU()))
-	for i, r := range rects {
-		cw.Add(1)
-		sem <- struct{}{}
-		go func(i int, r Rect) {
-			defer cw.Done()
-			defer func() { <-sem }()
-			job.pix[i] = RectRGBA(cp.cur, cp.sw, r)
-		}(i, r)
-	}
-	cw.Wait()
-	if quality < 88 { // JPEG regions sent softly get sharpened later
-		for i, r := range rects {
-			if !flat[i] {
-				cp.soft.Add(r)
-			}
-		}
-	}
-	select {
-	case jobs <- job:
-		return true
-	case <-ctx.Done():
-		return false
-	case <-failed:
-		return false
 	}
 }
 
@@ -790,7 +602,7 @@ func (cp *capturer) refreshMonitors() {
 	}
 	g := func(i uintptr) int { v, _, _ := procGetSystemMetrics.Call(i); return int(int32(v)) }
 	cp.vx, cp.vy, cp.vw, cp.vh = g(76), g(77), g(78), g(79)
-	cp.force = true
+	cp.st.Refresh()
 	cp.announceMonitors()
 }
 
@@ -948,38 +760,23 @@ func (cp *capturer) releaseHeld() {
 func (cp *capturer) handle(m InputMsg, viewOnly bool) {
 	switch m.T {
 	case "ack":
-		if rtt, ok := cp.flow.Ack(m.N); ok {
-			cp.adMu.Lock()
-			cp.ad.ObserveRTT(rtt)
-			cp.adMu.Unlock()
-		}
+		cp.st.Ack(m.N)
 		return
 	case "q":
-		cp.adMu.Lock()
-		q, fps := cp.ad.MaxQ, cp.ad.MaxFPS
-		if m.Q >= 20 && m.Q <= 90 {
-			q = m.Q
-		}
-		if m.FPS >= 1 && m.FPS <= 60 {
-			fps = m.FPS
-		}
-		cp.ad.SetCeiling(fps, q)
-		cp.adMu.Unlock()
+		cp.st.Tune(m)
 		if m.Scale == 1 || m.Scale == 2 {
 			cp.scale = m.Scale
 		}
-		cp.force = true
 		return
 	case "mon":
 		if m.B >= 0 && m.B < len(cp.mons) && m.B != cp.mon {
 			cp.mon = m.B
-			cp.prev = nil
-			cp.force = true
+			cp.st.Refresh()
 			cp.announceMonitors()
 		}
 		return
 	case "refresh":
-		cp.force = true
+		cp.st.Refresh()
 		return
 	}
 	if viewOnly {
