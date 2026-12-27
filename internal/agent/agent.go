@@ -59,6 +59,9 @@ type Agent struct {
 	conn      *ws.Conn
 	cr        *creds
 
+	reached     chan struct{} // closed once this version has worked with the server for a while (see updateguard.go)
+	reachedOnce sync.Once
+
 	stMu sync.Mutex
 	tray TrayStatus
 
@@ -94,7 +97,7 @@ func New(cfg Config, logger *log.Logger) (*Agent, error) {
 	if cfg.DataDir == "" {
 		return nil, errors.New("data directory not set")
 	}
-	return &Agent{cfg: cfg, log: logger, cmdSem: make(chan struct{}, 8), self: newSelfEngine()}, nil
+	return &Agent{cfg: cfg, log: logger, cmdSem: make(chan struct{}, 8), self: newSelfEngine(), reached: make(chan struct{})}, nil
 }
 
 func (a *Agent) credsPath() string { return filepath.Join(a.cfg.DataDir, "device.json") }
@@ -162,6 +165,7 @@ func (a *Agent) Run(ctx context.Context) {
 	go a.serveControl(ctx)
 	go a.trayKeeper(ctx)
 	go a.selfLoop(ctx)
+	go a.watchUpdate(ctx, guardConnect, func() { os.Exit(1) })
 	backoff := 3 * time.Second
 	for ctx.Err() == nil {
 		started := time.Now()
@@ -283,6 +287,13 @@ func (a *Agent) session(ctx context.Context) error {
 	}()
 	hello := a.collectHello()
 	a.sendFrame(proto.Frame{T: proto.THello, Data: mustJSON(hello)})
+	go func() { // not at once: a version that connects and then crashes does not work either
+		select {
+		case <-sctx.Done():
+		case <-time.After(guardSettle):
+			a.confirmUpdate()
+		}
+	}()
 	go a.statsLoop(sctx)
 	go a.updateLoop(sctx)
 

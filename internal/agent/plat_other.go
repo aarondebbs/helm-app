@@ -124,9 +124,12 @@ func rdpPort() int {
 	return 3389
 }
 
-func applyUpdate(newExe string) error {
+func (a *Agent) applyUpdate(ctx context.Context, newExe, version string) error {
 	if realUnix() {
-		return linuxApplyUpdate(newExe)
+		return a.unixApplyUpdate(ctx, newExe, version)
+	}
+	if err := selfCheck(ctx, newExe, version); err != nil {
+		return err
 	}
 	return errors.New("self-update is only supported on Windows, Linux and macOS")
 }

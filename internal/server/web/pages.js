@@ -158,7 +158,7 @@ function backupPanel() {
       h('div', { class: 'row' }, actionButton('Back up now', async () => { await api('POST', '/api/backups', {}); toast('Backup created', 'ok'); draw(); }, 'primary'),
         h('button', { onclick: () => file.click() }, 'Upload a backup…'), file),
       bl.backups.length ? h('div', { class: 'tablewrap' }, table(['Backup', 'Created', 'Size', ''].map(x => ({ label: x })), bl.backups.map(b => h('tr', null,
-        h('td', { class: 'mono' }, b.name.replace(/^helm-|\.zip$/g, '')), h('td', { class: 'nowrap' }, fmtAgo(b.created)), h('td', { class: 'num' }, fmtBytes(b.size)),
+        h('td', { title: b.name }, ({ prerestore: 'Before a restore', 'pre-update': 'Before a server update', upload: 'Uploaded' })[b.name.replace(/^helm-|-\d{8}-\d{6}\.zip$/g, '')] || 'Backup', h('div', { class: 'mono muted small-text' }, b.name.replace(/^helm-|\.zip$/g, ''))), h('td', { class: 'nowrap' }, fmtAgo(b.created)), h('td', { class: 'num' }, fmtBytes(b.size)),
         h('td', { class: 'nowrap right' }, h('div', { class: 'row tight', style: { justifyContent: 'flex-end' } },
           actionButton('Download', async () => { await ensureStepUp(); downloadFile('/api/backups/' + encodeURIComponent(b.name)); }, 'small'),
           actionButton('Restore', async () => {
@@ -167,7 +167,7 @@ function backupPanel() {
           }, 'small danger'),
           actionButton('Delete', async () => { if (await confirmDialog('Delete this backup?', 'Delete', true)) { await api('DELETE', '/api/backups/' + encodeURIComponent(b.name)); draw(); } }, 'small ghost')))))))
         : h('p', { class: 'muted' }, 'No backups yet.'),
-      h('p', { class: 'muted small-text' }, 'A backup is made automatically every day and the newest ' + bl.keep + ' are kept. Backups contain your password hash and device credentials: store downloads safely.'));
+      h('p', { class: 'muted small-text' }, 'A backup is made automatically every day and the newest ' + bl.keep + ' are kept, plus the last five made before a restore or a server update. Backups contain your password hash and device credentials: store downloads safely.'));
   };
   draw();
   return panel('Backups and health', 'Automatic daily backups, one-click restore', null, box);
@@ -452,8 +452,8 @@ async function viewSessions() {
   let rows = [], kind = 'all', q = '';
   const KIND = { screen: 'Remote screen', term: 'Terminal', file: 'File transfer', rdp: 'RDP tunnel' };
   const draw = () => {
-    const r = rows.filter(x => (kind === 'all' || x.kind === kind) && (!q || (x.deviceName + ' ' + x.ip + ' ' + x.detail).toLowerCase().includes(q)));
-    const search = h('input', { type: 'search', placeholder: 'Search PC or IP…', value: q, 'aria-label': 'Search sessions' });
+    const r = rows.filter(x => (kind === 'all' || x.kind === kind) && (!q || (x.deviceName + ' ' + (x.user || '') + ' ' + x.ip + ' ' + x.detail).toLowerCase().includes(q)));
+    const search = h('input', { type: 'search', placeholder: 'Search PC, user or IP…', value: q, 'aria-label': 'Search sessions' });
     search.addEventListener('input', () => { q = search.value.toLowerCase(); const p = search.selectionStart; draw(); const n = $('input[aria-label="Search sessions"]'); if (n) { n.focus(); n.setSelectionRange(p, p); } });
     const active = rows.filter(x => x.result === 'active').length;
     clear(host).append(
@@ -461,10 +461,10 @@ async function viewSessions() {
         h('div', { class: 'kpi ' + (active ? 'accent' : '') }, h('div', { class: 'lbl' }, 'Active now'), h('div', { class: 'val' }, String(active))),
         h('div', { class: 'kpi' }, h('div', { class: 'lbl' }, 'Refused'), h('div', { class: 'val' }, String(rows.filter(x => x.result === 'refused').length)), h('div', { class: 'note' }, 'blocked by the person at the PC or an error'))),
       h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, search), h('div', { class: 'pills' }, [['all', 'All']].concat(Object.entries(KIND)).map(([k, l]) => h('button', { class: 'pill' + (kind === k ? ' on' : ''), onclick: () => { kind = k; draw(); } }, l)))),
-      h('div', { class: 'panel flush' }, table(['Started', 'PC', 'Type', 'Duration', 'From', 'Result', 'Details'].map(x => ({ label: x })), r.map(x => h('tr', null,
+      h('div', { class: 'panel flush' }, table(['Started', 'PC', 'Type', 'Duration', 'Opened by', 'From', 'Result', 'Details'].map(x => ({ label: x })), r.map(x => h('tr', null,
         h('td', { class: 'nowrap' }, fmtShort(x.started)), h('td', null, h('a', { href: '#/d/' + x.deviceId }, x.deviceName)),
         h('td', null, KIND[x.kind] || x.kind, x.viewOnly ? h('span', { class: 'muted' }, ' (view only)') : null),
-        h('td', { class: 'nowrap' }, x.result === 'active' ? 'in progress' : fmtSpan(x.started, x.ended) || '–'), h('td', { class: 'muted' }, x.ip),
+        h('td', { class: 'nowrap' }, x.result === 'active' ? 'in progress' : fmtSpan(x.started, x.ended) || '–'), h('td', null, x.user || h('span', { class: 'muted' }, '–')), h('td', { class: 'muted' }, x.ip),
         h('td', null, h('span', { class: 'badge ' + x.result }, x.result)), h('td', { class: 'muted wrap' }, x.detail || ''))), { empty: 'No sessions recorded yet. Screen, terminal, file and RDP sessions will appear here.' })));
   };
   const load = async () => { try { rows = await api('GET', '/api/sessions?limit=500'); if (my === routeToken) draw(); } catch (e) { clear(host).append('Could not load: ' + e.message); } };
@@ -824,7 +824,7 @@ function usersPanel() {
     if (!r.canManage) { clear(box).append(h('div', { class: 'muted' }, 'Only the owner can add or remove users.'), ...r.users.map(u => h('div', null, u.user + ' · ' + u.role))); return; }
     const nu = h('input', { type: 'text', placeholder: 'Username', autocomplete: 'off' }), nfn = h('input', { type: 'text', placeholder: 'Full name', autocomplete: 'off' }), nem = h('input', { type: 'email', placeholder: 'Email', autocomplete: 'off' });
     const np = h('input', { type: 'password', placeholder: 'Starting password', autocomplete: 'new-password' });
-    const nr = h('select', null, h('option', { value: 'admin' }, 'Admin'), h('option', { value: 'viewer' }, 'Viewer (read only)'));
+    const nr = h('select', { 'aria-label': 'Role' }, h('option', { value: 'admin' }, 'Admin'), h('option', { value: 'viewer' }, 'Viewer (read only)'));
     const shown = h('div');
     const rows = r.users.map(u => h('tr', null, h('td', null, h('b', null, u.fullName || u.user), u.fullName ? h('span', { class: 'muted' }, ' · ' + u.user) : null, u.owner ? h('span', { class: 'badge', style: { marginLeft: '6px' } }, 'owner') : null, u.email || u.title ? h('div', { class: 'muted small-text' }, [u.title, u.email].filter(Boolean).join(' · ')) : null),
       h('td', null, u.role), h('td', null, u.totp ? 'on' : 'off'),

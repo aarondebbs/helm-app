@@ -11,7 +11,7 @@ concurrency:
   group: screen-check-${{ github.ref }}
   cancel-in-progress: true
 env:
-  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes'
+  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers'
 jobs:
   windows:
     runs-on: windows-latest
@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version-file: go.mod, cache: false }
+        with: { go-version-file: go.mod, check-latest: true, cache: false } # the newest patch of that Go version
       - name: Stream tests
         shell: bash
         run: go test ./internal/viewer && go test ./internal/agent -run "$TESTS"
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version-file: go.mod, cache: false }
+        with: { go-version-file: go.mod, check-latest: true, cache: false } # the newest patch of that Go version
       - name: Build HelmIO for both kinds of Mac
         run: |
           mkdir -p bin

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,9 +18,22 @@ import (
 	"helm/internal/ws"
 )
 
+type actorKey struct{}
+
+// withActor notes which console user a request belongs to, for the activity log.
+func withActor(r *http.Request, user string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), actorKey{}, user))
+}
+
+// actorOf returns the console user a request belongs to, or "".
+func actorOf(r *http.Request) string {
+	u, _ := r.Context().Value(actorKey{}).(string)
+	return u
+}
+
 // record writes an audit entry for a request.
 func (s *Server) record(r *http.Request, action, device, detail string) {
-	s.audit.add(AuditEntry{IP: s.clientIP(r), Action: action, Device: device, Detail: detail})
+	s.audit.add(AuditEntry{User: actorOf(r), IP: s.clientIP(r), Action: action, Device: device, Detail: detail})
 }
 
 // ---- auth endpoints ----
@@ -48,14 +62,15 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	adm := s.st.account(req.User)
 	if adm == nil { // unknown user: spend the same time as a real check
-		adm = &Admin{User: "\x00", Salt: make([]byte, 16), Hash: make([]byte, 32), Iter: 1}
+		adm = &Admin{User: "\x00", Salt: make([]byte, 16), Hash: make([]byte, 32), Iter: pbkdf2Iter}
 	}
 	pwOK := checkPassword(adm, req.User, req.Password) && adm.User != "\x00"
 	step, codeOK := adm.checkCode(req.Code)
 	if !pwOK || !codeOK {
 		s.loginIP.fail(ip)
 		s.loginAcct.fail(s.acctKey(req.User))
-		s.audit.add(AuditEntry{IP: ip, Action: "login_failed"})
+		// name the account only when it exists: what was typed may be a password in the wrong box
+		s.audit.add(AuditEntry{User: strings.Trim(adm.User, "\x00"), IP: ip, Action: "login_failed"})
 		time.Sleep(500 * time.Millisecond)
 		writeErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
@@ -69,7 +84,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	token, sess := s.sess.create(ip, r.UserAgent(), adm.User, adm.Role)
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(), Value: token, Path: "/", HttpOnly: true,
 		Secure: !s.cfg.Dev, SameSite: http.SameSiteStrictMode})
-	s.audit.add(AuditEntry{IP: ip, Action: "login", Detail: adm.User})
+	s.audit.add(AuditEntry{User: adm.User, IP: ip, Action: "login", Detail: adm.User})
 	writeJSON(w, 200, map[string]any{"user": adm.User, "role": roleName(adm.Role), "csrf": sess.CSRF})
 }
 
@@ -84,9 +99,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request, sess *session)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, sess *session) {
-	if c, err := r.Cookie(s.cookieName()); err == nil {
-		s.sess.destroy(c.Value)
-	}
+	s.sess.destroy(sess)
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(), Value: "", Path: "/", MaxAge: -1, HttpOnly: true,
 		Secure: !s.cfg.Dev, SameSite: http.SameSiteStrictMode})
 	s.record(r, "logout", "", "")
@@ -193,13 +206,7 @@ func (s *Server) handleChangeUsername(w http.ResponseWriter, r *http.Request, se
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
-	s.sess.mu.Lock()
-	for _, v := range s.sess.m {
-		if v.User == sess.User {
-			v.User = nu
-		}
-	}
-	s.sess.mu.Unlock()
+	s.sess.rename(sess.User, nu)
 	s.record(r, "username_changed", "", nu)
 	writeJSON(w, 200, map[string]any{"user": nu})
 }
@@ -529,7 +536,7 @@ func (s *Server) handleCmd(w http.ResponseWriter, r *http.Request, sess *session
 		writeErr(w, 400, "args must be JSON")
 		return
 	}
-	job, err := s.hub.dispatch(id, req.Name, req.Args, "admin")
+	job, err := s.hub.dispatch(id, req.Name, req.Args, sess.User)
 	if err != nil {
 		code := 409
 		if errors.Is(err, errUnknownC) {
@@ -603,7 +610,7 @@ func (s *Server) handleWake(w http.ResponseWriter, r *http.Request, sess *sessio
 		return
 	}
 	args, _ := json.Marshal(map[string]any{"macs": target.Hello.MACs})
-	job, err := s.hub.dispatch(relay.ID, "wol", args, "admin")
+	job, err := s.hub.dispatch(relay.ID, "wol", args, sess.User)
 	if err != nil {
 		writeErr(w, 409, err.Error())
 		return

@@ -62,7 +62,7 @@ var ruleInfo = []struct{ ID, Title, Desc string }{
 	{RuleDiskLow, "Low disk space", "A drive has less free space than the configured percentage."},
 	{RuleNewDevice, "New PC waiting for approval", "A PC enrolled and is waiting for you to approve it."},
 	{RuleSecurity, "Critical or high security findings", "A scan found critical/high vulnerabilities or configuration problems."},
-	{RulePatches, "Security updates missing", "A scan found missing critical or important Windows updates."},
+	{RulePatches, "Security updates missing", "A scan found missing critical or important system updates."},
 	{RuleReboot, "Restart pending", "A PC has had a restart waiting (to finish installing updates) at its last scan."},
 	{RuleChat, "New chat message", "The person at a PC wrote to you from the Helm tray."},
 	{RuleSupport, "Support requested", "The person at a PC pressed Request support in the Helm tray menu."},
@@ -81,7 +81,8 @@ type Script struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
 	Desc      string    `json:"desc"`
-	Shell     string    `json:"shell"` // powershell | cmd
+	Shell     string    `json:"shell"`        // powershell | cmd | bash
+	OS        string    `json:"os,omitempty"` // windows | unix; empty for scripts from before 2.0.7, which run on every PC
 	Body      string    `json:"body"`
 	Timeout   int       `json:"timeout"` // seconds
 	CreatedAt time.Time `json:"createdAt"`
@@ -176,6 +177,7 @@ type SessionRec struct {
 	Started    time.Time `json:"started"`
 	Ended      time.Time `json:"ended,omitempty"`
 	ViewOnly   bool      `json:"viewOnly,omitempty"`
+	User       string    `json:"user,omitempty"` // the console user who opened it
 	IP         string    `json:"ip"`
 	Result     string    `json:"result"` // active | ended | refused
 	Detail     string    `json:"detail,omitempty"`
@@ -196,17 +198,19 @@ type dbData struct {
 	Sessions   []*SessionRec                         `json:"sessions"`
 	Seen       map[string]time.Time                  `json:"seen,omitempty"`
 	Inventory  map[string]*InvRec                    `json:"inventory,omitempty"`
-	AV         map[string]*AVRec                     `json:"av,omitempty"`       // device id -> antivirus intelligence state
-	Accepted   map[string]AcceptRec                  `json:"accepted,omitempty"` // finding key -> accepted risk
-	NoFix      map[string]time.Time                  `json:"noFix,omitempty"`    // "deviceID|software" -> when an update was found to be unavailable
-	Tasks      []TaskRec                             `json:"tasks,omitempty"`    // finished tasks of the last week
-	Patched    map[string]string                     `json:"patched,omitempty"`  // device id -> date (YYYY-MM-DD) of its last window run
-	Chat       map[string][]ChatMsg                  `json:"chat,omitempty"`     // device id -> conversation (kept 30 days)
-	Push       PushState                             `json:"push,omitempty"`     // phone notifications (Web Push)
-	AppJobs    []*AppJob                             `json:"appJobs,omitempty"`  // app installs waiting for their start time
-	Plans      map[string]*Plan                      `json:"plans,omitempty"`    // named plans (modules and settings)
-	SelfLog    map[string][]SelfRec                  `json:"selfLog,omitempty"`  // device id -> what self management did, newest last
-	AutoTry    map[string]time.Time                  `json:"autoTry,omitempty"`  // "deviceID|fixID" -> last automatic fix attempt
+	AV         map[string]*AVRec                     `json:"av,omitempty"`        // device id -> antivirus intelligence state
+	Accepted   map[string]AcceptRec                  `json:"accepted,omitempty"`  // finding key -> accepted risk
+	NoFix      map[string]time.Time                  `json:"noFix,omitempty"`     // "deviceID|software" -> when an update was found to be unavailable
+	Tasks      []TaskRec                             `json:"tasks,omitempty"`     // finished tasks of the last week
+	Patched    map[string]string                     `json:"patched,omitempty"`   // device id -> date (YYYY-MM-DD) of its last window run
+	Chat       map[string][]ChatMsg                  `json:"chat,omitempty"`      // device id -> conversation (kept 30 days)
+	Push       PushState                             `json:"push,omitempty"`      // phone notifications (Web Push)
+	AppJobs    []*AppJob                             `json:"appJobs,omitempty"`   // app installs waiting for their start time
+	Plans      map[string]*Plan                      `json:"plans,omitempty"`     // named plans (modules and settings)
+	SelfLog    map[string][]SelfRec                  `json:"selfLog,omitempty"`   // device id -> what self management did, newest last
+	Notices    []Notice                              `json:"notices,omitempty"`   // what the owner must know about the server itself
+	BadUpdate  string                                `json:"badUpdate,omitempty"` // a server version that was installed here and undone
+	AutoTry    map[string]time.Time                  `json:"autoTry,omitempty"`   // "deviceID|fixID" -> last automatic fix attempt
 }
 
 // AcceptRec records a finding the administrator has chosen to live with.
@@ -227,6 +231,7 @@ type DB struct {
 	path  string
 	d     dbData
 	dirty bool
+	lazy  time.Time // when the oldest change was made that may wait (see later); zero when there is none
 	kick  chan struct{}
 	stop  chan struct{}
 	done  chan struct{}
@@ -253,6 +258,7 @@ func OpenDB(dir string) (*DB, error) {
 		return nil, err
 	}
 	db.d.normalize()
+	db.dirty = db.d.closeInterrupted()
 	go db.saver()
 	return db, nil
 }
@@ -296,7 +302,7 @@ func (db *DB) flush() {
 		return
 	}
 	if os.Rename(tmp, db.path) == nil {
-		db.dirty = false
+		db.dirty, db.lazy = false, time.Time{}
 	}
 }
 
@@ -309,6 +315,9 @@ func (db *DB) Close() {
 	}
 	close(db.stop)
 	<-db.done
+	db.mu.Lock()
+	db.dirty = db.dirty || !db.lazy.IsZero()
+	db.mu.Unlock()
 	db.flush()
 }
 
@@ -322,6 +331,39 @@ func (db *DB) update(fn func(d *dbData)) {
 	case db.kick <- struct{}{}:
 	default:
 	}
+}
+
+// change runs fn under the write lock and schedules a save only when fn reports that it changed something. Everything
+// that runs on a timer must use this (or later), because every save writes the whole file, usually to an SD card.
+func (db *DB) change(fn func(d *dbData) bool) {
+	db.mu.Lock()
+	changed := fn(&db.d)
+	if changed {
+		db.dirty = true
+	}
+	db.mu.Unlock()
+	if changed {
+		select {
+		case db.kick <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// lazyWait is how long a change made with later may stay unsaved. A power cut loses at most this much of it.
+const lazyWait = 10 * time.Minute
+
+// later runs fn under the write lock for small, constant changes such as uptime counters. They are saved together with
+// the next real change, when the server stops, or after lazyWait.
+func (db *DB) later(fn func(d *dbData)) {
+	db.change(func(d *dbData) bool {
+		fn(d)
+		now := time.Now()
+		if db.lazy.IsZero() {
+			db.lazy = now
+		}
+		return now.Sub(db.lazy) >= lazyWait
+	})
 }
 
 // view runs fn under the read lock.

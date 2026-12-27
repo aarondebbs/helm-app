@@ -105,7 +105,7 @@ func (s *Server) alertConditions(set Settings) []cond {
 		}
 		a := online[d.ID]
 		if a == nil {
-			if set.OfflineMinutes > 0 && now.Sub(d.LastSeen) > time.Duration(set.OfflineMinutes)*time.Minute {
+			if set.OfflineMinutes > 0 && s.offlineFor(d, now, set.OfflineMinutes, "offline:"+d.ID) {
 				out = append(out, cond{RuleOffline, "offline:" + d.ID, d.ID, d.Name, "warning", d.Name + " is offline",
 					"Last seen " + humanAgo(now.Sub(d.LastSeen)) + " ago."})
 			}
@@ -177,6 +177,44 @@ func humanAgo(d time.Duration) string {
 
 var sevEmoji = map[string]string{"critical": "🔴", "warning": "🟠", "info": "🔵"}
 
+// offlineFor reports whether a PC that is not connected has been away for the given number of minutes. After the server
+// itself was down, the time before it came back does not count, because the PCs could not have been connected then: they
+// get the same number of minutes to return. An alert that was open before the restart stays open.
+func (s *Server) offlineFor(d Device, now time.Time, minutes int, key string) bool {
+	limit := time.Duration(minutes) * time.Minute
+	if now.Sub(d.LastSeen) <= limit {
+		return false
+	}
+	up, _ := s.upSince.Load().(time.Time)
+	if up.IsZero() || now.Sub(up) > limit {
+		return true
+	}
+	open := false
+	s.db.view(func(x *dbData) {
+		for _, a := range x.Alerts {
+			if a.Key == key && a.Resolved.IsZero() {
+				open = true
+				return
+			}
+		}
+	})
+	return open
+}
+
+// markSeen notes that every connected PC was seen just now. It is kept in memory and saved with the next save of the
+// PC list, at the latest when the server stops.
+func (s *Server) markSeen() {
+	online := s.hub.onlineIDs()
+	now := time.Now().UTC()
+	s.st.mu.Lock()
+	defer s.st.mu.Unlock()
+	for id := range online {
+		if d := s.st.d.Devices[id]; d != nil {
+			d.LastSeen = now
+		}
+	}
+}
+
 // evalAlerts opens alerts for new conditions and resolves the ones that cleared.
 func (s *Server) evalAlerts() {
 	set := s.db.settings()
@@ -187,6 +225,7 @@ func (s *Server) evalAlerts() {
 		}
 	}
 	active = append(active, s.customConditions(time.Now())...)
+	active = append(active, s.noticeConditions(time.Now())...)
 	keys := map[string]bool{}
 	for _, c := range active {
 		keys[c.key] = true
@@ -194,7 +233,8 @@ func (s *Server) evalAlerts() {
 	var opened []*Alert
 	var cleared []Alert
 	now := time.Now().UTC()
-	s.db.update(func(d *dbData) {
+	texts := false
+	s.db.change(func(d *dbData) bool {
 		open := map[string]*Alert{}
 		for _, a := range d.Alerts {
 			if a.Resolved.IsZero() {
@@ -202,8 +242,11 @@ func (s *Server) evalAlerts() {
 			}
 		}
 		for _, c := range active {
-			if open[c.key] != nil {
-				open[c.key].Detail, open[c.key].Title, open[c.key].Severity = c.detail, c.title, c.sev
+			if a := open[c.key]; a != nil {
+				if a.Detail != c.detail || a.Title != c.title || a.Severity != c.sev {
+					a.Detail, a.Title, a.Severity = c.detail, c.title, c.sev
+					texts = true // "last seen 12 min ago" changes all the time: not worth a save of its own
+				}
 				continue
 			}
 			a := &Alert{ID: randHex(6), Rule: c.rule, Key: c.key, DeviceID: c.devID, DeviceName: c.devName, Severity: c.sev, Title: c.title, Detail: c.detail, Opened: now}
@@ -219,7 +262,11 @@ func (s *Server) evalAlerts() {
 		if len(d.Alerts) > maxAlerts {
 			d.Alerts = d.Alerts[len(d.Alerts)-maxAlerts:]
 		}
+		return len(opened)+len(cleared) > 0
 	})
+	if texts && len(opened)+len(cleared) == 0 {
+		s.db.later(func(*dbData) {})
+	}
 	for _, a := range opened {
 		if a.Rule == RuleCustom {
 			s.notifyCustom(*a, "opened")

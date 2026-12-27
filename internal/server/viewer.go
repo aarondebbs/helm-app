@@ -14,6 +14,7 @@ import (
 // exactly one screen session on one PC.
 
 type viewerTicket struct {
+	sess     *session // the sign-in it was made from
 	device   string
 	viewOnly bool
 	exp      time.Time
@@ -51,7 +52,7 @@ func (s *Server) handleViewerTicket(w http.ResponseWriter, r *http.Request, sess
 		return true
 	})
 	t := randHex(16)
-	viewerTickets.Store(t, viewerTicket{device: req.Device, viewOnly: req.ViewOnly, exp: now.Add(viewerTicketTTL)})
+	viewerTickets.Store(t, viewerTicket{sess: sess, device: req.Device, viewOnly: req.ViewOnly, exp: now.Add(viewerTicketTTL)})
 	s.record(r, "viewer_ticket", req.Device, "")
 	writeJSON(w, 200, map[string]any{"ticket": t, "expires": int(viewerTicketTTL.Seconds())})
 }
@@ -69,9 +70,13 @@ func (s *Server) handleViewerWS(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 401, "the ticket has expired; open the viewer again from the console")
 		return
 	}
+	if !s.sess.valid(vt.sess) {
+		writeErr(w, 401, "you have signed out of the console; sign in and open the viewer again")
+		return
+	}
 	if a := s.hub.online(vt.device); a == nil || !a.approved.Load() {
 		writeErr(w, 409, "device is offline or not approved")
 		return
 	}
-	s.serveChannel(w, r, proto.KindScreen, vt.device, vt.viewOnly, "")
+	s.serveChannel(w, withActor(r, vt.sess.User), vt.sess, proto.KindScreen, vt.device, vt.viewOnly, "")
 }

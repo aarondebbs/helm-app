@@ -35,7 +35,8 @@ PC details open in a **side pane**. Terminal and Remote screen open in their own
   and listening ports. Results are scored 0–100. CVE matches are *potentially affected* (version-range matching, no exploit
   verification). The Pi downloads NVD data and caches it for 7 days; a free NVD API key in Settings speeds the first fill.
 * **Alerts** – offline PCs, low disk, new critical/KEV findings, etc., with optional **Telegram** notifications (bot token + chat id in Settings).
-* **Automation** – script library, schedules (interval/daily/weekly; all PCs, a group, a tag or chosen PCs), run history.
+* **Automation** – script library, schedules (interval/daily/weekly; all PCs, a group, a tag or chosen PCs), run history. A script is written for Windows (PowerShell or Command Prompt) or
+  for Macs and Linux (Bash); PCs with another system are skipped. Scripts saved before 2.0.7 run on every PC until they are edited.
 * **Software** – catalog and fleet-wide inventory (machine-wide and per-user installs, for every user on the PC); deploy via winget or an uploaded .msi/.exe (SHA-256 verified by the agent).
   Remove a program from every PC that has it with **Remove…** on the *Installed everywhere* tab. Helm runs the program's own
   uninstaller silently (Windows) or `apt remove` (Linux). Some Windows programs have no silent uninstaller and cannot be removed this way;
@@ -55,7 +56,7 @@ Only that one address can sign in. Sensitive changes still ask for the authentic
 
 ## Console users
 
-The first administrator is the **owner**. In *My account* the owner can add more users: an **admin** (full access) or a **viewer** (can look, but cannot change anything, open a remote screen or terminal, or see enrollment tokens, settings and backups). Each user has their own password and authenticator. Adding a user shows their authenticator key once; removing a user signs them out immediately. Google sign-in still maps to the owner account.
+The first administrator is the **owner**. In *My account* the owner can add more users: an **admin** (full access) or a **viewer** (can look, but cannot change anything, open a remote screen or terminal, or see enrollment tokens, settings and backups). Each user has their own password and authenticator. Adding a user shows their authenticator key once; removing a user signs them out immediately and ends what they have open (remote screens, terminals, file transfers, tunnels). The same happens on sign-out, and to your other sign-ins when you change your password. Google sign-in still maps to the owner account.
 
 ## Authenticator in a password manager
 
@@ -71,8 +72,10 @@ backups, updating this server, and the sign-in and account settings.
 ## Backups and health
 
 Settings, Backups and health shows disk space, memory, uptime and the state of the data files. The server makes a
-backup every day (kept for 14 days) and you can create, download and restore backups from the same page. A restore
-asks for a fresh authenticator code. `GET /healthz` answers `{"status":"ok"}` without signing in and returns 503 when
+backup every day (the newest 14 are kept) and one before every restore and server update (the newest 5 of each). You can
+create, download and restore backups from the same page. A restore asks for a fresh authenticator code. When a data file
+cannot be read at start-up, the server puts back the copy from the newest good backup, keeps the damaged file next to it
+(`*.damaged-<date>`) and raises an alert. `GET /healthz` answers `{"status":"ok"}` without signing in and returns 503 when
 the data folder cannot be written, so an uptime monitor can watch the Pi.
 
 ## Patch window
@@ -165,7 +168,7 @@ Hardware/OS inventory is collected from each online PC daily, stored on the serv
 
 ## Activity
 
-The Activity page shows a **Running now** panel (progress bar, percentage and current stage for each task, refreshed every 2 seconds), the last 7 days of finished tasks with their key stages, and the audit log. Percentages are reported for package/installer downloads, Windows updates and security scans; other tasks show stages only.
+The Activity page shows a **Running now** panel (progress bar, percentage and current stage for each task, refreshed every 2 seconds), the last 7 days of finished tasks with their key stages, and the audit log with the console user behind each action (from 2.0.7 on). Percentages are reported for package/installer downloads, Windows updates and security scans; other tasks show stages only.
 
 ## Customize the installer, and the taskbar icon
 

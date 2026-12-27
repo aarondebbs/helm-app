@@ -107,6 +107,9 @@ func runAgent(ctx context.Context, o *overrides) {
 			pub = b
 		}
 	}
+	if o == nil && agent.GuardUpdate(data, version, logger) {
+		os.Exit(1) // systemd or launchd starts the version that was put back
+	}
 	exe, _ := os.Executable()
 	a, err := agent.New(agent.Config{Server: server, EnrollToken: token, ConsentMode: consent, DataDir: data,
 		Version: version, AllowInsecure: insecure, UpdatePubKey: pub, ExePath: exe}, logger)

@@ -3,7 +3,7 @@
    Loaded after device.js. */
 
 const MODULES = [
-  { key: 'rmm', name: 'RMM', tag: 'Remote management', text: 'Remote screen, files, terminal, software and Windows updates, services and chat with the person at the PC.' },
+  { key: 'rmm', name: 'RMM', tag: 'Remote management', text: 'Remote screen, files, terminal, software and system updates, services and chat with the person at the PC.' },
   { key: 'av', name: 'Antivirus', tag: 'Malware protection', text: 'Scans, daily threat-intelligence updates, threat history. Uses Microsoft Defender, ClamAV or XProtect and keeps them current.' },
   { key: 'edr', name: 'EDR', tag: 'Detection and response', text: 'Process, network and start-up telemetry with suspicious-activity flags, and one-click network isolation.' },
 ];
@@ -310,7 +310,7 @@ function tabPlan(body, dev, id) {
         modsOwn ? modPick.node : null);
       const over = (dp.override || []).filter(x => x !== 'modules');
       const first = !ed && dp.planId === chosen.id;
-      ed = planSettingsEditor(first && dp.own ? dp.own : chosen.settings, { fixes: pl.fixes, modules: () => (modsOwn ? modPick.get() : chosen.modules), perPC: { plan: chosen.settings, over: first ? over : [] } });
+      ed = planSettingsEditor(first && dp.own ? dp.own : chosen.settings, { fixes: pl.fixes, modules: () => (modsOwn ? modPick.get() : chosen.modules), os: dev.hello && dev.hello.os, perPC: { plan: chosen.settings, over: first ? over : [] } });
       editorBox.append(ed.node);
     };
     clear(head).append(dp.planId ? null : h('div', { class: 'notice' }, 'This PC was set up before plans existed and keeps working as it did. Pick a plan to manage it with one.'),

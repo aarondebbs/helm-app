@@ -98,16 +98,17 @@ type updater struct {
 	st      UpdateStatus
 	man     *relManifest
 	busy    bool
-	api     string // GitHub API base
-	exe     string // path of the running binary (overridable for tests)
-	exit    func() // called after a server update was installed
+	api     string                            // GitHub API base
+	exe     string                            // path of the running binary (overridable for tests)
+	exit    func()                            // called after a server update was installed
+	try     func(path string) (string, error) // runs a downloaded server program and returns the version it reports
 	client  *http.Client
 	pub     ed25519.PublicKey
 	rootHst string
 }
 
 func newUpdater(cfg Config) *updater {
-	u := &updater{api: "https://api.github.com", client: &http.Client{Timeout: 15 * time.Minute}}
+	u := &updater{api: "https://api.github.com", client: &http.Client{Timeout: 15 * time.Minute}, try: tryBinary}
 	if cfg.GitHubAPI != "" {
 		u.api = strings.TrimRight(cfg.GitHubAPI, "/")
 	}
@@ -428,10 +429,14 @@ func (s *Server) applyServerUpdate(ctx context.Context, want string) (string, er
 	}
 	// A restore point first: an older version may not understand data a newer one wrote.
 	if _, err := s.makeBackup("pre-update"); err != nil {
-		s.log.Printf("updates: could not take a backup before updating: %v", err)
+		return "", fmt.Errorf("could not save a restore point first, nothing was changed: %w", err)
 	}
-	if err := swapBinary(u.exe, data); err != nil {
+	if err := installBinary(u.exe, data, m.Version, u.try); err != nil {
 		return "", fmt.Errorf("could not replace the server binary: %w", err)
+	}
+	// from here on the new version has to prove itself (see updateguard.go)
+	if err := (&updateMark{From: s.cfg.Version, To: m.Version, Exe: u.exe}).save(s.cfg.DataDir); err != nil {
+		s.log.Printf("updates: %v", err)
 	}
 	// Bring the agents along while we are here (best effort; verified the same way).
 	_, _ = s.importAgents(ctx, m, urls)
@@ -447,21 +452,6 @@ func looksExecutable(b []byte) bool {
 		return len(b) > 2 && b[0] == 'M' && b[1] == 'Z'
 	}
 	return len(b) > 4 && string(b[:4]) == "\x7fELF"
-}
-
-// swapBinary installs data as the running executable and keeps the old one as <exe>.prev.
-// Windows will not overwrite a running .exe but does allow renaming it, so the old file is moved aside first.
-func swapBinary(exe string, data []byte) error {
-	prev := exe + ".prev"
-	_ = os.Remove(prev)
-	if err := os.Rename(exe, prev); err != nil {
-		return err
-	}
-	if err := writeAtomic(exe, data, 0o755); err != nil {
-		_ = os.Rename(prev, exe) // put the old one back
-		return err
-	}
-	return nil
 }
 
 // listGitHubReleases returns the releases of the repository that Helm's workflow built, newest first.

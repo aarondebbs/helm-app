@@ -25,6 +25,7 @@ function setRow(title, hint, control) {
 /* The editor for everything a plan decides apart from its modules.
    opt.fixes     the catalogue of one-click fixes, from /api/plans
    opt.modules   () => the module keys of the plan or PC being edited (warns when a step needs a module that is off)
+   opt.os        for a single PC: its system, so settings that do nothing there are left out
    opt.perPC     for a single PC: { plan: the plan's own settings, over: Set of sections this PC sets itself }
    Returns { node, get(): settings, over(): the overridden sections }. */
 function planSettingsEditor(initial, opt) {
@@ -99,7 +100,7 @@ function planSettingsEditor(initial, opt) {
   });
 
   const pcSec = () => section('pc', 'PC and agent', 'How the PC itself is set up.', p => [
-    setRow('Turn Windows Fast Startup off', 'Lets Wake-on-LAN wake the PC from a full shutdown. Start-up can be a little slower.', sw(p, 'fastStartupOff')),
+    opt.os && opt.os !== 'windows' ? null : setRow('Turn Windows Fast Startup off', 'Lets Wake-on-LAN wake the PC from a full shutdown. Start-up can be a little slower.', sw(p, 'fastStartupOff')),
     setRow('Show the Helm icon in the tray', 'The icon next to the clock, with the connection status and the support contact.', toggle(!p.hideTray, v => { p.hideTray = !v; })),
     setRow('Show the Request support button', 'Lets the person at the PC ask you for help.', toggle(!p.noSupportBtn, v => { p.noSupportBtn = !v; })),
     h('label', { class: 'field' }, h('span', null, 'Support contact'), h('input', { type: 'text', maxLength: 200, value: p.supportText || '', placeholder: 'e.g. IT desk: it@example.com, ext 4400', oninput: e => { p.supportText = e.target.value; } }))]);

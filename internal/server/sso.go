@@ -238,7 +238,7 @@ func (s *Server) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	s.sess.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(), Value: token, Path: "/", HttpOnly: true, Secure: !s.cfg.Dev, SameSite: http.SameSiteStrictMode})
 	s.loginIP.reset(ip)
-	s.audit.add(AuditEntry{IP: ip, Action: "login", Detail: "google"})
+	s.audit.add(AuditEntry{User: sess.User, IP: ip, Action: "login", Detail: "google"})
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 

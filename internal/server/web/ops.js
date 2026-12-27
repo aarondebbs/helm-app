@@ -37,6 +37,10 @@ async function showRun(runId, title) {
 }
 
 // ---------- script dialogs ----------
+const SHELLS = [['powershell', 'PowerShell (Windows)'], ['cmd', 'Command Prompt (Windows)'], ['bash', 'Bash (Mac and Linux)']];
+const shellPicker = cur => h('select', { 'aria-label': 'Shell' }, SHELLS.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
+// Scripts saved before 2.0.7 had no Bash choice, so a script for a Mac or Linux machine was saved as PowerShell.
+const looksUnix = body => /^#!|\b(sudo|apt-get|apt|dnf|brew|systemctl|launchctl|softwareupdate|grep|chmod|chown)\b|\/(etc|usr|var|opt|Library|Users|home)\//.test(body);
 const SCRIPT_TEMPLATES = [
   ['Clean temporary files', 'powershell', 'Get-ChildItem "$env:SystemRoot\\Temp" -Recurse -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue\n"Temp folder cleaned"'],
   ['Flush DNS cache', 'cmd', 'ipconfig /flushdns'],
@@ -44,20 +48,27 @@ const SCRIPT_TEMPLATES = [
   ['Disk usage summary', 'powershell', 'Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n="UsedGB";e={[math]::Round($_.Used/1GB,1)}}, @{n="FreeGB";e={[math]::Round($_.Free/1GB,1)}} | Format-Table -AutoSize | Out-String'],
   ['Restart Print Spooler', 'powershell', 'Restart-Service -Name Spooler -Force\nGet-Service Spooler | Out-String'],
   ['Last boot time', 'powershell', '(Get-CimInstance Win32_OperatingSystem).LastBootUpTime'],
+  ['Disk usage summary', 'bash', 'df -h'],
+  ['Flush DNS cache', 'bash', 'if [ "$(uname)" = Darwin ]; then\n  dscacheutil -flushcache\n  killall -HUP mDNSResponder\nelse\n  resolvectl flush-caches\nfi\necho "DNS cache flushed"'],
+  ['List administrators', 'bash', 'if [ "$(uname)" = Darwin ]; then\n  dscl . -read /Groups/admin GroupMembership\nelse\n  getent group sudo wheel\nfi\nexit 0'],
+  ['Largest folders of the users', 'bash', 'if [ "$(uname)" = Darwin ]; then base=/Users; else base=/home; fi\ndu -xsk "$base"/*/* 2>/dev/null | sort -rn | head -20 | awk \'{ kb = $1; $1 = ""; printf "%8.1f MB %s\\n", kb / 1024, $0 }\''],
+  ['Uptime and load', 'bash', 'uptime'],
 ];
 
 async function scriptEditor(existing) {
   const s = Object.assign({ name: '', desc: '', shell: 'powershell', body: '', timeout: 120 }, existing || {});
   const name = h('input', { type: 'text', maxLength: 80, value: s.name, placeholder: 'e.g. Clear browser caches' });
   const desc = h('input', { type: 'text', maxLength: 300, value: s.desc, placeholder: 'What does it do?' });
-  const shellSel = h('select', null, h('option', { value: 'powershell', selected: s.shell !== 'cmd' }, 'PowerShell'), h('option', { value: 'cmd', selected: s.shell === 'cmd' }, 'Command Prompt'));
+  const anyPC = existing && !s.os; // saved before scripts were tied to a system
+  const shellSel = shellPicker(anyPC && looksUnix(s.body) ? 'bash' : s.shell);
   const timeout = h('input', { type: 'number', min: 5, max: 10800, value: s.timeout, style: { width: '7em' } });
   const body = h('textarea', { class: 'code', rows: 12, spellcheck: false, style: { width: '100%' } }, s.body);
-  const tpl = h('select', { onchange: e => { const t = SCRIPT_TEMPLATES[e.target.value]; if (t) { name.value = name.value || t[0]; shellSel.value = t[1]; body.value = t[2]; } e.target.value = ''; } },
-    h('option', { value: '' }, 'Start from a template…'), SCRIPT_TEMPLATES.map((t, i) => h('option', { value: i }, t[0])));
-  const form = h('div', { class: 'stack' }, existing ? null : tpl, h('label', { class: 'field' }, h('span', null, 'Name'), name), h('label', { class: 'field' }, h('span', null, 'Description'), desc),
+  const tpl = h('select', { 'aria-label': 'Template', onchange: e => { const t = SCRIPT_TEMPLATES[e.target.value]; if (t) { name.value = name.value || t[0]; shellSel.value = t[1]; body.value = t[2]; } e.target.value = ''; } },
+    h('option', { value: '' }, 'Start from a template…'), [['For Windows', t => t[1] !== 'bash'], ['For Mac and Linux', t => t[1] === 'bash']].map(([l, ok]) => h('optgroup', { label: l }, SCRIPT_TEMPLATES.map((t, i) => ok(t) ? h('option', { value: i }, t[0]) : null))));
+  const form = h('div', { class: 'stack' }, existing ? null : tpl,
+    anyPC ? h('div', { class: 'notice' }, 'This script was saved before Helm Cloud kept Windows scripts apart from Mac and Linux ones, so it still runs on every PC. Once you save it, it runs only on the systems of the shell you pick below.') : null, h('label', { class: 'field' }, h('span', null, 'Name'), name), h('label', { class: 'field' }, h('span', null, 'Description'), desc),
     h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Shell'), shellSel), h('label', { class: 'field' }, h('span', null, 'Timeout (seconds)'), timeout)),
-    h('label', { class: 'field' }, h('span', null, 'Script'), body), h('div', { class: 'notice warn' }, 'Scripts run as SYSTEM on the PC, with full control of it. Only run scripts you trust.'));
+    h('label', { class: 'field' }, h('span', null, 'Script'), body), h('div', { class: 'notice warn' }, 'Scripts run with full control of the PC (as SYSTEM on Windows, as root on a Mac or Linux). Only run scripts you trust. PCs with another system than the script is for are skipped.'));
   const ok = await modal(existing ? 'Edit script' : 'New script', form, [{ label: 'Cancel', value: false }, { label: 'Save script', value: true, cls: 'primary' }], { wide: true });
   if (!ok) return null;
   try {
@@ -71,14 +82,15 @@ async function runScriptDialog(target, scriptId) {
   const [scripts, devs] = await Promise.all([api('GET', '/api/scripts'), getDevices()]);
   const picker = target ? null : targetPicker(devs);
   const sel = h('select', null, h('option', { value: '' }, 'Ad-hoc script (type below)'), scripts.map(s => h('option', { value: s.id, selected: s.id === scriptId }, s.name)));
-  const shellSel = h('select', null, h('option', { value: 'powershell' }, 'PowerShell'), h('option', { value: 'cmd' }, 'Command Prompt'));
-  const body = h('textarea', { class: 'code', rows: 8, spellcheck: false, style: { width: '100%' }, placeholder: 'PowerShell or cmd commands' });
+  const chosen = target && target.devices ? devs.filter(d => target.devices.includes(d.id)) : [];
+  const shellSel = shellPicker(chosen.length && chosen.every(isLinux) ? 'bash' : 'powershell');
+  const body = h('textarea', { class: 'code', rows: 8, spellcheck: false, style: { width: '100%' }, placeholder: 'Commands to run', 'aria-label': 'Commands to run' });
   const adhoc = h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', null, 'Shell'), shellSel), body);
   const sync = () => adhoc.classList.toggle('hidden', !!sel.value);
   sel.addEventListener('change', sync); sync();
   const form = h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', null, 'Script'), sel), adhoc,
     target ? h('p', { class: 'muted', style: { margin: 0 } }, 'Runs on ' + plural(target.devices ? target.devices.length : 0, 'selected PC') + '.') : h('div', { class: 'field' }, h('span', null, 'Run on'), picker.el),
-    h('div', { class: 'notice warn' }, 'Runs as SYSTEM, without a prompt to the person at the PC. PCs that are offline are skipped.'));
+    h('div', { class: 'notice warn' }, 'Runs with full control (as SYSTEM on Windows, as root on a Mac or Linux), without a prompt to the person at the PC. PCs that are offline, or that the script is not written for, are skipped.'));
   const ok = await modal('Run script', form, [{ label: 'Cancel', value: false }, { label: 'Run now', value: true, cls: 'primary' }], { wide: true });
   if (!ok) return;
   const t = target || picker.get();
@@ -146,7 +158,7 @@ function viewAutomation(tab) {
       if (tab === 'scripts') {
         const list = await api('GET', '/api/scripts'); if (my !== routeToken) return;
         clear(host).append(list.length ? h('div', { class: 'panel flush' }, table(['Name', 'Shell', 'Updated', ''].map(x => ({ label: x })), list.map(sc => h('tr', null,
-          h('td', null, h('b', null, sc.name), sc.desc ? h('div', { class: 'muted small-text' }, sc.desc) : null), h('td', null, sc.shell === 'cmd' ? 'Command Prompt' : 'PowerShell'), h('td', { class: 'muted nowrap' }, fmtAgo(sc.updatedAt)),
+          h('td', null, h('b', null, sc.name), sc.desc ? h('div', { class: 'muted small-text' }, sc.desc) : null), h('td', null, sc.os ? (SHELLS.find(x => x[0] === sc.shell) || SHELLS[0])[1] : 'Any PC (saved before 2.0.7)'), h('td', { class: 'muted nowrap' }, fmtAgo(sc.updatedAt)),
           h('td', { class: 'right nowrap' }, h('div', { class: 'row tight', style: { justifyContent: 'flex-end' } },
             actionButton('Run', () => runScriptDialog(null, sc.id), 'small primary'), actionButton('Edit', async () => { if (await scriptEditor(sc)) load(); }, 'small'),
             actionButton('Delete', async () => { if (await confirmDialog('Delete "' + sc.name + '"? Schedules that use it are removed too.', 'Delete', true)) { await api('DELETE', '/api/scripts/' + sc.id); load(); } }, 'small danger')))))))
@@ -226,7 +238,7 @@ async function addPackageDialog(preset) {
   const name = h('input', { type: 'text', maxLength: 80, placeholder: 'e.g. Google Chrome', value: preset ? preset[0] : '' });
   const wid = h('input', { type: 'text', placeholder: 'e.g. Google.Chrome', value: preset ? preset[1] : '', class: 'mono' });
   const ver = h('input', { type: 'text', placeholder: 'latest', maxLength: 40 });
-  const file = h('input', { type: 'file', accept: '.msi,.exe,.deb,.pkg' });
+  const file = h('input', { type: 'file', accept: '.msi,.exe,.deb,.pkg', 'aria-label': 'Installer file' });
   const fname = h('input', { type: 'text', maxLength: 80, placeholder: 'Name shown in Helm' });
   const args = h('input', { type: 'text', placeholder: 'e.g. /S  or  /VERYSILENT /NORESTART', maxLength: 200, class: 'mono' });
   let mode = preset ? 'winget' : 'winget';

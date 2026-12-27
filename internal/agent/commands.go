@@ -723,11 +723,14 @@ func (a *Agent) cmdExec(ctx context.Context, c *cmdCtx) (any, error) {
 	if strings.TrimSpace(args.Script) == "" || len(args.Script) > 200000 {
 		return nil, errors.New("script required (max 200000 characters)")
 	}
-	if args.Shell == "" || realUnix() {
-		args.Shell = "powershell" // on Linux every script runs in bash/sh whatever shell was asked for
+	if args.Shell == "bash" && runtime.GOOS == "windows" {
+		return nil, errors.New("this script is for Macs and Linux machines")
+	}
+	if args.Shell == "" || args.Shell == "bash" || realUnix() {
+		args.Shell = "powershell" // the server skips scripts for the other system; here everything runs in bash (or sh)
 	}
 	if args.Shell != "powershell" && args.Shell != "cmd" {
-		return nil, errors.New("shell must be powershell or cmd")
+		return nil, errors.New("shell must be powershell, cmd or bash")
 	}
 	if args.Timeout <= 0 {
 		args.Timeout = 60

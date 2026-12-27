@@ -147,11 +147,19 @@ type session struct {
 	Role        string
 	IP          string
 	UA          string
+	ended       bool // signed out on purpose; nothing may be opened with it any more
+}
+
+// liveLink is something open that belongs to a sign-in: a remote screen, a terminal, a file transfer or an RDP tunnel.
+type liveLink struct {
+	sess *session
+	stop func()
 }
 
 type sessions struct {
-	mu sync.Mutex
-	m  map[string]*session // key: sha256 hex of cookie token
+	mu   sync.Mutex
+	m    map[string]*session // key: sha256 hex of cookie token
+	live map[*liveLink]struct{}
 }
 
 const (
@@ -161,7 +169,7 @@ const (
 )
 
 func newSessions() *sessions {
-	s := &sessions{m: map[string]*session{}}
+	s := &sessions{m: map[string]*session{}, live: map[*liveLink]struct{}{}}
 	go func() {
 		for range time.Tick(5 * time.Minute) {
 			s.gc()
@@ -211,27 +219,86 @@ func (s *sessions) get(token string) *session {
 	return v
 }
 
-func (s *sessions) destroy(token string) {
+// attach ties something open to the sign-in it was started from: stop is called when that sign-in is ended on purpose
+// (signed out, user removed or reset, password or two-step verification changed, backup restored). A sign-in that only
+// times out does not stop it, so a long remote session is not cut while someone is using it. It returns the function to
+// call when the thing has ended by itself, and false when the sign-in has already been ended.
+func (s *sessions) attach(sess *session, stop func()) (detach func(), ok bool) {
+	l := &liveLink{sess: sess, stop: stop}
 	s.mu.Lock()
-	delete(s.m, sha256hex(token))
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	if sess == nil || sess.ended {
+		return func() {}, false
+	}
+	s.live[l] = struct{}{}
+	return func() {
+		s.mu.Lock()
+		delete(s.live, l)
+		s.mu.Unlock()
+	}, true
 }
 
-func (s *sessions) destroyAll() {
-	s.mu.Lock()
-	s.m = map[string]*session{}
-	s.mu.Unlock()
-}
-
-// destroyAllExcept signs out every session but keep (used after a password change).
-func (s *sessions) destroyAllExcept(keep *session) {
+// end signs out every session that match accepts and stops what was opened from them, including things opened from a
+// sign-in that has timed out since.
+func (s *sessions) end(match func(*session) bool) {
+	var stops []func()
 	s.mu.Lock()
 	for k, v := range s.m {
-		if v != keep && v.User == keep.User {
+		if match(v) {
+			v.ended = true
 			delete(s.m, k)
 		}
 	}
+	for l := range s.live {
+		if l.sess.ended || match(l.sess) {
+			l.sess.ended = true
+			delete(s.live, l)
+			stops = append(stops, l.stop)
+		}
+	}
 	s.mu.Unlock()
+	for _, f := range stops {
+		f()
+	}
+}
+
+// valid reports whether nobody has ended this sign-in on purpose.
+func (s *sessions) valid(sess *session) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return sess != nil && !sess.ended
+}
+
+func (s *sessions) destroy(sess *session) {
+	s.end(func(v *session) bool { return v == sess })
+}
+
+func (s *sessions) destroyAll() {
+	s.end(func(*session) bool { return true })
+}
+
+// destroyAllExcept signs a user out everywhere but in keep (used after a password change).
+func (s *sessions) destroyAllExcept(keep *session) {
+	s.mu.Lock()
+	user := keep.User
+	s.mu.Unlock()
+	s.end(func(v *session) bool { return v != keep && v.User == user })
+}
+
+// rename moves every sign-in of a user, and what is open from it, to the new name.
+func (s *sessions) rename(from, to string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, v := range s.m {
+		if v.User == from {
+			v.User = to
+		}
+	}
+	for l := range s.live {
+		if l.sess.User == from {
+			l.sess.User = to
+		}
+	}
 }
 
 func (s *sessions) stepUpValid(sess *session) bool {
@@ -323,11 +390,5 @@ func TOTPNow(secret string, t time.Time) string {
 
 // destroyUser signs a user out everywhere.
 func (s *sessions) destroyUser(user string) {
-	s.mu.Lock()
-	for k, v := range s.m {
-		if v.User == user {
-			delete(s.m, k)
-		}
-	}
-	s.mu.Unlock()
+	s.end(func(v *session) bool { return v.User == user })
 }

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -59,10 +60,15 @@ type Server struct {
 	tasks     *taskBook
 	log       *log.Logger
 	handler   http.Handler
+	upSince   atomic.Value // time.Time the background work started; PCs need a moment to reconnect after that
 }
 
 // New creates a server.
 func New(cfg Config) (*Server, error) {
+	repaired, err := repairData(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
 	st, err := OpenStore(cfg.DataDir)
 	if err != nil {
 		return nil, err
@@ -96,6 +102,12 @@ func New(cfg Config) (*Server, error) {
 		audit:     newAudit(filepath.Join(cfg.DataDir, "audit.jsonl")),
 		log:       log.New(os.Stderr, "helm: ", log.LstdFlags),
 	}
+	for _, n := range repaired {
+		s.log.Printf("%s: %s", n.Title, n.Detail)
+		s.audit.add(AuditEntry{IP: "server", Action: "data_repaired", Detail: n.Detail})
+		db.update(func(d *dbData) { d.addNotice(n.Severity, n.Title, n.Detail) })
+	}
+	s.readUndone()
 	s.ensurePlans()
 	s.cve = newCVEEngine(cfg.DataDir, func() string { return s.db.settings().NVDKey })
 	s.tunnels = newTunnelMgr(s)
@@ -116,6 +128,7 @@ func (s *Server) Store() *Store { return s.st }
 
 // StartBackground launches the alert engine, scheduler and CVE downloader.
 func (s *Server) StartBackground() {
+	s.upSince.Store(time.Now())
 	s.cve.start()
 	s.wg.Add(14)
 	go s.loop(time.Hour, s.autoBackup)
@@ -164,6 +177,7 @@ func (s *Server) Close() {
 		close(s.stop)
 	}
 	s.wg.Wait()
+	s.markSeen()
 	s.cve.close()
 	s.db.Close()
 	s.st.Close()
@@ -455,7 +469,7 @@ func (s *Server) authed(fn authedFunc, mutating bool) http.HandlerFunc {
 				return
 			}
 		}
-		fn(w, r, sess)
+		fn(w, withActor(r, sess.User), sess)
 	}
 }
 

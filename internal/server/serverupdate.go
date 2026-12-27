@@ -61,6 +61,11 @@ func (s *Server) serverUpdateDue(now time.Time) string {
 	if latest == "" || !semverNewer(latest, s.cfg.Version) {
 		return ""
 	}
+	undone := false
+	s.db.view(func(d *dbData) { undone = d.BadUpdate != "" && sameVersion(d.BadUpdate, latest) })
+	if undone { // it was tried here and did not work
+		return ""
+	}
 	busy := false
 	activeSessions.Range(func(_, _ any) bool { busy = true; return false })
 	if busy {
@@ -88,8 +93,8 @@ func (s *Server) autoServerUpdate() {
 	got, err := s.applyServerUpdate(ctx, "")
 	if err != nil {
 		s.log.Printf("scheduled server update to %s failed: %v", v, err)
-		s.audit.add(AuditEntry{Action: "server_update_failed", Detail: v + ": " + err.Error()})
+		s.audit.add(AuditEntry{IP: "server", Action: "server_update_failed", Detail: v + ": " + err.Error()})
 		return
 	}
-	s.audit.add(AuditEntry{Action: "server_updated", Detail: got + " (scheduled)"})
+	s.audit.add(AuditEntry{IP: "server", Action: "server_updated", Detail: got + " (scheduled)"})
 }

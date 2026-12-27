@@ -13,7 +13,7 @@ func (s *Server) sessionStart(r *http.Request, deviceID, kind string, viewOnly b
 		name = d.Name
 	}
 	rec := &SessionRec{ID: randHex(6), DeviceID: deviceID, DeviceName: name, Kind: kind, Started: time.Now().UTC(),
-		ViewOnly: viewOnly, IP: s.clientIP(r), Result: "active"}
+		ViewOnly: viewOnly, User: actorOf(r), IP: s.clientIP(r), Result: "active"}
 	s.db.update(func(d *dbData) {
 		d.Sessions = append(d.Sessions, rec)
 		if len(d.Sessions) > maxSessions {

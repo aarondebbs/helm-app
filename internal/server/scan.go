@@ -507,7 +507,11 @@ func (s *Server) collectScan(deviceID, actor string) {
 		sc.Status = "done"
 	}
 	s.db.update(func(x *dbData) { x.Scans[deviceID] = sc })
-	s.audit.add(AuditEntry{Time: time.Now().UTC(), Action: "scan_finished", Device: deviceID, Detail: sc.Status, IP: actor})
+	e := AuditEntry{Action: "scan_finished", Device: deviceID, Detail: sc.Status, IP: actor}
+	if s.st.account(actor) != nil { // a console user asked for it, not the server
+		e.User, e.IP = actor, ""
+	}
+	s.audit.add(e)
 }
 
 func (s *Server) scanView(deviceID string) (ScanView, bool) {

@@ -472,7 +472,10 @@ func copyFile(src, dst string) error {
 
 // applyUpdate swaps the running executable for newExe and restarts the service.
 // A running .exe can be renamed but not overwritten, so the old file is moved aside.
-func applyUpdate(newExe string) error {
+func (a *Agent) applyUpdate(ctx context.Context, newExe, version string) error {
+	if err := selfCheck(ctx, newExe, version); err != nil {
+		return err
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err

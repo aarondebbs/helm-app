@@ -1,6 +1,24 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.0.7', date: '2026-12-27', title: 'Safer and steadier', new: [
+    'The activity log and the list of remote sessions show which console user did what, also in the CSV exports.',
+    'Scripts can be written in Bash for Macs and Linux machines, with ready-made examples. A script skips PCs it is not written for. Scripts you saved earlier keep running as before until you edit them.',
+    'A server update that does not work is undone: Helm Cloud goes back to the previous version and tells you. The new version is also tried once before it is installed.',
+    'If a data file is damaged, for example by a failing SD card, the server repairs it from the newest good backup, keeps the damaged file and tells you.',
+  ], better: [
+    'The server writes to its disk far less often while nothing changes, which is easier on a Raspberry Pi\u2019s SD card.',
+    'Mac and Linux agents check an update before installing it, and go back to the previous version if the new one keeps stopping or cannot reach the server.',
+    'The safety copy made before a server update is now in the list of backups, so you can restore it. Daily backups are no longer pushed out by other copies.',
+    'Built with a newer, supported version of the Go tools, with its latest security fixes.',
+  ], fixed: [
+    'Signing out, removing or resetting a user, or changing a password or two-step verification now also ends the remote screens, terminals, file transfers and tunnels that are open.',
+    'The Files page refuses to delete or rename the system folders of Macs and Linux machines, as it already did for Windows.',
+    'No more false \u201cPC offline\u201d alerts right after the server restarts.',
+    'Scripts, scans and remote sessions that a server restart cut off no longer show as running for ever.',
+    'The sign-in page takes the same time for a wrong name as for a wrong password.',
+    'Texts that spoke only of Windows are right for Macs and Linux too, and more fields have a name for screen readers.',
+  ] },
   { v: '2.0.6', date: '2026-12-27', title: 'Remote screen on Macs', fixed: [
     'Remote screen is back in the side menu of a Mac\u2019s page. It was hidden there by mistake.',
     'Dropping a file on a Mac\u2019s remote screen saves it in the folder you choose.',

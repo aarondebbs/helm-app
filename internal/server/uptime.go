@@ -84,7 +84,8 @@ func (s *Server) sampleUptime() {
 			pcs = append(pcs, pc{d.ID, online[d.ID] != nil})
 		}
 	}
-	s.db.update(func(d *dbData) {
+	s.markSeen()
+	s.db.later(func(d *dbData) {
 		if d.Uptime == nil {
 			d.Uptime = map[string][]dayCount{}
 		}

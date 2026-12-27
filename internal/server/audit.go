@@ -11,6 +11,7 @@ import (
 // AuditEntry is one line of the audit log.
 type AuditEntry struct {
 	Time   time.Time `json:"time"`
+	User   string    `json:"user,omitempty"` // the console user who did it; empty for what the server or a PC did
 	IP     string    `json:"ip"`
 	Action string    `json:"action"`
 	Device string    `json:"device,omitempty"`

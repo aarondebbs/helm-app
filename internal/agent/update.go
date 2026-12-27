@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -74,7 +73,7 @@ func (a *Agent) updateLoop(ctx context.Context) {
 	case <-time.After(time.Duration(60+rand.Intn(120)) * time.Second):
 	}
 	for {
-		if msg, err := a.checkAndUpdate(ctx); err != nil {
+		if msg, err := a.checkAndUpdate(ctx, false); err != nil {
 			a.log.Printf("update check: %v", err)
 		} else if msg != "" {
 			a.log.Printf("update: %s", msg)
@@ -88,7 +87,7 @@ func (a *Agent) updateLoop(ctx context.Context) {
 }
 
 func (a *Agent) cmdAgentUpdate(ctx context.Context, c *cmdCtx) (any, error) {
-	msg, err := a.checkAndUpdate(ctx)
+	msg, err := a.checkAndUpdate(ctx, true)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +99,7 @@ func (a *Agent) cmdAgentUpdate(ctx context.Context, c *cmdCtx) (any, error) {
 
 // checkAndUpdate downloads, verifies and applies a newer signed release.
 // It returns a description when an update was applied.
-func (a *Agent) checkAndUpdate(ctx context.Context) (string, error) {
+func (a *Agent) checkAndUpdate(ctx context.Context, byHand bool) (string, error) {
 	if len(a.cfg.UpdatePubKey) == 0 {
 		return "", errors.New("self-update is disabled: no update signing key is built into this agent")
 	}
@@ -135,6 +134,9 @@ func (a *Agent) checkAndUpdate(ctx context.Context) (string, error) {
 	if !newerVersion(info.Version, a.cfg.Version) {
 		return "", nil
 	}
+	if err := a.mayInstall(info.Version, byHand); err != nil {
+		return "", err
+	}
 	if !strings.HasPrefix(info.URL, "/dl/releases/") {
 		return "", errors.New("unexpected update URL")
 	}
@@ -151,14 +153,7 @@ func (a *Agent) checkAndUpdate(ctx context.Context) (string, error) {
 	if err := VerifyRelease(a.cfg.UpdatePubKey, info, runtime.GOOS, runtime.GOARCH, sum); err != nil {
 		return "", err
 	}
-	// Smoke test: the new binary must report the announced version.
-	out, err := exec.CommandContext(ctx, newExe, "version").Output()
-	if runtime.GOOS == "windows" || err == nil {
-		if err != nil || strings.TrimSpace(string(out)) != info.Version {
-			return "", fmt.Errorf("new binary failed its self-check (%v)", err)
-		}
-	}
-	if err := applyUpdate(newExe); err != nil {
+	if err := a.applyUpdate(ctx, newExe, info.Version); err != nil {
 		return "", err
 	}
 	return "installed " + info.Version + "; restarting", nil

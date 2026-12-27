@@ -187,7 +187,7 @@ func (s *Server) customConditions(now time.Time) []cond {
 			a := online[d.ID]
 			switch r.Kind {
 			case "offline":
-				if a == nil && now.Sub(d.LastSeen) > time.Duration(r.Minutes)*time.Minute {
+				if a == nil && s.offlineFor(d, now, r.Minutes, base) {
 					add("", d.Name+" is offline ("+r.Name+")", "Last seen "+humanAgo(now.Sub(d.LastSeen))+" ago.")
 				}
 			case "metric":

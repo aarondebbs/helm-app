@@ -17,16 +17,17 @@ import (
 )
 
 // Backups: a zip of the administrator/device store, the database and the audit log. Created daily (kept: the
-// newest 14), on demand, and before any restore. Downloading or restoring needs a fresh authenticator check
+// newest 14), on demand, and before any restore or server update. Downloading or restoring needs a fresh authenticator check
 // because the archive contains secrets (password hash, authenticator secret, agent credentials).
 
 const (
-	backupKeep    = 14
+	backupKeep    = 14 // daily and manual ones
+	backupKeepOne = 5  // of each other kind: before a restore, before an update, uploaded
 	backupMaxZip  = 64 << 20
 	backupMaxFile = 256 << 20
 )
 
-var reBackupName = regexp.MustCompile(`^helm-(backup|prerestore|upload)-[0-9]{8}-[0-9]{6}\.zip$`)
+var reBackupName = regexp.MustCompile(`^helm-(backup|prerestore|pre-update|upload)-([0-9]{8}-[0-9]{6})\.zip$`)
 
 type backupInfo struct {
 	Name    string    `json:"name"`
@@ -48,7 +49,7 @@ func (db *DB) snapshot() ([]byte, error) {
 	return json.Marshal(&db.d)
 }
 
-// makeBackup writes a new archive; kind is "backup" or "prerestore".
+// makeBackup writes a new archive; kind is "backup", "prerestore" or "pre-update".
 func (s *Server) makeBackup(kind string) (backupInfo, error) {
 	stb, err := s.st.snapshot()
 	if err != nil {
@@ -120,18 +121,30 @@ func (s *Server) listBackups() []backupInfo {
 	return out
 }
 
-// pruneBackups keeps the newest backupKeep scheduled/manual archives; restore safety copies are kept too but pruned the same way.
+func backupKind(name string) string {
+	if m := reBackupName.FindStringSubmatch(name); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// pruneBackups keeps the newest archives of each kind, so a few updates or restores never push out the daily ones.
 func (s *Server) pruneBackups() {
-	l := s.listBackups()
-	for i := backupKeep; i < len(l); i++ {
-		_ = os.Remove(filepath.Join(s.backupDir(), l[i].Name))
+	n := map[string]int{}
+	for _, b := range s.listBackups() {
+		k := backupKind(b.Name)
+		n[k]++
+		if k == "backup" && n[k] > backupKeep || k != "backup" && n[k] > backupKeepOne {
+			_ = os.Remove(filepath.Join(s.backupDir(), b.Name))
+		}
 	}
 }
 
 func (s *Server) autoBackup() {
-	l := s.listBackups()
-	if len(l) > 0 && time.Since(l[0].Created) < 23*time.Hour {
-		return
+	for _, b := range s.listBackups() { // an uploaded archive or a copy made before a restore is not today's backup
+		if backupKind(b.Name) == "backup" && time.Since(b.Created) < 23*time.Hour {
+			return
+		}
 	}
 	if _, err := s.makeBackup("backup"); err != nil {
 		s.log.Printf("backup failed: %v", err)
@@ -170,7 +183,7 @@ func readBackup(b []byte) (stateJSON, dbJSON []byte, err error) {
 		return nil, nil, errors.New("the archive does not contain state.json and db.json")
 	}
 	var d data
-	if err := json.Unmarshal(stateJSON, &d); err != nil || d.Admin.User == "" {
+	if err := json.Unmarshal(stateJSON, &d); err != nil || d.Admin == nil || d.Admin.User == "" {
 		return nil, nil, errors.New("state.json in the archive is not a valid Helm state file")
 	}
 	var dd dbData
@@ -197,6 +210,12 @@ func (s *Server) restoreBackup(b []byte) error {
 	if _, err := s.makeBackup("prerestore"); err != nil {
 		return fmt.Errorf("could not save a safety copy first: %w", err)
 	}
+	if d.Devices == nil {
+		d.Devices = map[string]*Device{}
+	}
+	if d.Tokens == nil {
+		d.Tokens = map[string]*Token{}
+	}
 	s.st.mu.Lock()
 	s.st.d = d
 	err = s.st.saveLocked()
@@ -206,6 +225,7 @@ func (s *Server) restoreBackup(b []byte) error {
 	}
 	s.db.update(func(cur *dbData) {
 		dd.normalize()
+		dd.closeInterrupted()
 		*cur = dd
 	})
 	s.db.flush()

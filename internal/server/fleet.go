@@ -47,7 +47,7 @@ func (s *Server) handleDeviceScan(w http.ResponseWriter, r *http.Request, sess *
 
 func (s *Server) handleDeviceScanStart(w http.ResponseWriter, r *http.Request, sess *session) {
 	id := r.PathValue("id")
-	if err := s.startScan(id, "admin"); err != nil {
+	if err := s.startScan(id, sess.User); err != nil {
 		writeErr(w, 409, err.Error())
 		return
 	}
@@ -378,7 +378,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, sess *sess
 		}
 		csvOut(w, "helm-software", rows)
 	case "sessions":
-		rows := [][]string{{"Started", "Ended", "PC", "Type", "View only", "From IP", "Result", "Detail"}}
+		rows := [][]string{{"Started", "Ended", "PC", "Type", "View only", "User", "From IP", "Result", "Detail"}}
 		s.db.view(func(d *dbData) {
 			for i := len(d.Sessions) - 1; i >= 0; i-- {
 				x := d.Sessions[i]
@@ -386,14 +386,14 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, sess *sess
 				if !x.Ended.IsZero() {
 					end = x.Ended.Format(time.RFC3339)
 				}
-				rows = append(rows, []string{x.Started.Format(time.RFC3339), end, x.DeviceName, x.Kind, fmt.Sprint(x.ViewOnly), x.IP, x.Result, x.Detail})
+				rows = append(rows, []string{x.Started.Format(time.RFC3339), end, x.DeviceName, x.Kind, fmt.Sprint(x.ViewOnly), x.User, x.IP, x.Result, x.Detail})
 			}
 		})
 		csvOut(w, "helm-sessions", rows)
 	case "audit":
-		rows := [][]string{{"Time", "IP", "Action", "Device", "Detail"}}
+		rows := [][]string{{"Time", "User", "IP", "Action", "Device", "Detail"}}
 		for _, e := range s.audit.tail(1000) {
-			rows = append(rows, []string{e.Time.Format(time.RFC3339), e.IP, e.Action, e.Device, e.Detail})
+			rows = append(rows, []string{e.Time.Format(time.RFC3339), e.User, e.IP, e.Action, e.Device, e.Detail})
 		}
 		csvOut(w, "helm-audit", rows)
 	default:

@@ -45,6 +45,10 @@ release logs** lists every release with its real change log. Each has **Install*
 A backup is taken first, the file is verified against the release signature, and the server restarts by itself (PCs
 reconnect within seconds). **Update PCs now** rolls the new agent out; PCs verify the signature before swapping.
 
+When this server runs 2.0.7 or later, an update is tried once before it is installed, and undone when the new version stops
+three times in a row or does not answer within five minutes: the server goes back to the previous version and raises an
+alert. Mac and Linux agents from 2.0.7 on do the same when the new agent keeps stopping or cannot reach the server for 30 minutes.
+
 Rolling back is safe for the program but an older version may not understand data a newer one saved; restore the
 automatic backup (Settings, Backups) if something looks wrong.
 

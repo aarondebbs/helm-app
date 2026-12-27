@@ -18,6 +18,8 @@ import (
 	"helm/internal/ws"
 )
 
+const signedOutMsg = "This session has ended because you were signed out."
+
 var activeSessions sync.Map // deviceID+kind -> struct{}
 
 func sendStatus(c *ws.Conn, t, msg string) {
@@ -58,12 +60,12 @@ func (s *Server) handleUIChannel(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, "device is offline or not approved")
 		return
 	}
-	s.serveChannel(w, r, kind, device, q.Get("viewOnly") == "1", q.Get("shell"))
+	s.serveChannel(w, withActor(r, sess.User), sess, kind, device, q.Get("viewOnly") == "1", q.Get("shell"))
 }
 
 // serveChannel pairs an operator's WebSocket (the browser, or the native viewer after a ticket check) with an agent data
 // channel and relays between them until either side ends.
-func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, device string, viewOnly bool, shell string) {
+func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *session, kind, device string, viewOnly bool, shell string) {
 	key := device + "/" + kind
 	if _, busy := activeSessions.LoadOrStore(key, struct{}{}); busy {
 		writeErr(w, 409, "a "+kind+" session is already open for this device")
@@ -80,6 +82,15 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, devi
 	c.KeepAlive(25 * time.Second)
 	defer c.Close(ws.CloseNormal, "")
 
+	// signing out, or losing the account, ends what is open
+	out := make(chan struct{})
+	detach, ok := s.sess.attach(sess, func() { close(out) })
+	if !ok {
+		sendStatus(c, "error", signedOutMsg)
+		return
+	}
+	defer detach()
+
 	args := proto.OpenArgs{ViewOnly: viewOnly}
 	if kind == proto.KindTerminal {
 		args.Shell = shell
@@ -93,6 +104,13 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, devi
 		return
 	}
 	defer ac.Close(ws.CloseNormal, "")
+	select {
+	case <-out: // signed out while the PC was being contacted
+		ac.Close(ws.CloseNormal, "")
+		sendStatus(c, "error", signedOutMsg)
+		return
+	default:
+	}
 	ac.SetIdleTimeout(2 * time.Minute)
 	// A burst of screen change (dragging windows around) makes one very large frame; the 1 MB default
 	// dropped the whole session on those, so allow what the agent is allowed to send.
@@ -101,12 +119,25 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, devi
 	s.record(r, kind+"_start", device, fmt.Sprintf("viewOnly=%v", viewOnly))
 	recID := s.sessionStart(r, device, kind, viewOnly)
 	defer func() {
+		why := ""
+		select {
+		case <-out:
+			why = "signed out"
+		default:
+		}
 		s.record(r, kind+"_end", device, time.Since(started).Round(time.Second).String())
-		s.sessionEnd(recID, "ended", "")
+		s.sessionEnd(recID, "ended", why)
 	}()
 	sendStatus(c, "status", "connected")
 
-	done := make(chan string, 2)
+	done := make(chan string, 3)
+	go func() { // a sign-out must end it at once, also while one side is blocked in a write
+		select {
+		case <-out:
+			done <- signedOutMsg
+		case <-ac.Done():
+		}
+	}()
 	go func() { // agent -> browser
 		why := "The PC ended the session. Someone may have clicked the red banner on it, or the PC restarted, went to sleep or lost its connection."
 		defer func() { done <- why }()
@@ -140,7 +171,9 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, kind, devi
 		}
 	}()
 	// Tell the person why it ended when the PC's side did; otherwise the viewer only sees a bare "closed (1000)".
-	if why := <-done; why != "" {
+	why := <-done
+	ac.Close(ws.CloseNormal, "") // first, so nothing more reaches the PC however slow the operator's side is
+	if why != "" {
 		sendStatus(c, "error", why)
 	}
 }
@@ -196,6 +229,12 @@ func (s *Server) handleFileDownload(w http.ResponseWriter, r *http.Request, sess
 		return
 	}
 	defer ac.Close(ws.CloseNormal, "")
+	detach, ok := s.sess.attach(sess, func() { ac.Close(ws.CloseNormal, "") })
+	if !ok {
+		writeErr(w, 401, "not signed in")
+		return
+	}
+	defer detach()
 	ac.SetIdleTimeout(2 * time.Minute)
 	ac.SetReadLimit(8 << 20)
 	f, _, _, err := readCtl(ac)
@@ -270,6 +309,12 @@ func (s *Server) handleFileUpload(w http.ResponseWriter, r *http.Request, sess *
 		return
 	}
 	defer ac.Close(ws.CloseNormal, "")
+	detach, ok := s.sess.attach(sess, func() { ac.Close(ws.CloseNormal, "") })
+	if !ok {
+		writeErr(w, 401, "not signed in")
+		return
+	}
+	defer detach()
 	ac.SetIdleTimeout(2 * time.Minute)
 	f, _, _, err := readCtl(ac)
 	if err != nil {
@@ -327,6 +372,8 @@ type tunnel struct {
 	ln    net.Listener
 	busy  atomic.Bool
 	timer *time.Timer
+	owner string // the console user who opened it
+	free  func() // detaches it from their sign-in
 	cmu   sync.Mutex
 	conn  net.Conn
 }
@@ -344,7 +391,7 @@ const (
 	tunnelPortHi = 33899
 )
 
-func (m *tunnelMgr) open(deviceID string, ttl time.Duration) (*tunnel, error) {
+func (m *tunnelMgr) open(sess *session, deviceID string, ttl time.Duration) (*tunnel, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, t := range m.m {
@@ -364,7 +411,13 @@ func (m *tunnelMgr) open(deviceID string, ttl time.Duration) (*tunnel, error) {
 	if ln == nil {
 		return nil, errors.New("no free tunnel port")
 	}
-	t := &tunnel{ID: randHex(6), DeviceID: deviceID, Bind: m.s.cfg.RDPBind, Port: port, Expires: time.Now().Add(ttl), ln: ln}
+	t := &tunnel{ID: randHex(6), DeviceID: deviceID, Bind: m.s.cfg.RDPBind, Port: port, Expires: time.Now().Add(ttl), ln: ln, owner: sess.User}
+	detach, ok := m.s.sess.attach(sess, func() { m.close(t.ID) })
+	if !ok {
+		_ = ln.Close()
+		return nil, errors.New("not signed in")
+	}
+	t.free = detach
 	t.timer = time.AfterFunc(ttl, func() { m.close(t.ID) })
 	m.m[t.ID] = t
 	go m.serve(t)
@@ -380,6 +433,7 @@ func (m *tunnelMgr) close(id string) bool {
 		return false
 	}
 	t.timer.Stop()
+	t.free()
 	_ = t.ln.Close()
 	t.cmu.Lock()
 	if t.conn != nil {
@@ -426,12 +480,12 @@ func (m *tunnelMgr) serve(t *tunnel) {
 			defer c.Close()
 			ac, err := m.s.hub.openChannel(t.DeviceID, proto.KindTCP, proto.OpenArgs{}, 20*time.Second)
 			if err != nil {
-				m.s.audit.add(AuditEntry{Action: "rdp_tunnel_failed", Device: t.DeviceID, Detail: err.Error()})
+				m.s.audit.add(AuditEntry{User: t.owner, Action: "rdp_tunnel_failed", Device: t.DeviceID, Detail: err.Error()})
 				return
 			}
 			defer ac.Close(ws.CloseNormal, "")
 			ac.SetIdleTimeout(10 * time.Minute)
-			m.s.audit.add(AuditEntry{Action: "rdp_tunnel_connection", Device: t.DeviceID, Detail: c.RemoteAddr().String()})
+			m.s.audit.add(AuditEntry{User: t.owner, Action: "rdp_tunnel_connection", Device: t.DeviceID, Detail: c.RemoteAddr().String()})
 			done := make(chan struct{}, 2)
 			go func() {
 				defer func() { done <- struct{}{} }()
@@ -481,7 +535,7 @@ func (s *Server) handleRDPOpen(w http.ResponseWriter, r *http.Request, sess *ses
 		writeErr(w, 409, "device is offline or not approved")
 		return
 	}
-	t, err := s.tunnels.open(id, time.Duration(req.Minutes)*time.Minute)
+	t, err := s.tunnels.open(sess, id, time.Duration(req.Minutes)*time.Minute)
 	if err != nil {
 		writeErr(w, 409, err.Error())
 		return

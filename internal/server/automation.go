@@ -63,7 +63,8 @@ type runSpec struct {
 	Kind, Title, ScheduleID, Trigger string
 	Cmd                              string
 	Args                             json.RawMessage
-	Scan                             bool // use the scan pipeline instead of a single command
+	Scan                             bool   // use the scan pipeline instead of a single command
+	OS                               string // for scripts: the system it is written for (see scriptOS), empty for any
 }
 
 func (s *Server) newRun(spec runSpec, devs []Device) *Run {
@@ -124,7 +125,11 @@ func (s *Server) execRun(run *Run, devs []Device, spec runSpec, actor string) {
 				s.setResult(run.ID, i, rr)
 				return
 			}
-			if why := notApplicable(d, spec.Cmd); why != "" {
+			why := notApplicable(d, spec.Cmd)
+			if why == "" {
+				why = wrongSystem(d, spec.OS)
+			}
+			if why != "" {
 				rr.Status, rr.Err = "skipped", why
 				s.setResult(run.ID, i, rr)
 				return
@@ -168,6 +173,33 @@ func notApplicable(d Device, cmd string) string {
 		return "Not applicable: Remote Desktop is a Windows feature"
 	}
 	return ""
+}
+
+// cleanShell returns a shell Helm knows; anything else counts as PowerShell.
+func cleanShell(s string) string {
+	if s == "cmd" || s == "bash" {
+		return s
+	}
+	return "powershell"
+}
+
+// scriptOS is the kind of system a shell belongs to.
+func scriptOS(shell string) string {
+	if shell == "bash" {
+		return "unix"
+	}
+	return "windows"
+}
+
+// wrongSystem says why a script is not run on this PC ("" when it is).
+func wrongSystem(d Device, want string) string {
+	if want == "" || d.Hello == nil || d.Hello.OS == "" || (want == "windows") == (d.Hello.OS == "windows") {
+		return ""
+	}
+	if want == "windows" {
+		return "Not applicable: this script is written for Windows"
+	}
+	return "Not applicable: this script is written for Macs and Linux"
 }
 
 func summarize(cmd string, raw json.RawMessage) (string, *int) {
@@ -218,9 +250,7 @@ func (s *Server) handleScriptSave(w http.ResponseWriter, r *http.Request, sess *
 		writeErr(w, 400, "a name (up to 80 characters) and a script body are required")
 		return
 	}
-	if req.Shell != "cmd" {
-		req.Shell = "powershell"
-	}
+	req.Shell = cleanShell(req.Shell)
 	if req.Timeout < 5 || req.Timeout > 10800 {
 		req.Timeout = 120
 	}
@@ -233,6 +263,7 @@ func (s *Server) handleScriptSave(w http.ResponseWriter, r *http.Request, sess *
 			x = &Script{ID: randHex(6), CreatedAt: now}
 			d.Scripts[x.ID] = x
 		}
+		x.OS = scriptOS(req.Shell)
 		x.Name, x.Desc, x.Shell, x.Body, x.Timeout, x.UpdatedAt = req.Name, req.Desc, req.Shell, req.Body, req.Timeout, now
 		saved = *x
 	})
@@ -280,22 +311,22 @@ func (s *Server) handleRunScript(w http.ResponseWriter, r *http.Request, sess *s
 	if !readJSON(w, r, &req) {
 		return
 	}
-	title := "Ad-hoc script"
+	title, forOS := "Ad-hoc script", ""
 	if req.ScriptID != "" {
 		sc, ok := s.scriptByID(req.ScriptID)
 		if !ok {
 			writeErr(w, 404, "no such script")
 			return
 		}
-		req.Body, req.Shell, req.Timeout, title = sc.Body, sc.Shell, sc.Timeout, sc.Name
+		req.Body, req.Shell, req.Timeout, title, forOS = sc.Body, sc.Shell, sc.Timeout, sc.Name, sc.OS
+	} else {
+		forOS = scriptOS(cleanShell(req.Shell))
 	}
 	if strings.TrimSpace(req.Body) == "" || len(req.Body) > 200000 || !validTarget(req.Target) {
 		writeErr(w, 400, "a script and a target are required")
 		return
 	}
-	if req.Shell != "cmd" {
-		req.Shell = "powershell"
-	}
+	req.Shell = cleanShell(req.Shell)
 	if req.Timeout < 5 || req.Timeout > 10800 {
 		req.Timeout = 120
 	}
@@ -305,10 +336,10 @@ func (s *Server) handleRunScript(w http.ResponseWriter, r *http.Request, sess *s
 		return
 	}
 	args, _ := json.Marshal(proto.ExecArgs{Script: req.Body, Shell: req.Shell, Timeout: req.Timeout})
-	spec := runSpec{Kind: "script", Title: title, Trigger: "manual", Cmd: "exec", Args: args}
+	spec := runSpec{Kind: "script", Title: title, Trigger: "manual", Cmd: "exec", Args: args, OS: forOS}
 	run := s.newRun(spec, devs)
 	s.record(r, "script_run", "", fmt.Sprintf("%s on %d PC(s)", title, len(devs)))
-	go s.execRun(run, devs, spec, "admin")
+	go s.execRun(run, devs, spec, sess.User)
 	writeJSON(w, 200, run)
 }
 
@@ -331,7 +362,7 @@ func (s *Server) handleRunScan(w http.ResponseWriter, r *http.Request, sess *ses
 	spec := runSpec{Kind: "scan", Title: "Security scan", Trigger: "manual", Scan: true}
 	run := s.newRun(spec, devs)
 	s.record(r, "scan_run", "", fmt.Sprintf("%d PC(s)", len(devs)))
-	go s.execRun(run, devs, spec, "admin")
+	go s.execRun(run, devs, spec, sess.User)
 	writeJSON(w, 200, run)
 }
 
@@ -509,7 +540,7 @@ func (s *Server) fireSchedule(sc *Schedule, trigger string) (*Run, error) {
 			return nil, errors.New("the script was deleted")
 		}
 		args, _ := json.Marshal(proto.ExecArgs{Script: scr.Body, Shell: scr.Shell, Timeout: scr.Timeout})
-		spec.Kind, spec.Cmd, spec.Args = "script", "exec", args
+		spec.Kind, spec.Cmd, spec.Args, spec.OS = "script", "exec", args, scr.OS
 	case "scan":
 		spec.Kind, spec.Scan = "scan", true
 	case "updates.install":
@@ -527,7 +558,7 @@ func (s *Server) fireSchedule(sc *Schedule, trigger string) (*Run, error) {
 func (s *Server) runDueSchedules() {
 	now := time.Now()
 	var due []Schedule
-	s.db.update(func(d *dbData) {
+	s.db.change(func(d *dbData) bool {
 		for _, sc := range d.Schedules {
 			if sc.Enabled && !sc.NextRun.IsZero() && !sc.NextRun.After(now) {
 				// If the server was down for a long time, run once and move on instead of catching up.
@@ -536,6 +567,7 @@ func (s *Server) runDueSchedules() {
 				due = append(due, *sc)
 			}
 		}
+		return len(due) > 0
 	})
 	for i := range due {
 		if _, err := s.fireSchedule(&due[i], "schedule"); err != nil {
@@ -732,7 +764,7 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, sess *sess
 	}
 	run := s.newRun(spec, devs)
 	s.record(r, "deploy", "", fmt.Sprintf("%s on %d PC(s)", spec.Title, len(devs)))
-	go s.execRun(run, devs, spec, "admin")
+	go s.execRun(run, devs, spec, sess.User)
 	writeJSON(w, 200, run)
 }
 

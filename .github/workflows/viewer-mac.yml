@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version-file: go.mod, cache: false }
+        with: { go-version-file: go.mod, check-latest: true, cache: false } # the newest patch of that Go version
       - name: Build the viewer for both kinds of Mac
         working-directory: cmd/helm-viewer-mac
         env:

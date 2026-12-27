@@ -172,7 +172,7 @@ func TestCloudUpdateServerBinary(t *testing.T) {
 	s := updServer(t, srv.URL, pub, "0.3.1")
 	exe := filepath.Join(t.TempDir(), "helm-server")
 	os.WriteFile(exe, []byte("old-binary"), 0o755)
-	s.upd.exe = exe
+	s.upd.exe, s.upd.try = exe, func(string) (string, error) { return "0.4.0", nil }
 	var exited atomic.Bool
 	s.upd.exit = func() { exited.Store(true) }
 	v, err := s.applyServerUpdate(t.Context(), "")
@@ -224,7 +224,7 @@ func TestPickAVersionAndSeeItsLog(t *testing.T) {
 	// "latest" refuses to go backwards, a chosen version is allowed to (rollback).
 	exe := filepath.Join(t.TempDir(), "helm-server")
 	os.WriteFile(exe, []byte("current"), 0o755)
-	s.upd.exe, s.upd.exit = exe, func() {}
+	s.upd.exe, s.upd.exit, s.upd.try = exe, func() {}, func(string) (string, error) { return "0.4.0", nil }
 	if _, err := s.applyServerUpdate(t.Context(), ""); err == nil {
 		t.Fatal("latest moved a newer server backwards")
 	}

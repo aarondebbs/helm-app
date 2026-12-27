@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -73,6 +74,13 @@ func serve(args []string) error {
 	repo := fs.String("update-repo", "", "GitHub repository (owner/name) to read releases from when none is set in the portal yet")
 	trust := fs.Bool("trust-proxy", true, "trust X-Forwarded-For from a loopback reverse proxy such as Tailscale Funnel")
 	_ = fs.Parse(args)
+	l := log.New(os.Stderr, "helm: ", log.LstdFlags)
+	if server.Guard(*data, version, l) {
+		os.Exit(1) // the service manager starts the version that was put back
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go server.WatchUpdate(ctx, *data, version, *listen, l, func() { os.Exit(1) })
 	s, err := server.New(server.Config{DataDir: *data, Listen: *listen, Dev: *dev, TrustProxy: *trust, RDPBind: *rdp, DefaultRepo: *repo, Version: version, UpdatePubKey: updatePubKey})
 	if err != nil {
 		return err

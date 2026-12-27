@@ -123,7 +123,7 @@ func builtinPlans() []*Plan {
 	self.Settings.Fixes.Auto = true
 	self.Settings.Self = PlanSelf{Enabled: true, Mode: selfLocalMode, Updates: true, Fixes: true, Threats: true, Upkeep: true}
 	return []*Plan{
-		mk("rmm", "Remote management", "Remote screen, files, terminal, software and Windows updates.", "rmm"),
+		mk("rmm", "Remote management", "Remote screen, files, terminal, software and system updates.", "rmm"),
 		mk("rmm-av", "Remote management + Antivirus", "Everything in Remote management, plus malware protection.", "rmm", "av"),
 		mk("av-edr", "Antivirus + EDR", "Protection and detection without remote control.", "av", "edr"),
 		mk("everything", "Everything", "Remote management, antivirus and EDR.", "rmm", "av", "edr"),

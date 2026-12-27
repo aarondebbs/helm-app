@@ -1200,7 +1200,7 @@ async function viewActivity() {
     const [rows, devs] = await Promise.all([api('GET', '/api/audit?limit=300'), getDevices()]);
     const names = Object.fromEntries(devs.map(d => [d.id, d.name]));
     // Plain-language activity feed: each entry is a sentence, grouped by day, with the technical detail tucked away.
-    const CMD = { exec: 'ran a command', 'process.kill': 'ended a program', 'service.control': 'changed a service', power: 'sent a power action', 'updates.install': 'installed Windows updates', 'updates.check': 'checked for updates',
+    const CMD = { exec: 'ran a command', 'process.kill': 'ended a program', 'service.control': 'changed a service', power: 'sent a power action', 'updates.install': 'installed system updates', 'updates.check': 'checked for updates',
       'file.delete': 'deleted a file', 'file.rename': 'renamed a file', 'file.mkdir': 'made a folder', 'file.list': 'browsed files', 'av.scan': 'ran an antivirus scan', 'av.update': 'updated antivirus intelligence', 'av.status': 'checked antivirus',
       'edr.isolate': 'isolated the PC from the network', 'edr.release': 'released the PC from isolation', 'edr.snapshot': 'took an EDR snapshot', 'agent.update': 'updated the agent', 'agent.uninstall': 'removed the agent', 'rdp.enable': 'turned Remote Desktop on', 'rdp.disable': 'turned Remote Desktop off',
       inventory: 'collected the hardware inventory', 'software.list': 'listed installed software', 'winget.upgrade': 'updated an app', 'winget.install': 'installed an app', 'winget.uninstall': 'removed an app', 'fix.apply': 'applied a security fix', msg: 'sent a message', 'scan.software': 'scanned software', 'scan.config': 'scanned settings', 'scan.ports': 'scanned ports' };
@@ -1209,9 +1209,9 @@ async function viewActivity() {
       const dev = r.device ? (names[r.device] || 'a PC') : '', det = r.detail || '', a = r.action;
       const user = det.split(' ')[0];
       switch (a) {
-        case 'login': return T('Someone', det === 'google' ? 'signed in with Google' : 'signed in', '', 'access', 'in', 'ok');
+        case 'login': return T(r.user || 'Someone', det === 'google' ? 'signed in with Google' : 'signed in', '', 'access', 'in', 'ok');
         case 'login_failed': return T('', 'A sign-in failed' + (det ? ' (' + det + ')' : ''), '', 'access', 'warn', 'bad');
-        case 'logout': return T('Someone', 'signed out', '', 'access', 'out');
+        case 'logout': return T(r.user || 'Someone', 'signed out', '', 'access', 'out');
         case 'stepup': return T('', 'Authenticator code confirmed for a sensitive action', '', 'access', 'key');
         case 'stepup_failed': return T('', 'A wrong authenticator code was entered', '', 'access', 'warn', 'bad');
         case 'enroll': return T('', 'A new PC connected: ' + det, '', 'pc', 'plus', 'ok');
@@ -1252,6 +1252,9 @@ async function viewActivity() {
         case 'backup_downloaded': return T('', 'Downloaded a backup', '', 'admin', 'download');
         case 'backup_uploaded': return T('', 'Uploaded a backup', '', 'admin', 'download');
         case 'server_updated': return T('', 'Updated the Helm Cloud server', '', 'admin', 'zap', 'ok');
+        case 'server_update_undone': return T('', 'A server update did not work and was undone: ' + det, '', 'admin', 'warn', 'bad');
+        case 'server_update_failed': return T('', 'A server update failed: ' + det, '', 'admin', 'warn', 'bad');
+        case 'data_repaired': return T('', 'Repaired a damaged data file', '', 'admin', 'warn', 'bad');
         case 'agents_updated': return T('', 'Updated agents on the PCs', '', 'admin', 'zap', 'ok');
         case 'script_run': return T('', 'Ran a saved script', dev, 'pc', 'zap');
         case 'script_saved': return T('', 'Saved a script', '', 'admin', 'file');
@@ -1278,17 +1281,17 @@ async function viewActivity() {
     const draw = () => {
       const f = q.value.toLowerCase();
       clear(chips).append(CATS.map(([k, l]) => h('button', { class: 'pill' + (cat === k ? ' on' : ''), onclick: () => { cat = k; draw(); } }, l)));
-      const items = rows.map(r => ({ r, d: describe(r) })).filter(({ r, d }) => (cat === 'all' || d.cat === cat) && (!f || (d.text + ' ' + d.pc + ' ' + (r.detail || '') + ' ' + r.action).toLowerCase().includes(f)));
+      const items = rows.map(r => ({ r, d: describe(r) })).filter(({ r, d }) => (cat === 'all' || d.cat === cat) && (!f || (d.text + ' ' + d.pc + ' ' + (r.user || '') + ' ' + (r.detail || '') + ' ' + r.action).toLowerCase().includes(f)));
       clear(tb);
       if (!items.length) { tb.append(h('div', { class: 'muted', style: { padding: '18px 20px' } }, 'Nothing matches.')); return; }
       let day = '';
       items.forEach(({ r, d }) => {
         const dl = dayLabel(r.time);
         if (dl !== day) { day = dl; tb.append(h('div', { class: 'feedday' }, dl)); }
-        const det = h('div', { class: 'feeddet hidden' }, h('dl', { class: 'kv' }, h('dt', null, 'Exact time'), h('dd', null, fmtTime(r.time)), r.ip ? [h('dt', null, 'From'), h('dd', null, r.ip)] : null, h('dt', null, 'Action'), h('dd', { class: 'mono' }, r.action), r.detail ? [h('dt', null, 'Detail'), h('dd', { class: 'mono wrap' }, r.detail)] : null));
+        const det = h('div', { class: 'feeddet hidden' }, h('dl', { class: 'kv' }, h('dt', null, 'Exact time'), h('dd', null, fmtTime(r.time)), r.user ? [h('dt', null, 'By'), h('dd', null, r.user)] : null, r.ip ? [h('dt', null, 'From'), h('dd', null, r.ip)] : null, h('dt', null, 'Action'), h('dd', { class: 'mono' }, r.action), r.detail ? [h('dt', null, 'Detail'), h('dd', { class: 'mono wrap' }, r.detail)] : null));
         tb.append(h('button', { class: 'feeditem ' + (d.tone || ''), onclick: e => { det.classList.toggle('hidden'); e.currentTarget.classList.toggle('open'); } },
           h('span', { class: 'feedico' }, icon(({ warn: 'alert', in: 'check', out: 'out', key: 'lock' })[d.ic] || d.ic)),
-          h('span', { class: 'feedtext' }, d.who ? d.who + ' ' : '', d.text, d.pc ? [' ', h('b', null, d.pc)] : null),
+          h('span', { class: 'feedtext' }, d.who ? d.who + ' ' : '', d.text, d.pc ? [' ', h('b', null, d.pc)] : null, r.user && r.user !== d.who ? h('span', { class: 'muted' }, ' · ' + r.user) : null),
           h('span', { class: 'feedtime muted' }, new Date(r.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))), det);
       });
     };

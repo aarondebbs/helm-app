@@ -115,7 +115,7 @@ type PowerArgs struct {
 
 type ExecArgs struct {
 	Script  string `json:"script"`
-	Shell   string `json:"shell"` // powershell (default) or cmd
+	Shell   string `json:"shell"` // powershell (default), cmd, or bash on Macs and Linux
 	Timeout int    `json:"timeout"`
 }
 

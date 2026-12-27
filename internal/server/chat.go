@@ -129,7 +129,7 @@ func (s *Server) chatFlush() {
 
 func (s *Server) chatPurge() {
 	cut := time.Now().Add(-chatKeep)
-	s.db.update(func(d *dbData) {
+	s.db.change(func(d *dbData) (changed bool) {
 		for dev, l := range d.Chat {
 			keep := l[:0:0]
 			for _, m := range l {
@@ -137,12 +137,14 @@ func (s *Server) chatPurge() {
 					keep = append(keep, m)
 				}
 			}
+			changed = changed || len(keep) != len(l)
 			if len(keep) == 0 {
 				delete(d.Chat, dev)
 			} else {
 				d.Chat[dev] = keep
 			}
 		}
+		return changed
 	})
 }
 
@@ -187,14 +189,15 @@ func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request, sess *ses
 		return
 	}
 	var msgs []ChatMsg
-	s.db.update(func(d *dbData) {
+	s.db.change(func(d *dbData) (changed bool) {
 		l := d.Chat[id]
 		for i := range l {
-			if l[i].From == "user" {
-				l[i].Read = true
+			if l[i].From == "user" && !l[i].Read {
+				l[i].Read, changed = true, true
 			}
 		}
 		msgs = append(msgs, l...)
+		return changed
 	})
 	if msgs == nil {
 		msgs = []ChatMsg{}
@@ -226,12 +229,13 @@ func (s *Server) handleChatSend(w http.ResponseWriter, r *http.Request, sess *se
 
 // chatSeen records that the person at the PC has opened the conversation: delivered administrator messages show as seen.
 func (s *Server) chatSeen(id string) {
-	s.db.update(func(d *dbData) {
+	s.db.change(func(d *dbData) (changed bool) {
 		l := d.Chat[id]
 		for i := range l {
-			if l[i].From == "admin" && l[i].Sent {
-				l[i].Read = true
+			if l[i].From == "admin" && l[i].Sent && !l[i].Read {
+				l[i].Read, changed = true, true
 			}
 		}
+		return changed
 	})
 }

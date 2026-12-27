@@ -162,7 +162,7 @@ function tabOverview(body, dev, id) {
   const pmsg = h('input', { type: 'text', placeholder: 'Message shown to the user (optional)', maxLength: 120, style: { minWidth: '16em' } });
   const force = h('input', { type: 'checkbox' });
   const pa = (a, extra) => Object.assign({ action: a, delay: Number(delay.value), message: pmsg.value, force: force.checked }, extra || {});
-  const notes = h('textarea', { rows: 3, style: { width: '100%' }, maxLength: 2000 }, dev.notes || '');
+  const notes = h('textarea', { rows: 3, style: { width: '100%' }, maxLength: 2000, 'aria-label': 'Notes' }, dev.notes || '');
   const name = h('input', { type: 'text', value: dev.name, maxLength: 80 });
   const group = h('input', { type: 'text', value: dev.group || '', maxLength: 40, placeholder: 'e.g. Reception' });
   const tagsIn = h('input', { type: 'text', value: (dev.tags || []).join(', '), placeholder: 'laptop, vip' });
@@ -232,7 +232,7 @@ function tabUpdates(body, dev, id) {
       clear(wuBox).append(
         r && r.rebootPending ? h('div', { class: 'notice warn' }, 'A restart is pending on this PC.') : null,
         ups.length ? [table(unix ? [{ label: '' }, { label: 'Package' }, { label: 'Type' }, { label: 'Restart' }] : [{ label: '' }, { label: 'Update' }, { label: 'KB' }, { label: 'Size', num: true }, { label: 'Severity' }],
-          ups.map(u => h('tr', null, h('td', { class: 'checkcell' }, h('input', { type: 'checkbox', checked: true, onchange: e => e.target.checked ? sel.add(u.id) : sel.delete(u.id) })),
+          ups.map(u => h('tr', null, h('td', { class: 'checkcell' }, h('input', { type: 'checkbox', checked: true, 'aria-label': 'Install ' + u.title, onchange: e => e.target.checked ? sel.add(u.id) : sel.delete(u.id) })),
             h('td', null, u.title),
             unix ? [h('td', null, (u.categories || [])[0] || ''), h('td', null, u.needsReboot ? 'Likely' : '')]
               : [h('td', null, (u.kb || []).map(k => 'KB' + k).join(' ')), h('td', { class: 'num' }, u.sizeMB + ' MB'), h('td', null, u.severity || '')])))]
@@ -261,7 +261,7 @@ function tabUpdates(body, dev, id) {
       const pk = (r && r.packages) || [];
       const sel = new Set();
       clear(wgBox).append(pk.length ? [table([{ label: '' }, { label: 'App' }, { label: 'Id' }, { label: 'Installed' }, { label: 'Available' }],
-        pk.map(p => h('tr', null, h('td', { class: 'checkcell' }, h('input', { type: 'checkbox', onchange: e => e.target.checked ? sel.add(p.id) : sel.delete(p.id) })),
+        pk.map(p => h('tr', null, h('td', { class: 'checkcell' }, h('input', { type: 'checkbox', 'aria-label': 'Update ' + p.name, onchange: e => e.target.checked ? sel.add(p.id) : sel.delete(p.id) })),
           h('td', null, p.name), h('td', { class: 'mono' }, p.id), h('td', null, p.version), h('td', null, p.available)))),
         h('div', { class: 'row', style: { marginTop: '10px' } },
           actionButton('Upgrade selected', () => withLog(async () => {
@@ -321,7 +321,7 @@ function tabServices(body, dev, id) {
         h('td', null, h('div', { class: 'row', style: { gap: '4px' } },
           s.state === 'Running' ? [actionButton('Restart', () => svc(s.name, 'restart'), 'small'), actionButton('Stop', async () => { if (await confirmDialog('Stop ' + s.name + '?', 'Stop', true)) await svc(s.name, 'stop'); }, 'small danger')]
             : actionButton('Start', () => svc(s.name, 'start'), 'small'),
-          h('select', { onchange: async e => { const v = e.target.value; e.target.value = ''; if (v) { try { await svc(s.name, v); } catch (x) { toast(x.message, 'bad'); } } } },
+          h('select', { 'aria-label': 'Startup type of ' + s.name, onchange: async e => { const v = e.target.value; e.target.value = ''; if (v) { try { await svc(s.name, v); } catch (x) { toast(x.message, 'bad'); } } } },
             h('option', { value: '' }, 'Startup…'), h('option', { value: 'auto' }, 'Automatic'), h('option', { value: 'manual' }, 'Manual'), h('option', { value: 'disable' }, 'Disabled'))))))));
   };
   const load = async () => { try { rows = (await runCmd(id, 'service.list', {}, { wait: 30 })) || []; draw(); } catch (e) { if (e.message !== 'cancelled') toast(e.message, 'bad'); } };
@@ -333,9 +333,9 @@ function tabServices(body, dev, id) {
 // ---------- event logs ----------
 function tabEvents(body, dev, id) {
   if (!needOnline(dev, body)) return;
-  const log = h('select', null, ['System', 'Application', 'Security', 'Setup'].map(x => h('option', null, x)));
-  const lvl = h('select', null, [['errors', 'Errors'], ['warnings', 'Errors & warnings'], ['all', 'Everything']].map(([v, l]) => h('option', { value: v, selected: v === 'warnings' }, l)));
-  const cnt = h('select', null, [25, 50, 100, 200].map(n => h('option', { value: n, selected: n === 50 }, n + ' entries')));
+  const log = h('select', { 'aria-label': 'Log' }, ['System', 'Application', 'Security', 'Setup'].map(x => h('option', null, x)));
+  const lvl = h('select', { 'aria-label': 'Level' }, [['errors', 'Errors'], ['warnings', 'Errors & warnings'], ['all', 'Everything']].map(([v, l]) => h('option', { value: v, selected: v === 'warnings' }, l)));
+  const cnt = h('select', { 'aria-label': 'Number of entries' }, [25, 50, 100, 200].map(n => h('option', { value: n, selected: n === 50 }, n + ' entries')));
   const out = h('div');
   const load = actionButton('Load', async () => {
     clear(out).append(h('span', { class: 'spinner' }));
@@ -362,7 +362,7 @@ async function tabJobs(body, dev, id) {
 function tabTools(body, dev, id) {
   if (!needOnline(dev, body)) return;
   const title = h('input', { type: 'text', placeholder: 'Title (optional)', maxLength: 80 });
-  const text = h('textarea', { rows: 3, maxLength: 500, placeholder: 'Message to show on the PC', style: { width: '100%' } });
+  const text = h('textarea', { rows: 3, maxLength: 500, placeholder: 'Message to show on the PC', 'aria-label': 'Message to show on the PC', style: { width: '100%' } });
   const rdp = h('div', null, h('span', { class: 'muted' }, 'Loading…'));
   const tun = h('div');
   const loadRdp = async () => {
@@ -534,7 +534,7 @@ function tabFiles(body, dev, id) {
     } catch (e) { clear(list).append(h('div', { class: 'notice bad' }, e.message)); }
   };
   pathInput.addEventListener('keydown', e => { if (e.key === 'Enter') go(pathInput.value.trim()); });
-  const fileIn = h('input', { type: 'file' });
+  const fileIn = h('input', { type: 'file', 'aria-label': 'File to upload' });
   const up = actionButton('Upload here', async () => {
     const f = fileIn.files[0]; if (!f) throw new Error('Choose a file first');
     if (!cwd) throw new Error('Open a folder first');
@@ -550,7 +550,7 @@ function tabFiles(body, dev, id) {
     h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, h('button', { onclick: () => go('') }, 'Drives'), pathInput, h('button', { onclick: () => go(pathInput.value.trim()) }, 'Go'),
       actionButton('New folder', async () => { if (!cwd) throw new Error('Open a folder first'); const n = prompt('Folder name'); if (!n) return; await runCmd(id, 'file.mkdir', { path: join(cwd, n) }); go(cwd); })),
     list, h('div', { class: 'row' }, fileIn, up),
-    h('p', { class: 'muted' }, 'Runs as SYSTEM. Windows system folders are protected from delete/rename.')));
+    h('p', { class: 'muted' }, unix ? 'Runs as root. The system folders of ' + (dev.hello.os === 'darwin' ? 'macOS' : 'Linux') + ' cannot be deleted or renamed here.' : 'Runs as SYSTEM. The system folders of Windows cannot be deleted or renamed here.')));
   go('');
 }
 

@@ -922,24 +922,16 @@ func linuxMessage(title, text string) error {
 
 // ---- self update / uninstall ----
 
-func linuxApplyUpdate(newExe string) error {
+func (a *Agent) unixApplyUpdate(ctx context.Context, newExe, version string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	exe, _ = filepath.EvalSymlinks(exe)
-	tmp := exe + ".new"
-	in, err := os.ReadFile(newExe)
-	if err != nil {
+	if err := a.installAgent(ctx, exe, newExe, version); err != nil {
 		return err
 	}
-	if err := os.WriteFile(tmp, in, 0o755); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, exe); err != nil {
-		return err
-	}
-	// systemd (Restart=always) starts the new binary after a clean exit
+	// systemd (Restart=always) or launchd (KeepAlive) starts the new binary after a clean exit
 	go func() { time.Sleep(2 * time.Second); os.Exit(0) }()
 	return nil
 }
@@ -948,7 +940,7 @@ func linuxUninstall() error {
 	script := `sleep 3
 if dpkg -s helm-agent >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive dpkg -P helm-agent; fi
 systemctl disable --now helm-agent 2>/dev/null
-rm -f /etc/systemd/system/helm-agent.service /usr/local/bin/helm-agent
+rm -f /etc/systemd/system/helm-agent.service /usr/local/bin/helm-agent /usr/local/bin/helm-agent.prev /usr/local/bin/helm-agent.new
 rm -rf /etc/helm-agent /var/lib/helm-agent
 systemctl daemon-reload`
 	if _, err := exec.LookPath("systemd-run"); err == nil {

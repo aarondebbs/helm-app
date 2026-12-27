@@ -186,7 +186,7 @@ html[data-theme="dark"] .cell.good, html[data-theme="dark"] .cell.poor { color: 
 .badge.high { background: var(--high-soft); color: var(--high); box-shadow: inset 0 0 0 1px var(--b-bad); }
 .badge.medium, .badge.warning { background: var(--med-soft); color: var(--med); } .badge.low, .badge.info { background: var(--low-soft); color: var(--low); }
 .badge.ok, .badge.pass, .badge.done { background: var(--ok-soft); color: var(--n-ok); }
-.badge.error, .badge.fail, .badge.refused { background: var(--bad-soft); color: var(--bad); }
+.badge.error, .badge.fail, .badge.refused, .badge.interrupted { background: var(--bad-soft); color: var(--bad); }
 .badge.running, .badge.active { background: var(--accent-soft); color: var(--accent); }
 .badge.skipped, .badge.na { background: var(--panel2); color: var(--muted); }
 .badge.kev { background: var(--ink); color: #ffb4ab; text-transform: none; }

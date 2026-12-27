@@ -227,7 +227,7 @@ func (s *Server) handleAppSearch(w http.ResponseWriter, r *http.Request, sess *s
 		return
 	}
 	args, _ := json.Marshal(map[string]string{"q": q})
-	raw, err := s.callCmd(dev.ID, "app.search", args, "admin")
+	raw, err := s.callCmd(dev.ID, "app.search", args, sess.User)
 	if err != nil {
 		writeErr(w, 502, err.Error())
 		return
@@ -396,7 +396,7 @@ func (s *Server) handleAppPush(w http.ResponseWriter, r *http.Request, sess *ses
 		writeJSON(w, 200, map[string]any{"scheduled": job})
 		return
 	}
-	runs, left := s.startApps(req.Items, req.Action, req.Target, "admin")
+	runs, left := s.startApps(req.Items, req.Action, req.Target, sess.User)
 	if len(runs) == 0 {
 		msg := "no machine matches"
 		if len(left) > 0 {
@@ -443,7 +443,7 @@ func (s *Server) handleAppJobCancel(w http.ResponseWriter, r *http.Request, sess
 func (s *Server) runDueAppJobs() {
 	var due []*AppJob
 	now := time.Now()
-	s.db.update(func(d *dbData) {
+	s.db.change(func(d *dbData) bool {
 		keep := d.AppJobs[:0]
 		for _, j := range d.AppJobs {
 			if !j.At.After(now) {
@@ -453,6 +453,7 @@ func (s *Server) runDueAppJobs() {
 			}
 		}
 		d.AppJobs = keep
+		return len(due) > 0
 	})
 	for _, j := range due {
 		s.startApps(j.Items, j.Action, j.Target, "schedule:apps")
@@ -495,7 +496,7 @@ func (s *Server) handleSoftwareRemove(w http.ResponseWriter, r *http.Request, se
 	raw, _ := json.Marshal(map[string]string{"name": req.Name, "version": req.Version})
 	spec := runSpec{Kind: "deploy", Trigger: "manual", Title: "Remove " + req.Name, Cmd: "software.uninstall", Args: raw}
 	run := s.newRun(spec, ok)
-	go s.execRun(run, ok, spec, "admin")
+	go s.execRun(run, ok, spec, sess.User)
 	s.record(r, "deploy", "", fmt.Sprintf("Removed %s from %s", req.Name, plural(len(ok), "PC")))
 	left := []string{}
 	if len(mac) > 0 {

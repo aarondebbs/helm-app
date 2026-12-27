@@ -50,7 +50,7 @@ jobs:
         run: |
           [ -n "$TAG" ] || echo "TAG=v$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
-        with: { go-version-file: go.mod, cache: false }
+        with: { go-version-file: go.mod, check-latest: true, cache: false } # the newest patch of that Go version
       - name: Build agent and package
         env:
           HELM_RELEASE_KEY: ${{ secrets.HELM_RELEASE_KEY }}
@@ -77,7 +77,7 @@ jobs:
         run: |
           [ -n "$TAG" ] || echo "TAG=v$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
-        with: { go-version-file: go.mod, cache: false }
+        with: { go-version-file: go.mod, check-latest: true, cache: false } # the newest patch of that Go version
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with: { name: macos-pkg, path: extra }
