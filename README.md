@@ -10,32 +10,32 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 * **Agent:** a service that dials *out* to your server, so no inbound ports or firewall changes on the PCs. It only connects the PC;
   the console decides what the PC gets: management (**RMM**), **Antivirus**, **EDR**, or any mix.
 * **Server:** one Go program and a JSON state file. It serves the console and relays screen, terminal, file and RDP traffic.
-* **Console:** sign in with a password **and** an authenticator code (or Google). Dangerous actions ask for a fresh code.
+* **Console:** sign in with a password **and** an authenticator code, a passkey, or Google. Dangerous actions ask for a fresh code.
 
 ## Screenshots
 
-<p align="center"><img src="docs/img/home.png" alt="Home: what needs you, key numbers and the fleet at a glance" width="900"></p>
+<p align="center"><img src="docs/img/home.webp" alt="Home: what needs you, key numbers and the fleet at a glance" width="900"></p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/pcs.png" alt="PCs: every machine with live CPU and memory, group, tags and security score"><br><sub><b>PCs.</b> Live CPU and memory, groups, tags and a security score for every machine.</sub></td>
-    <td width="50%"><img src="docs/img/pc-detail.png" alt="One PC: vitals meters, suggested fixes, status and power"><br><sub><b>One PC.</b> Vitals, suggested fixes in plain words, and every tool in a side pane.</sub></td>
+    <td width="50%"><img src="docs/img/pcs.webp" alt="PCs: every machine with live CPU and memory, group, tags and security score"><br><sub><b>PCs.</b> Live CPU and memory, groups, tags and a security score for every machine.</sub></td>
+    <td width="50%"><img src="docs/img/pc-detail.webp" alt="One PC: vitals meters, suggested fixes, status and power"><br><sub><b>One PC.</b> Vitals, suggested fixes in plain words, and every tool in a side pane.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/img/security.png" alt="Security: findings and scores across the fleet"><br><sub><b>Security.</b> Findings across the fleet, worst first, with one-click fixes.</sub></td>
+    <td width="50%"><img src="docs/img/security.webp" alt="Security: findings and scores across the fleet"><br><sub><b>Security.</b> Findings across the fleet, worst first, with one-click fixes.</sub></td>
     <td width="50%"><img src="docs/img/app-store.png" alt="App store: a catalogue of apps to install on selected PCs"><br><sub><b>App store.</b> Pick apps, pick PCs, install now or at a set time.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/img/plans.png" alt="Plans: named sets of modules and settings, including Self management"><br><sub><b>Plans.</b> Reusable settings for groups of PCs, including a Self management plan.</sub></td>
-    <td width="50%"><img src="docs/img/login.png" alt="The sign-in page"><br><sub><b>Sign-in.</b> A short loading screen, then the console.</sub></td>
+    <td width="50%"><img src="docs/img/plans.webp" alt="Plans: named sets of modules and settings, including Self management"><br><sub><b>Plans.</b> Reusable settings for groups of PCs, including a Self management plan.</sub></td>
+    <td width="50%"><img src="docs/img/login.webp" alt="The sign-in page"><br><sub><b>Sign-in.</b> A short loading screen, then the console.</sub></td>
   </tr>
 </table>
 
 <p align="center"><img src="docs/img/app-store.gif" alt="Searching the app store, selecting three apps and scheduling their installation" width="760"><br><sub>Choose apps, choose PCs, install now or schedule it. Windows installs with winget, Macs with Homebrew.</sub></p>
 
 <p align="center">
-  <img src="docs/img/phone-home.png" alt="The console installed on a phone: Home" width="240">&nbsp;&nbsp;&nbsp;
-  <img src="docs/img/phone-pc.png" alt="The console installed on a phone: one PC" width="240"><br>
+  <img src="docs/img/phone-home.webp" alt="The console installed on a phone: Home" width="240">&nbsp;&nbsp;&nbsp;
+  <img src="docs/img/phone-pc.webp" alt="The console installed on a phone: one PC" width="240"><br>
   <sub>The console is a phone app too: install it from the browser and get alerts as push notifications.</sub>
 </p>
 

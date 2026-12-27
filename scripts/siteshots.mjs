@@ -1,4 +1,4 @@
-// Takes the pictures of the website's Home and Features pages, sharp enough for high-resolution screens (site/img/*.webp).
+// Takes the pictures of the website's Home and Features pages, sharp enough for high-resolution screens and of the README (site/img and docs/img, *.webp).
 // The console is the real one; the PCs in it are an invented example fleet (EXAMPLE below), and the site says so.
 //   1. HELM_PREVIEW=600 go test ./internal/e2e -run TestPreviewConsole &     (writes /tmp/preview.txt)
 //   2. node scripts/siteshots.mjs                                            (needs Playwright and ffmpeg)
@@ -59,7 +59,7 @@ async function open(opts) {
   });
   return { p, id: base.id, close: () => c.close() };
 }
-const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
+const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); if (name !== 'phone-pcs') fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
 const go = async (p, h) => { await p.goto('about:blank'); await p.goto(url + '/' + h); await p.waitForTimeout(1800); };
 { const { p, id, close } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await go(p, '#/'); await save(p, 'home'); await go(p, '#/devices'); await save(p, 'pcs'); await go(p, '#/d/' + id); await save(p, 'pc-detail'); await go(p, '#/security'); await save(p, 'security'); await close(); }

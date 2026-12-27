@@ -21,7 +21,7 @@ def page(fname, title, desc, body, og='img/og.png', extra=''):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#07121e">
 <link rel="canonical" href="{url}">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
