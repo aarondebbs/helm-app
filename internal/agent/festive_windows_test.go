@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"helm/internal/proto"
 )
 
 // The Christmas icons load, and the status card paints its lights exactly when the calendar says so.
@@ -20,7 +22,7 @@ func TestFestiveTray(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	tray.mu.Lock()
-	tray.st, tray.stale = TrayStatus{State: "connected", Computer: "RECEPTION-01", Version: "2.1.0", AllowSupport: true, ShowTray: true, Updated: time.Now()}, false
+	tray.st, tray.stale = TrayStatus{Config: proto.Config{AllowSupport: true, ShowTray: true}, State: "connected", Computer: "RECEPTION-01", Version: "2.1.0", Updated: time.Now()}, false
 	tray.mu.Unlock()
 	showFlyout()
 	hw := flyout.hwnd
