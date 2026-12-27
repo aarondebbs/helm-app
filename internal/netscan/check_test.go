@@ -35,7 +35,7 @@ func TestCheck(t *testing.T) {
 		{ID: "broken", Kind: "web", URL: page.URL + "/503"},
 		{ID: "bad", Kind: "any", Host: "-c 5"},
 	}
-	if checkPort(context.Background(), "240.0.0.1", 80, true) == nil { // a sandbox whose network answers for everybody
+	if Check(context.Background(), ts[3:4])[0].Up { // a build machine whose network answers for everybody
 		ts = append(ts[:3], ts[4:]...)
 	}
 	want := map[string]bool{"port": true, "any": true, "page": true}

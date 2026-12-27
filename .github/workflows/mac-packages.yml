@@ -1,0 +1,85 @@
+# Adds the two Mac packages (.pkg) to a release that went out without them, because no macOS machine was free in time.
+# It looks after every run of the release workflow and then waits as long as it takes. It can also be started by hand.
+name: mac-packages
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release to add them to, e.g. v2.1.0 (empty: the version on main)"
+        required: false
+permissions:
+  contents: write
+concurrency:
+  group: mac-packages
+  cancel-in-progress: false
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.c.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ github.event.inputs.tag }}
+        run: |
+          t="${WANT:-v$(tr -d '[:space:]' < VERSION)}"
+          [[ $t =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag"; exit 1; }
+          names=$(gh release view "$t" --json assets --jq '.assets[].name' 2>/dev/null) || { echo "$t is not published"; exit 0; }
+          n=$(grep -c '^Helm-Agent-macos-.*\.pkg$' <<< "$names" || true)
+          if [ "$n" -ge 2 ]; then echo "$t has its Mac packages"; else echo "tag=$t" >> "$GITHUB_OUTPUT"; fi
+  build:
+    needs: look
+    if: needs.look.outputs.tag != ''
+    runs-on: macos-15
+    timeout-minutes: 350 # the wait for a machine counts too
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.look.outputs.tag }}" }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - name: Build agent and package
+        env:
+          HELM_RELEASE_KEY: ${{ secrets.HELM_RELEASE_KEY }}
+          TAG: ${{ needs.look.outputs.tag }}
+        run: |
+          VERSION="${TAG#v}"
+          mkdir -p extra bin
+          printf '%s\n' "$HELM_RELEASE_KEY" > "$RUNNER_TEMP/release.key"
+          PUB=$(go run ./cmd/helm-sign pub -key "$RUNNER_TEMP/release.key" | tail -n1 | tr -d '[:space:]')
+          rm -f "$RUNNER_TEMP/release.key"
+          for arch in arm64 amd64; do
+            GOOS=darwin GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$VERSION -X main.updatePubKey=$PUB" -o bin/helm-agent-darwin-$arch ./cmd/helm-agent
+            installer/build-pkg.sh "$VERSION" bin/helm-agent-darwin-$arch $arch extra/Helm-Agent-macos-$arch.pkg
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: macos-pkg, path: extra/*.pkg, if-no-files-found: error }
+  attach:
+    needs: [look, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.look.outputs.tag }}" }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - uses: actions/download-artifact@v4
+        with: { name: macos-pkg, path: pkg }
+      - name: Sign the packages and add them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HELM_RELEASE_KEY: ${{ secrets.HELM_RELEASE_KEY }}
+          TAG: ${{ needs.look.outputs.tag }}
+        run: |
+          printf '%s\n' "$HELM_RELEASE_KEY" > "$RUNNER_TEMP/release.key"
+          go run ./cmd/helm-sign manifest -key "$RUNNER_TEMP/release.key" -version "${TAG#v}" -dir pkg
+          rm -f "$RUNNER_TEMP/release.key"
+          mkdir -p old && gh release download "$TAG" -p helm-release.json -D old
+          # every file has a signature of its own, so the entries of the files that are already there stay as they are
+          jq -s '.[0].files = ([.[0].files[] | select(.name | test("^Helm-Agent-macos-.*\\.pkg$") | not)] + .[1].files) | .[0]' old/helm-release.json pkg/helm-release.json > helm-release.json
+          jq -e '[.files[].name] | length == (unique | length) and (map(select(endswith(".pkg"))) | length) == 2' helm-release.json
+          gh release upload "$TAG" pkg/*.pkg --clobber
+          gh release upload "$TAG" helm-release.json --clobber
