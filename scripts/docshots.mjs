@@ -11,13 +11,14 @@ for (let i = 0; i < 40 && !ws; i++) { try { const t = await (await fetch('http:/
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async e => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
-const png = async n => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(OUT, `docs-${n}.png`), Buffer.from(r.result.data, 'base64')); console.log('docs-' + n + '.png'); };
+const png = async n => { const r = await send('Page.captureScreenshot', { format: 'webp', quality: 86 }); fs.writeFileSync(path.join(OUT, `docs-${n}.webp`), Buffer.from(r.result.data, 'base64')); console.log('docs-' + n + '.webp'); };
 const go = async (hash, ms = 2200) => { await send('Page.navigate', { url: 'about:blank' }); await send('Page.navigate', { url: url + '/' + hash }); await sleep(ms); };
 const hideNotes = () => ev(`(()=>{const st=document.createElement('style');st.textContent='.setmain .notice.warn, .setmain .notice.bad{display:none!important}';document.head.append(st)})()`);
 const click = (text, scope = 'button, a, .plancard, .tile, label') => ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(scope)})].find(x=>x.textContent.trim().includes(${JSON.stringify(text)}));if(e)e.click();return !!e})()`);
 await send('Page.enable'); await send('Network.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
 // signed out: the sign-in page
+await send('Page.addScriptToEvaluateOnNewDocument', { source: "if(location.protocol==='http:'&&!localStorage.getItem('helm.look'))localStorage.setItem('helm.look','{\"festive\":\"off\"}')" });
 await go('', 2600); await png('signin');
 await send('Network.setCookie', { name: cn, value: cv, url });
 const devs = await (await fetch(url + '/api/devices', { headers: { cookie } })).json();

@@ -61,7 +61,7 @@ def page(fname, title, desc, body, og='img/og.png', extra=''):
 '''
 
 def dshot(name, alt, cap, w=1280, h=800):
-    return '<div class="docshot">' + shot('img/docs-' + name, alt, w, h) + '<p class="cap">' + html.escape(cap) + '</p></div>'
+    return '<div class="docshot">' + shot('img/docs-' + name.replace('.png', '.webp'), alt, w, h) + '<p class="cap">' + html.escape(cap) + '</p></div>'
 
 def shot(src, alt, w=1440, h=900, lazy=True):
     l = ' loading="lazy"' if lazy else ''

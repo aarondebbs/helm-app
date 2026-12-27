@@ -21,12 +21,16 @@ func (a *Agent) allowDirect(lo, hi uint16) func() {
 	if err != nil {
 		return func() {}
 	}
+	if long, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = long // the firewall does not take a short name such as C:\PROGRA~1
+	}
 	netsh := func(args ...string) error {
 		cmd := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "netsh.exe"), append([]string{"advfirewall", "firewall"}, args...)...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			err = fmt.Errorf("%w: %s", err, strings.Join(strings.Fields(string(out)), " "))
+			why, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+			err = fmt.Errorf("%w: %s", err, strings.TrimSpace(why))
 		}
 		return err
 	}
