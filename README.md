@@ -54,7 +54,7 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
   missing and keeps definitions fresh. It ships no signature database of its own.
 * **EDR:** process, network and start-up telemetry with flags for suspicious programs, and network isolation that
   releases itself after a time you choose.
-* **Console:** vulnerability scanner with CVE matching, one-click fixes, alerts by push, e-mail and Telegram, reports,
+* **Console:** vulnerability scanner with CVE matching that also applies the recommended fixes and checks the result, alerts by push, e-mail and Telegram, reports,
   quiet hours, repair scripts that run on an alert, watched routers and printers, sign-in with a passkey, users with roles,
   daily backups with an encrypted copy elsewhere, an outside alarm, a brand colour, installable on a phone.
 

@@ -33,7 +33,7 @@ PC details open in a **side pane**. Terminal and Remote screen open in their own
 * **Vulnerability scanner** – per PC: installed software matched against NVD CVEs (CISA KEV-flagged ones are marked actively
   exploited), pending Windows patches, security-configuration audit (firewall, Defender, UAC, BitLocker, SMBv1, RDP/NLA…),
   and listening ports. Results are scored 0–100. CVE matches are *potentially affected* (version-range matching, no exploit
-  verification). The Pi downloads NVD data and caches it for 7 days; a free NVD API key in Settings speeds the first fill.
+  verification); a CVE that only concerns another operating system is left out. The Pi downloads NVD data and caches it for 7 days; a free NVD API key in Settings speeds the first fill.
 * **Alerts** – offline PCs, low disk, new critical/KEV findings, etc., with optional **Telegram** notifications (bot token + chat id in Settings).
 * **Automation** – script library, schedules (interval/daily/weekly; all PCs, a group, a tag or chosen PCs), run history. A script is written for Windows (PowerShell or Command Prompt) or
   for Macs and Linux (Bash); PCs with another system are skipped. Scripts saved before 2.0.7 run on every PC until they are edited.
@@ -178,15 +178,37 @@ message*). Messages are kept for 30 days. Your messages show *delivered* and the
 
 The Updates tab only offers what exists on that PC. Windows: Windows Update and winget. Linux: apt or dnf system updates
 (no app updater). macOS: Apple's `softwareupdate` for system updates and Homebrew for apps (needs Homebrew installed;
-casks that ask for an administrator password may fail). *Fix* on a vulnerability finding upgrades the package with the
+casks that ask for an administrator password may fail). *Update* on a vulnerability finding upgrades the program with the
 matching tool on that OS, and says so plainly when no fix is available. Scheduled jobs skip PCs they do not apply to.
 
-## One-click fixes
+## Applying the recommended fixes
 
-On the Security page, configuration findings that have a safe fix show a Fix button (Windows firewall, Defender
-real-time protection, SMBv1, UAC, Guest account, Gatekeeper, automatic updates, time sync, unattended-upgrades). The
-console only sends the name of the check. The agent maps it to a fixed command and refuses anything else. Nothing that
-could lock you out of a remote server (SSH settings, disk encryption) is offered.
+**Apply recommended fixes** on a PC's Findings page lists everything Helm can do about its findings, and does what you tick.
+The same button on the Security page does the safe steps on several PCs at once. Each finding also has a button of its own.
+
+* **Recommended**, ticked for you: update programs with known vulnerabilities (winget, Homebrew, apt or dnf), install missing
+  system updates, and correct settings (Windows Firewall, Defender, SMBv1, UAC, Guest account, password length and lockout,
+  Windows Update, PowerShell 2.0; Gatekeeper and update checks on a Mac; automatic updates, time sync and ASLR on Linux).
+* **Your decision**, never ticked for you: replace an old Python with the current one, remove a program that gets no more
+  updates, block a port in Windows Firewall, turn off Remote Desktop or automatic sign-in, turn on LSA protection, restart the PC.
+* **By hand**: BitLocker, Secure Boot, SSH settings and similar, where a remote change could lock you out or lose data.
+
+The work goes on when you close the page. At the end Helm scans the PC again, and only then calls a step done:
+
+| Result | Meaning |
+|---|---|
+| Done | The step ran and the finding is gone. |
+| Restart needed | It finishes at the next restart. **Restart PC to finish** does that, with a minute's notice for the person at the PC. |
+| Still found | The step ran, but the scan still finds the problem. The line says why, where Helm can tell. |
+| No update | Nobody publishes a newer version for this PC. Helm then offers to remove or replace the program, and looks again after a week. |
+| Failed | The reason is in the line, for example that the program is open. |
+
+A port that Helm blocked is marked under *Network-facing ports*, with **Unblock** next to it. The PC itself, and Helm's own
+RDP tunnel, still reach a blocked port.
+
+The console only sends the name of a step. The server checks it against the PC's current findings, and the agent maps it to
+a fixed command and refuses anything else. Automatic fixes in a plan and Self management use a shorter list, without password
+rules, automatic sign-in, LSA protection, PowerShell 2.0, Windows Update settings and ASLR: those always wait for your click.
 
 ## Accepting risks
 

@@ -25,14 +25,24 @@ let ids = null;
 const shape = d => (e, i) => ({ ...d, id: ids[i], name: e[0], group: e[1], tags: [], online: !!e[9], approved: true, onboarded: true, lastSeen: new Date(now - (e[9] ? 4000 : 5 * 3600e3)).toISOString(), security: sec(e[8]), createdAt: new Date(now - 90 * DAY).toISOString(),
   hello: { ...d.hello, hostname: e[0], os: e[2], edition: OS[e[2]][0], osVersion: OS[e[2]][1], chassis: e[3], user: e[10], model: '' },
   stats: { cpu: e[4], memUsed: e[6] * GB * e[5] / 100, memTotal: e[6] * GB, disks: [{ name: e[2] === 'windows' ? 'C:' : '/', total: 512 * GB, free: 512 * GB * (100 - e[7]) / 100 }], uptimeSec: 86400 * 3 + 7200 + i * 3600, user: e[10], userPresent: !!e[10] } });
-const at = i => ({ id: ids[i], name: EXAMPLE[i][0] });
+const at = i => ({ id: ids[i], name: EXAMPLE[i][0], online: !!EXAMPLE[i][9] });
+const step = (what, target, label, title, safe, note = '') => ({ id: what + '|' + target, do: what, label, title, safe, note });
 const FINDINGS = () => [
-  ['cve', 'critical', '7-Zip 23.01 has a known vulnerability', 'A crafted archive can run code. Update to 24.09 or later.', [5], true, 'CVE-2025-0411'],
-  ['patch', 'high', '3 security updates are waiting', 'Install them in the next update window, or now.', [5, 7]],
-  ['config', 'medium', 'Remote Desktop accepts connections from any network', 'Limit it to your own network, or switch it off.', [1]],
-  ['patch', 'medium', 'A restart is pending', 'Updates finish installing after a restart.', [0]],
+  ['cve', 'critical', '7-Zip 23.01 has a known vulnerability', 'A crafted archive can run code. Update to 24.09 or later.', [5], true, 'CVE-2025-0411', step('program', '7zip', 'Update', 'Update 7-Zip', true)],
+  ['patch', 'high', '3 security updates are waiting', 'Install them in the next update window, or now.', [5, 7], false, '', step('update', 'all', 'Install', 'Install 3 security updates', true)],
+  ['config', 'medium', 'Remote Desktop accepts connections from any network', 'Limit it to your own network, or switch it off.', [1], false, '', step('rdpoff', '', 'Turn off', 'Turn off Remote Desktop', false)],
+  ['patch', 'medium', 'A restart is pending', 'Updates finish installing after a restart.', [0], false, '', step('restart', '', 'Restart', 'Restart the PC', false)],
   ['port', 'low', 'A file-sharing port is open', 'Normal on a file server. Accept the risk if you use it.', [6]],
-].map(([kind, severity, title, detail, on, exploited, cve], i) => ({ key: 'k' + i, kind, severity, title, detail, exploited, cve, devices: on.map(at), fix: '' }));
+].map(([kind, severity, title, detail, on, exploited, cve, st], i) => ({ key: 'k' + i, kind, severity, title, detail, exploited, cve, devices: on.map(i => ({ ...at(i), step: st })), software: cve ? '7-Zip' : undefined, version: cve ? '23.01' : undefined, fix: '' }));
+// the Findings page of one PC, for the picture in the docs
+const PC_STEPS = [
+  { ...step('setting', 'firewall', 'Fix', 'Turn the firewall on', true), severity: 'high', findings: 1 },
+  { ...step('program', 'vlc', 'Update', 'Update VLC media player', true), severity: 'critical', findings: 4 },
+  { ...step('update', 'kb', 'Install', 'Install 2026-12 Cumulative Update for Windows 11 (KB5072033)', true), severity: 'high', findings: 1 },
+  { ...step('replace', 'python', 'Replace\u2026', 'Replace Python 3.8.10 with the current Python', false, 'Installs the current Python, then removes Python 3.8.10. Scripts and packages that need the old version stop working until they are set up again.'), severity: 'high', findings: 6 },
+  { ...step('port', '445', 'Block port', 'Block port 445 for other computers', false, 'Other computers can no longer open shared folders or printers on this PC.'), severity: 'medium', findings: 1 },
+];
+const PC_FINDINGS = () => PC_STEPS.map((x, i) => ({ key: 'p' + i, kind: 'config', severity: x.severity, title: x.title, detail: '', fix: '', step: x }));
 const answers = {
   '/api/uptime': () => ({ days: 30, strips: Object.fromEntries(EXAMPLE.map((e, i) => [ids[i], strip(i, e[9])])), fleet: Array.from({ length: 168 }, (_, k) => ({ t: Math.floor(now / 1000) - (167 - k) * 3600, pct: k > 162 ? 87.5 : [40, 41, 90].includes(k) ? 87.5 : 100 })) }),
   '/api/alerts': () => [{ id: 'a1', kind: 'disk', deviceId: ids[5], deviceName: 'WAREHOUSE-PC', severity: 'warning', title: 'Drive C: is almost full', detail: '46 GB free of 512 GB', opened: new Date(now - 2 * 3600e3).toISOString(), resolved: '0001-01-01T00:00:00Z', acked: false }],
@@ -54,15 +64,19 @@ async function open(opts) {
     if (u === '/api/prefs') return send({ look: { mode: 'dark', accent: 'brass', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'off', status: 'default', text: 'default', festive: 'off' } });
     if (u === '/api/dashboard') { const l = list(), alerts = answers['/api/alerts'](); return send({ alerts, avgCpu: 15, avgMem: 49, avgScore: Math.round(l.reduce((a, d) => a + d.security.score, 0) / l.length), buckets: { good: 7, fair: 1, poor: 0, unscanned: 0 }, counts: { critical: 1, high: 2, medium: 2, low: 1 }, cve: { products: 214, queue: 0, lastOk: new Date(now - 3600e3).toISOString(), hasKey: true }, groups: { 'Front office': 3, Studio: 3, Warehouse: 1, Servers: 1 }, lowDisks: [], offline: 1, online: 7, os: { Windows: 5, macOS: 2, Linux: 1 }, pending: 0, runs: [], scored: 8, total: 8, worst: [] }); }
     if (u === '/api/security') return send({ assessed: 214, cve: { products: 214, queue: 0, lastOk: new Date(now - 3600e3).toISOString(), hasKey: true }, devices: list().map(d => ({ id: d.id, name: d.name, group: d.group, online: d.online, security: d.security })), findings: FINDINGS(), pending: 0, scanned: 8, total: 8, unassessed: 12, unavailable: 0 });
+    if (u === '/api/devices/' + base.id + '/scan') return send({ status: 'done', hasData: true, at: new Date(now - 5400e3).toISOString(), score: 58, counts: { critical: 1, high: 3, medium: 1, low: 0 }, findings: PC_FINDINGS(), software: [], checks: [], ports: [], assessed: 41, pending: 0, unavailable: 0, errors: [] });
+    if (u === '/api/devices/' + base.id + '/fixes') return send({ steps: PC_STEPS, manual: [], run: null, online: true, allowed: true });
     if (answers[u]) return send(answers[u]());
     return r.continue();
   });
   return { p, id: base.id, close: () => c.close() };
 }
-const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); if (name !== 'phone-pcs') fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
+const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); if (!['phone-pcs', 'docs-fixes'].includes(name)) fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
 const go = async (p, h) => { await p.goto('about:blank'); await p.goto(url + '/' + h); await p.waitForTimeout(1800); };
 { const { p, id, close } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await go(p, '#/'); await save(p, 'home'); await go(p, '#/devices'); await save(p, 'pcs'); await go(p, '#/d/' + id); await save(p, 'pc-detail'); await go(p, '#/security'); await save(p, 'security'); await close(); }
+{ const { p, id, close } = await open({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+  await go(p, '#/d/' + id + '/security'); await p.click('text=Apply recommended fixes'); await p.waitForSelector('.fixpick'); await p.waitForTimeout(500); await save(p, 'docs-fixes'); await close(); }
 { const { p, id, close } = await open({ ...devices['iPhone 13'], defaultBrowserType: undefined, viewport: { width: 390, height: 844 } });
   await go(p, '#/'); await save(p, 'phone-home'); await go(p, '#/devices'); await save(p, 'phone-pcs'); await go(p, '#/d/' + id); await save(p, 'phone-pc'); await close(); }
 await b.close();

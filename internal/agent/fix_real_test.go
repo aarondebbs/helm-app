@@ -16,6 +16,7 @@ func TestFixesForReal(t *testing.T) {
 	if os.Getenv("HELM_REAL_FIXES") == "" {
 		t.Skip("set HELM_REAL_FIXES=1 on a throwaway machine")
 	}
+	t.Setenv("HELM_FIXTURES", "") // the package's tests use sample data otherwise
 	a := &Agent{}
 	run := func(name string, args any) (json.RawMessage, error) {
 		b, _ := json.Marshal(args)
@@ -49,9 +50,18 @@ func TestFixesForReal(t *testing.T) {
 		ids = []string{"firewall", "guest", "uac", "rdp", "pw_length", "pw_lockout", "wu_enabled", "autologon", "lsa", "ps2", "smb1"}
 	}
 	before := checks()
+	if runtime.GOOS != "windows" { // the workflow breaks these first, so the fix has something to do
+		for _, id := range ids {
+			if before[id] == "pass" {
+				t.Errorf("%s is already fine, so this proves nothing", id)
+			}
+		}
+	}
 	for _, id := range ids {
 		if _, ok := before[id]; !ok {
-			t.Logf("%s: not checked on this machine", id)
+			if runtime.GOOS != "windows" || id != "ps2" { // newer Windows no longer has PowerShell 2.0
+				t.Errorf("%s: not checked on this machine", id)
+			}
 			continue
 		}
 		if _, err := run("fix.apply", map[string]string{"id": id}); err != nil {

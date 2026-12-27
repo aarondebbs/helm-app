@@ -194,7 +194,7 @@ $rp = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\
 if ($rp) { Add-Check 'reboot' 'No restart pending' 'Patching' 'low' 'warn' 'A restart is pending; some patches are not active yet.' 'Restart the PC.' }
 else { Add-Check 'reboot' 'No restart pending' 'Patching' 'low' 'pass' 'No restart pending.' '' }
 $eol = @{ 19045='2025-10-14'; 22000='2023-10-10'; 22621='2024-10-08'; 22631='2025-11-11'; 26100='2026-10-13' }
-if ($edition -match 'Enterprise|Education' ) { Add-Check 'os_support' 'Windows version still receives security updates' 'Patching' 'high' 'na' "Build $build ($edition) has a longer service period; verify it in Microsoft's lifecycle tables." '' }
+if ($edition -match 'Enterprise|Education|Server') { Add-Check 'os_support' 'Windows version still receives security updates' 'Patching' 'high' 'na' "Build $build ($edition) has a longer service period; verify it in Microsoft's lifecycle tables." '' }
 elseif ($eol.ContainsKey($build)) {
   if ([datetime]::UtcNow -gt [datetime]::Parse($eol[$build])) { Add-Check 'os_support' 'Windows version still receives security updates' 'Patching' 'high' 'fail' "Windows build $build reached the end of servicing on $($eol[$build])." 'Upgrade to a supported Windows version.' }
   else { Add-Check 'os_support' 'Windows version still receives security updates' 'Patching' 'high' 'pass' "Windows build $build is serviced until $($eol[$build])." '' }
