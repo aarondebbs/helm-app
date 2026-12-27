@@ -80,7 +80,7 @@ func TestWindow(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	cmd := exec.Command(exe, "helm://viewer?server="+url.QueryEscape(srv.URL)+"&ticket=x&name="+url.QueryEscape("Aaron's Mac Mini")+"&accent=e3b04b&ink=1a1204")
+	cmd := exec.Command(exe, "helm://viewer?server="+url.QueryEscape(srv.URL)+"&ticket=x&name="+url.QueryEscape("Dana's Mac mini")+"&accent=e3b04b&ink=1a1204")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

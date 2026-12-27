@@ -1,6 +1,31 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.1', date: '2026-12-27', title: 'Fixes in one click, screens without waiting', new: [
+    'Apply recommended fixes: one button on a PC\u2019s Findings page updates vulnerable programs, installs missing updates and corrects risky settings. Afterwards Helm scans the PC again, so \u201cDone\u201d means the finding is gone.',
+    'The same button on the Security page does it for several PCs at once, and every finding Helm can fix has its own button.',
+    'More can be fixed: password length and lockout, Windows Update turned off, PowerShell 2.0, LSA protection, automatic sign-in, ASLR on Linux, and open ports, which Helm can block and unblock in Windows Firewall.',
+    'A Python that no longer gets updates can be replaced with the current one, and a program without updates can be removed. Both wait for your tick.',
+    'Connect now: when nobody answers the question on the PC, an administrator can start the remote screen without waiting. It asks for your code if you have not entered it in the last few minutes, the PC shows that you are connected, and the activity log keeps it. PCs set to always ask are left out.',
+    'A PC that nobody has touched for 5 minutes no longer asks: the remote screen starts straight away.',
+    'Helm Viewer looks like the console, with its own bar for Ctrl+Alt+Del, clipboard, displays and full screen.',
+  ], better: [
+    'All vulnerabilities of one program are one row, because one update fixes them. Open the row to see each of them.',
+    'What can only be done at the PC, such as BitLocker, is marked \u201cBy hand\u201d.',
+    'Remote screen opens in Helm Viewer on Windows computers. The page follows what happens there, and one click uses the browser instead. Your choice is remembered.',
+    'Helm Viewer keeps showing the state of the connection while nothing moves on the screen.',
+  ], fixed: [
+    'Ctrl+Alt+Del now works on locked PCs and servers without changing a Windows setting first. If a policy forbids it, Helm tells you.',
+    'If the direct route opens but carries nothing, for example through some VPNs, the remote screen goes back to the way through the server within seconds.',
+    'The display of a locked PC no longer switches off during a remote session.',
+    'Open in Helm Viewer said \u201cApplication not found\u201d after a portable copy had been deleted. Installing Helm Viewer repairs the link.',
+    'AnyDesk was reported with every vulnerability it ever had, whatever version was installed, because Helm misread its version number.',
+    'Vulnerabilities that only concern another operating system are no longer reported. The vulnerability data is downloaded again once after this update.',
+    'Windows Server 2025 was reported as out of support, with the end date of Windows 11 24H2.',
+    'An update that failed on the PC was sometimes shown as successful. Now you see the reason.',
+    'Updating a program could pick another one with a similar name.',
+    'The Linux fix for automatic security updates now also turns them on when they were installed but switched off.',
+  ] },
   { v: '2.1.0', date: '2026-12-27', title: 'Nine new features', new: [
     'Passkeys: sign in and confirm sensitive changes with your fingerprint, face or device PIN. Add one in My account.',
     'Backup copies: every daily backup can also be stored on one of your PCs, in a synced folder or on a shared drive (NAS), encrypted with your own passphrase.',

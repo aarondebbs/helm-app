@@ -15,7 +15,7 @@ func TestBarButtonsFit(t *testing.T) {
 	for _, scale := range []float64{1, 1.25, 1.5, 2} {
 		for _, w := range []int{1, 200, 420, 700, 1280, 2560} {
 			w := int(float64(w) * scale)
-			img, bs := DrawBar(w, scale, th, Bar{Name: "Aaron's Mac Mini in the back office upstairs", Live: true, Stats: "30 fps · direct · 12 ms", Displays: 2, Hover: "view"})
+			img, bs := DrawBar(w, scale, th, Bar{Name: "Dana's Mac mini in the back office upstairs", Live: true, Stats: "30 fps · direct · 12 ms", Displays: 2, Hover: "view"})
 			if img.Rect.Dx() != w || img.Rect.Dy() != BarHeight(scale) {
 				t.Fatalf("size %v", img.Rect)
 			}
@@ -63,7 +63,10 @@ func TestShots(t *testing.T) {
 		t.Skip("UI_SHOTS is not set")
 	}
 	shot := func(name string, th Theme, b Bar, p Page) {
-		const w, h, s = 1280, 720, 1.0
+		w, h, s := 1280, 720, 1.0
+		if name == "docs" { // for the website, sharp on high-resolution screens
+			w, h, s = 2560, 1600, 2
+		}
 		m := image.NewRGBA(image.Rect(0, 0, w, h))
 		draw.Draw(m, m.Rect, image.NewUniform(th.Bg), image.Point{}, draw.Src)
 		bar, _ := DrawBar(w, s, th, b)
@@ -78,7 +81,10 @@ func TestShots(t *testing.T) {
 		defer f.Close()
 		_ = png.Encode(f, m)
 	}
-	ask := Page{Title: "Aaron's Mac Mini", Text: "Asking the person there to allow this…", Spin: .3, Button: "Connect now", Note: "Does not wait for an answer. The PC shows that you are connected, and the activity log keeps it.", Festive: true}
-	shot("dark", NewTheme(false, "", ""), Bar{Name: "Aaron's Mac Mini", Stats: "Waiting", Festive: true}, ask)
+	ask := Page{Title: "Dana's Mac mini", Text: "Asking the person there to allow this…", Spin: .3, Button: "Connect now", Note: "Does not wait for an answer. The PC shows that you are connected, and the activity log keeps it.", Festive: true}
+	shot("dark", NewTheme(false, "", ""), Bar{Name: "Dana's Mac mini", Stats: "Waiting", Festive: true}, ask)
+	quiet := ask
+	quiet.Festive = false
+	shot("docs", NewTheme(false, "", ""), Bar{Name: "Dana's Mac mini", Stats: "Waiting"}, quiet)
 	shot("light", NewTheme(true, "", ""), Bar{Name: "Reception", Stats: "28 fps · direct · 3.1 Mbit/s · 9 ms", Live: true, Displays: 2, Hover: "view"}, Page{Title: "Could not connect", Bad: true, Text: "The PC is offline or not approved.", Spin: -1})
 }

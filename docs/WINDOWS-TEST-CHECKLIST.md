@@ -23,7 +23,10 @@ were compiled and statically checked, but never run on Windows during developmen
 ## Remote screen (most important to verify)
 - [ ] User signed in, consent *prompt_if_present*: Allow prompt appears on the user's screen; Deny → console shows refusal; Allow → picture, mouse, keyboard, scroll, typing of text and shortcuts (Ctrl+C etc.) work; the banner is visible and clicking it ends the session.
 - [ ] Lock the PC / sign out: reconnect → you see the sign-in screen and can type the password of a local admin.
-- [ ] *Ctrl+Alt+Del* button (needs policy `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\SoftwareSASGeneration = 1 or 3`).
+- [ ] *Ctrl+Alt+Del* button on a locked PC with `SoftwareSASGeneration` not set: the sign-in opens and the value is not set afterwards. With the value 0: a message says that a policy forbids it.
+- [ ] Nobody touches the PC for 5 minutes: the session starts without a question. *Connect now* starts one while the question is on the screen, and the banner shows. *always_prompt*: no Connect now.
+- [ ] Remote screen opens Helm Viewer; without Helm Viewer the page offers the installer and the browser.
+- [ ] Leave a locked PC connected for 3 minutes: the picture and the clock go on.
 - [ ] Try a high-DPI display and a two-monitor PC (only the primary is streamed).
 - [ ] Windows Home PC: confirm everything above works (this is the Home substitute for RDP).
 

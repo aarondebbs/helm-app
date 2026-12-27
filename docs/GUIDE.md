@@ -217,6 +217,17 @@ you cannot fix. Findings for programs whose vendor publishes no update are marke
 
 ## Remote screen
 
+On a Windows computer *Remote screen* opens in Helm Viewer, an app with full screen, the Windows key and Alt+Tab. The page in the
+browser shows what is happening there. Choose *This browser* under *Opens in* to work in the browser instead; Helm Cloud remembers it.
+
+If someone is using the PC, they are asked first and have a minute to answer. Nobody is asked at the sign-in or lock screen, or when the
+mouse and keyboard have not been touched for 5 minutes. **Connect now** starts without waiting for the answer. It needs an
+administrator and a code entered within the last 5 minutes, the PC shows a banner that you are connected, and the activity log
+records it. PCs set to always ask do not offer it.
+
+**Ctrl+Alt+Del** opens the sign-in of a locked PC. Windows accepts it from a program only when a policy allows that. Where the
+policy is not set, Helm Cloud allows it for the two seconds it takes. Where your organisation has forbidden it, Helm Cloud says so and changes nothing.
+
 With several monitors a picker lets you choose which one to watch and control. Send my clipboard and Get PC clipboard
 move plain text between your browser and the PC. The frame rate and quality you choose are ceilings: Helm Cloud lowers them by
 itself while the connection is slow and raises them again when it recovers. Choosing a monitor works only on Windows; the rest works on Macs too.
@@ -238,7 +249,7 @@ belongs to the Mac package, not to the agent's automatic update: open the new `.
 When the PC and the viewing computer can reach each other, for example in the same office or through a VPN, the picture and the
 mouse and keyboard travel straight between them instead of through the server. Nothing needs to be set up or installed: Helm
 Cloud tries it at the start of a session, shows *direct* in the status line when it works, and stays on the way through the server
-when it does not. If the direct way breaks during a session, the session carries on through the server. The connection is
+when it does not. If the direct way breaks or carries nothing for a few seconds during a session, the session carries on through the server. The connection is
 encrypted, and the server introduces the two sides, so nobody else can join.
 
 The browser may ask to allow access to devices on your local network; the direct route needs that permission. The PC uses UDP ports

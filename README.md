@@ -45,7 +45,7 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 ## What you can do
 
 * **RMM:** live CPU, memory and disk, inventory (with one-click program removal), Windows Update and winget, power actions, a real terminal on Windows, Mac and Linux, files, processes,
-  services, event logs, chat with the person at the PC, remote screen in the browser (Windows and Mac, with a direct route when both computers can reach each other), RDP tunnel,
+  services, event logs, chat with the person at the PC, remote screen in Helm Viewer or the browser (Windows and Mac, with a direct route when both computers can reach each other), RDP tunnel,
   Wake-on-LAN, scripts, schedules and patch windows, an app store (install or remove common apps now or on a schedule),
   network scan and remote install.
 * **Plans:** five default plans plus your own, each with settings per module (RMM, Antivirus, EDR, Self management) and

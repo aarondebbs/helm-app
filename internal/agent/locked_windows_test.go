@@ -144,11 +144,15 @@ func TestLockedScreen(t *testing.T) {
 	if _, now := regDWORD(sasPolicyKey, sasPolicyName); now != set {
 		t.Error("the policy was left changed")
 	}
-	_ = c.WriteText(`{"t":"kd","c":"KeyA","k":"a"}`)
-	_ = c.WriteText(`{"t":"ku","c":"KeyA","k":"a"}`)
+	_ = c.WriteText(`{"t":"kd","code":"KeyA","key":"a"}`)
+	_ = c.WriteText(`{"t":"ku","code":"KeyA","key":"a"}`)
 	time.Sleep(2 * time.Second)
 	look("typed")
-	t.Logf("changed by a key: %.4f", changed("pressed", "typed"))
+	if got := changed("pressed", "typed"); got == 0 {
+		t.Error("a key did not reach the password field")
+	} else {
+		t.Logf("changed by a key: %.4f", got)
+	}
 	mu.Lock()
 	before := perfs
 	mu.Unlock()

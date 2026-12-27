@@ -91,8 +91,10 @@ msiexec /i https://<pi>.<tailnet>.ts.net/dl/Helm-Agent.msi /qn SERVER=https://<p
 The page shows the exact command for each OS and waits for the PC to appear. Optional `CONSENT=prompt_if_present|always_prompt|unattended`.
 The token is deleted from the PC after use. The PC then waits for onboarding (see *Plans, onboarding and tokens*).
 
-Remote-screen consent (default `prompt_if_present`): if someone is signed in they get an Allow/Deny prompt and a banner
-while you are connected; at the sign-in screen / nobody signed in it connects directly. Terminal and file access
+Remote-screen consent (default `prompt_if_present`): if someone is using the PC they get an Allow/Deny prompt and a banner
+while you are connected. At the sign-in or lock screen, or when nobody has touched the mouse or keyboard for 5 minutes, it connects
+directly. An administrator can also choose *Connect now* instead of waiting for the answer. With `always_prompt` the person at the
+PC always decides; with `unattended` nobody is asked. Terminal and file access
 do **not** prompt – they are admin functions that run as SYSTEM.
 
 ## Linux agent (Debian, Ubuntu, Raspberry Pi OS)
