@@ -103,6 +103,7 @@ func (a *Agent) baseHandlers() map[string]handlerFn {
 		"wol":             a.cmdWOL,
 		"net.scan":        a.cmdNetScan,
 		"net.check":       a.cmdNetCheck,
+		"focus.get":       a.cmdFocus,
 		"agent.push":      a.cmdPushInstall,
 		"exec":            a.cmdExec,
 		"rdp.status": func(ctx context.Context, c *cmdCtx) (any, error) {

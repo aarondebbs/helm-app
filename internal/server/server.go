@@ -52,6 +52,7 @@ type Server struct {
 	hub       *Hub
 	oidc      oidcStore
 	upd       *updater
+	looks     focusLooks // see focus.go
 	loginIP   *limiter
 	loginAcct *limiter
 	agentIP   *limiter
@@ -298,6 +299,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/devices/{id}/edit", s.authed(s.handleEdit, true))
 	mux.HandleFunc("DELETE /api/devices/{id}", s.authed(s.handleDeleteDevice, true))
 	mux.HandleFunc("POST /api/devices/{id}/cmd", s.authed(s.handleCmd, true))
+	mux.HandleFunc("POST /api/devices/{id}/focus", s.authed(s.handleFocus, true))
 	mux.HandleFunc("POST /api/devices/{id}/wake", s.authed(s.handleWake, true))
 	mux.HandleFunc("GET /api/devices/{id}/jobs", s.authed(s.handleDeviceJobs, false))
 	mux.HandleFunc("GET /api/jobs/{id}", s.authed(s.handleJob, false))

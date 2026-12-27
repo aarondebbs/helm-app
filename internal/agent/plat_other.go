@@ -244,6 +244,10 @@ func fakeHelper(ctx context.Context, hl helperLaunch) {
 	defer c.Close(ws.CloseNormal, "")
 	c.KeepAlive(10 * time.Second)
 	go func() { <-ctx.Done(); c.Close(ws.CloseGoingAway, "") }()
+	if hl.Focus {
+		tellFocus(c, func() (Focus, bool) { return Focus{App: "Microsoft Excel"}, true })
+		return
+	}
 	if os.Getenv("HELM_FAKE_CONSENT") == "deny" && hl.Consent != ConsentUnattended {
 		_ = sendJSON(c, map[string]any{"t": "consent", "ok": false, "msg": "the person at the PC declined the request"})
 		time.Sleep(200 * time.Millisecond)

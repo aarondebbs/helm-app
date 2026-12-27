@@ -629,6 +629,9 @@ func launchHelper(ctx context.Context, hl helperLaunch) (func(), error) {
 	if hl.ViewOnly {
 		cl += " --viewonly"
 	}
+	if hl.Focus {
+		cl = fmt.Sprintf(`"%s" helper --addr %s --token %s --focus`, exe, hl.Addr, hl.Token)
+	}
 	h, err := launchInSession(sid, cl, `winsta0\default`)
 	if err != nil {
 		return nil, err

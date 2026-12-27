@@ -34,6 +34,7 @@ var commands = map[string]cmdSpec{
 	"drives.list":   {false, 30 * time.Second},
 	"msg":           {false, 30 * time.Second},
 	"ping":          {false, 20 * time.Second},
+	"focus.get":     {false, 15 * time.Second}, // only through handleFocus
 	// state-changing
 	"power":           {false, 60 * time.Second},
 	"exec":            {true, 3*time.Hour + time.Minute},
