@@ -1,0 +1,38 @@
+name: health-check
+# Asks real Windows, macOS and Linux machines about their disks, the way the agent does. It publishes nothing.
+on:
+  push:
+    paths: ['internal/agent/health*', '.github/workflows/health-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: health-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ask:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - name: Parts and answers
+        run: go test ./internal/agent -run 'Health|Smart' -v -count=1
+        env: { HELM_REAL_HEALTH: '1' }
+      - name: Install the tool and ask again
+        if: runner.os == 'Linux'
+        run: |
+          go test -c -o /tmp/agent.test ./internal/agent
+          sudo env HELM_REAL_HEALTH=setup /tmp/agent.test -test.run ForReal -test.v
+      - name: What Windows itself says
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Get-PhysicalDisk | Format-List DeviceId, FriendlyName, BusType, MediaType, HealthStatus
+          Get-PhysicalDisk | Get-StorageReliabilityCounter | Format-List *
+          Get-CimInstance -Namespace root/wmi -ClassName MSStorageDriver_FailurePredictStatus -ErrorAction Continue

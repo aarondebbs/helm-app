@@ -27,6 +27,7 @@ var commands = map[string]cmdSpec{
 	"service.list":  {false, 60 * time.Second},
 	"eventlog":      {false, 90 * time.Second},
 	"file.list":     {false, 60 * time.Second},
+	"health.check":  {false, 6 * time.Minute},
 	"updates.check": {false, 15 * time.Minute},
 	"winget.list":   {false, 5 * time.Minute},
 	"app.search":    {false, 2 * time.Minute},
@@ -40,6 +41,7 @@ var commands = map[string]cmdSpec{
 	"process.kill":    {false, 30 * time.Second},
 	"service.control": {false, 2 * time.Minute},
 	"updates.install": {false, 4 * time.Hour},
+	"health.setup":    {false, 26 * time.Minute},
 	"winget.upgrade":  {false, 2 * time.Hour},
 	"share.open":      {true, 90 * time.Second},
 	"share.close":     {true, 60 * time.Second},
@@ -85,7 +87,7 @@ func cmdModules(name string) []string {
 		return []string{"edr"}
 	case name == "process.list", name == "process.kill", name == "eventlog":
 		return []string{"rmm", "edr"}
-	case name == "module.install", strings.HasPrefix(name, "scan."), name == "net.check", name == "inventory", name == "ping", name == "drives.list", name == "software.list":
+	case name == "module.install", strings.HasPrefix(name, "scan."), name == "net.check", name == "inventory", name == "health.check", name == "ping", name == "drives.list", name == "software.list":
 		return nil
 	}
 	return []string{"rmm"}

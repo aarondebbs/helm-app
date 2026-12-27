@@ -53,6 +53,9 @@ func (a *Agent) handlers() map[string]handlerFn {
 	for k, v := range a.secHandlers() {
 		m[k] = v
 	}
+	for k, v := range a.healthHandlers() {
+		m[k] = v
+	}
 	if realLinux() {
 		a.linuxHandlers(m)
 	}

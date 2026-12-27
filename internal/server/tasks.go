@@ -50,7 +50,7 @@ var jobTasks = map[string]string{
 	"winget.uninstall": "Remove program", "software.uninstall": "Remove program", "pkg.install": "Install package", "fix.apply": "Apply fix",
 	"exec": "Run script", "power": "Power action", "agent.update": "Update Helm agent",
 	"net.scan": "Network scan", "agent.push": "Install Helm on a PC",
-	"av.scan": "Antivirus scan", "av.update": "Update antivirus intelligence", "module.install": "Set up PC components",
+	"health.setup": "Install disk check", "av.scan": "Antivirus scan", "av.update": "Update antivirus intelligence", "module.install": "Set up PC components",
 	"wol.configure": "Set up Wake-on-LAN", "edr.isolate": "Isolate PC from the network",
 }
 

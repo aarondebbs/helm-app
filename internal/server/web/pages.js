@@ -490,6 +490,7 @@ async function viewSettings() {
   emSec.onchange = () => { emPort.value = { starttls: 587, tls: 465, none: 25 }[emSec.value]; };
   const offline = h('input', { type: 'number', min: 0, max: 10080, value: s.offlineMinutes, style: { width: '7em' } });
   const disk = h('input', { type: 'number', min: 0, max: 90, value: s.diskFreePct, style: { width: '7em' } });
+  const battery = h('input', { type: 'number', min: 0, max: 95, value: s.batteryPct, style: { width: '7em' } });
   const autoScan = toggle(s.autoScan), every_ = h('input', { type: 'number', min: 1, max: 720, value: s.scanEveryHours, style: { width: '7em' } });
   const nvd = h('input', { type: 'password', autocomplete: 'off', placeholder: s.nvdKeySet ? '•••••••• (saved)' : 'Optional NVD API key' });
   let clearTok = false, clearNvd = false;
@@ -600,7 +601,7 @@ async function viewSettings() {
   const save = async (quiet) => {
     const body = { manualAgentUpdates: !manualAgents.querySelector('input').checked, telegram: { enabled: tgOn.querySelector('input').checked, chatId: chat.value, token: token.value, clearToken: clearTok },
       email: { enabled: emOn.querySelector('input').checked, host: emHost.value, port: Number(emPort.value), security: emSec.value, user: emUser.value, pass: emPass.value, from: emFrom.value, to: emTo.value },
-      offlineMinutes: Number(offline.value), diskFreePct: Number(disk.value), autoScan: autoScan.querySelector('input').checked, scanEveryHours: Number(every_.value), rules };
+      offlineMinutes: Number(offline.value), diskFreePct: Number(disk.value), batteryPct: Number(battery.value), autoScan: autoScan.querySelector('input').checked, scanEveryHours: Number(every_.value), rules };
     if (nvd.value || clearNvd) body.nvdKey = clearNvd ? '' : nvd.value;
     await api('PUT', '/api/settings', body); if (quiet === true) return; toast('Settings saved', 'ok'); viewSettings();
   };
@@ -626,7 +627,8 @@ async function viewSettings() {
             em.passSet ? h('button', { class: 'danger', onclick: async e => { await api('PUT', '/api/settings', { ...{ email: { ...Object.fromEntries(Object.entries(em).filter(([k]) => k !== 'passSet')), clearPass: true } }, offlineMinutes: s.offlineMinutes, diskFreePct: s.diskFreePct, autoScan: s.autoScan, scanEveryHours: s.scanEveryHours, telegram: { enabled: s.telegram.enabled, chatId: s.telegram.chatId } }); toast('Saved password removed', 'ok'); viewSettings(); } }, 'Remove saved password') : null))),
         panel('Thresholds', null, null, h('div', { class: 'stack' },
           h('label', { class: 'field' }, h('span', null, 'Alert when a PC has been offline for (minutes, 0 = never)'), offline),
-          h('label', { class: 'field' }, h('span', null, 'Alert when a drive has less free space than (percent, 0 = never)'), disk)))),
+          h('label', { class: 'field' }, h('span', null, 'Alert when a drive has less free space than (percent, 0 = never)'), disk),
+          h('label', { class: 'field' }, h('span', null, 'Alert when a battery holds less of its original capacity than (percent, 0 = never)'), battery)))),
       h('div', { class: 'stack' },
         panel('Alert rules', 'Choose what raises an alert', null, h('div', { class: 'stack', style: { gap: '14px' } }, s.ruleInfo.map(r => h('div', { class: 'row spread', style: { flexWrap: 'nowrap' } },
           h('div', null, h('b', null, r.title), h('div', { class: 'muted small-text' }, r.desc)), toggle(rules[r.id], v => { rules[r.id] = v; }))))),

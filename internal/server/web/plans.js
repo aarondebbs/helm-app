@@ -12,7 +12,7 @@ function emptyPlanSettings() {
     patch: { useGlobal: true, enabled: false, days: [], startHour: 3, hours: 4, allowReboot: false, securityOnly: false, programs: false },
     av: { quickDaily: true, fullWeekly: true, from: 1, to: 6, realtime: false },
     fixes: { auto: false, ids: [] },
-    pc: { fastStartupOff: false, hideTray: false, noSupportBtn: false, supportText: '' },
+    pc: { fastStartupOff: false, hideTray: false, noSupportBtn: false, supportText: '', tellFailing: false },
     self: { enabled: false, mode: 'local', updates: false, fixes: false, threats: false, upkeep: false },
   };
 }
@@ -103,6 +103,7 @@ function planSettingsEditor(initial, opt) {
     opt.os && opt.os !== 'windows' ? null : setRow('Turn Windows Fast Startup off', 'Lets Wake-on-LAN wake the PC from a full shutdown. Start-up can be a little slower.', sw(p, 'fastStartupOff')),
     setRow('Show the Helm icon in the tray', 'The icon next to the clock, with the connection status and the support contact.', toggle(!p.hideTray, v => { p.hideTray = !v; })),
     setRow('Show the Request support button', 'Lets the person at the PC ask you for help.', toggle(!p.noSupportBtn, v => { p.noSupportBtn = !v; })),
+    setRow('Tell the person at the PC when a disk is failing', 'A message on the screen asks them to save their work and contact you. You always get the alert yourself.', sw(p, 'tellFailing')),
     h('label', { class: 'field' }, h('span', null, 'Support contact'), h('input', { type: 'text', maxLength: 200, value: p.supportText || '', placeholder: 'e.g. IT desk: it@example.com, ext 4400', oninput: e => { p.supportText = e.target.value; } }))]);
 
   const selfSec = () => section('self', 'Self management', 'Let the agent take care of the PC on its own.', (s, d) => {

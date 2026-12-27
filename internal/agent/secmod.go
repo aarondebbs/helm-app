@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
@@ -657,7 +658,8 @@ func installPackages(ctx context.Context, c *cmdCtx, debian, rpm, arch []string)
 	env := []string{"DEBIAN_FRONTEND=noninteractive"}
 	switch {
 	case haveBin("apt-get"):
-		c.progress("Installing " + strings.Join(debian, ", ") + " with apt")
+		names := slices.DeleteFunc(slices.Clone(debian), func(s string) bool { return strings.HasPrefix(s, "-") }) // switches for apt
+		c.progress("Installing " + strings.Join(names, ", ") + " with apt")
 		_, _ = secRunEnv(ctx, 5*time.Minute, env, "apt-get", "update", "-qq")
 		return secRunEnv(ctx, 20*time.Minute, env, "apt-get", append([]string{"install", "-y", "-qq"}, debian...)...)
 	case haveBin("dnf"):

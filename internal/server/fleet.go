@@ -344,7 +344,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, sess *sess
 		}
 		csvOut(w, "helm-vulnerabilities", rows)
 	case "hardware":
-		rows := [][]string{{"PC", "Group", "Manufacturer", "Model", "Serial", "OS", "CPU", "Cores", "RAM (GB)", "BIOS", "Last boot", "Collected"}}
+		rows := [][]string{{"PC", "Group", "Manufacturer", "Model", "Serial", "OS", "CPU", "Cores", "RAM (GB)", "BIOS", "Last boot", "Collected", "Disk health", "Battery capacity %"}}
 		for _, d := range s.st.devices() {
 			if !d.Approved {
 				continue
@@ -362,8 +362,9 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, sess *sess
 			if n, ok := m["ramBytes"].(float64); ok && n > 0 {
 				ram = strconv.FormatFloat(n/(1<<30), 'f', 1, 64)
 			}
+			disk, battery := s.healthCells(d.ID)
 			rows = append(rows, []string{d.Name, d.Group, invString(m, "manufacturer"), invString(m, "model"), invString(m, "serial"),
-				invString(m, "osCaption"), invString(m, "cpu"), invString(m, "cores"), ram, invString(m, "biosVersion"), invString(m, "lastBoot"), rec.At.Format(time.RFC3339)})
+				invString(m, "osCaption"), invString(m, "cpu"), invString(m, "cores"), ram, invString(m, "biosVersion"), invString(m, "lastBoot"), rec.At.Format(time.RFC3339), disk, battery})
 		}
 		csvOut(w, "helm-hardware", rows)
 	case "software":

@@ -148,6 +148,25 @@ network check them: does it answer at all, is a port open, or does a web page lo
 alert, and another when the device is back. While the checking PC is off, the device shows as unknown and raises no alert, so
 choose a PC that is always on.
 
+## Hardware health
+
+Twice a day every PC reports what its disks and battery say about their own condition. The **Hardware health** panel on a
+PC's Overview shows it, *Check now* asks again, and the hardware report (CSV) has a column for each.
+
+| What Helm Cloud sees | Alert |
+|---|---|
+| The disk says it is about to fail, has become read-only or unreliable, has 50 or more read errors, or gained 10 bad sectors within 30 days | *Disk failing*, critical. It also reaches you during quiet hours. |
+| The first bad sectors or read errors, or an SSD that has used 90% of its rated life | *Disk failing*, warning |
+| A battery that holds less than 70% of its original capacity, or that the system wants serviced | *Battery worn*, warning |
+
+Both rules are under *Settings → Alerts → Alert rules*, and the battery limit is under *Thresholds*. A plan can also show a message
+on the PC when a disk is failing (*PC and agent → Tell the person at the PC when a disk is failing*). It is off at first.
+
+- **Windows and macOS** need nothing extra.
+- **Linux** needs the free package `smartmontools` for disks. The panel offers to install it; nothing is installed until you press the button.
+- Virtual machines, SD cards and many USB drives do not report their condition. They show as *Not reported*, not as good.
+- Some disks fail without any sign beforehand, so these warnings do not replace a backup.
+
 ## Why a PC is offline
 
 The page of an offline PC says what Helm Cloud knows: it was shut down or restarted from the console, it was stopped in an orderly

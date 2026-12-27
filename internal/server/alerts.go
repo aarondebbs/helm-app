@@ -229,6 +229,11 @@ func (s *Server) evalAlerts() {
 	if set.Rules[RuleWatch] {
 		active = append(active, s.watchConditions(now)...)
 	}
+	for _, c := range s.healthConditions(set, now) {
+		if set.Rules[c.rule] {
+			active = append(active, c)
+		}
+	}
 	active = append(active, s.customConditions(time.Now())...)
 	active = append(active, s.noticeConditions(time.Now())...)
 	active = append(active, s.alarmConditions(set, time.Now())...)
@@ -307,6 +312,9 @@ func (s *Server) evalAlerts() {
 		msg := sevEmoji[a.Severity] + " " + a.Title
 		if a.Detail != "" {
 			msg += "\n" + a.Detail
+		}
+		if a.Rule == RuleDiskHealth && a.Severity == "critical" {
+			s.tellPerson(a.DeviceID)
 		}
 		switch a.Rule {
 		case RuleOffline:
@@ -401,6 +409,7 @@ type settingsView struct {
 	NVDKeySet          bool            `json:"nvdKeySet"`
 	OfflineMinutes     int             `json:"offlineMinutes"`
 	DiskFreePct        int             `json:"diskFreePct"`
+	BatteryPct         int             `json:"batteryPct"` // 0: never
 	AutoScan           bool            `json:"autoScan"`
 	ScanEveryHours     int             `json:"scanEveryHours"`
 	Rules              map[string]bool `json:"rules"`
@@ -418,7 +427,7 @@ type ruleDesc struct {
 
 func (s *Server) settingsView() settingsView {
 	set := s.db.settings()
-	v := settingsView{NVDKeySet: set.NVDKey != "", OfflineMinutes: set.OfflineMinutes, DiskFreePct: set.DiskFreePct,
+	v := settingsView{NVDKeySet: set.NVDKey != "", OfflineMinutes: set.OfflineMinutes, DiskFreePct: set.DiskFreePct, BatteryPct: batteryLimit(set),
 		AutoScan: set.AutoScan, ScanEveryHours: set.ScanEveryHours, Rules: set.Rules, CVE: s.cve.status(), UpdateRepo: set.UpdateRepo, ManualAgentUpdates: set.ManualAgentUpdates}
 	v.Telegram.Enabled, v.Telegram.ChatID, v.Telegram.TokenSet = set.Telegram.Enabled, set.Telegram.ChatID, set.Telegram.Token != ""
 	em := set.Email
@@ -458,6 +467,7 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request, sess 
 		NVDKey             *string         `json:"nvdKey"`
 		OfflineMinutes     int             `json:"offlineMinutes"`
 		DiskFreePct        int             `json:"diskFreePct"`
+		BatteryPct         *int            `json:"batteryPct"`
 		AutoScan           bool            `json:"autoScan"`
 		ScanEveryHours     int             `json:"scanEveryHours"`
 		Rules              map[string]bool `json:"rules"`
@@ -487,7 +497,7 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request, sess 
 			return
 		}
 	}
-	if req.OfflineMinutes < 0 || req.OfflineMinutes > 10080 || req.DiskFreePct < 0 || req.DiskFreePct > 90 || req.ScanEveryHours < 1 || req.ScanEveryHours > 24*30 {
+	if req.OfflineMinutes < 0 || req.OfflineMinutes > 10080 || req.DiskFreePct < 0 || req.DiskFreePct > 90 || val(req.BatteryPct) < 0 || val(req.BatteryPct) > 95 || req.ScanEveryHours < 1 || req.ScanEveryHours > 24*30 {
 		writeErr(w, 400, "a setting is out of range")
 		return
 	}
@@ -519,6 +529,12 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request, sess 
 			set.ManualAgentUpdates = *req.ManualAgentUpdates
 		}
 		set.OfflineMinutes, set.DiskFreePct, set.AutoScan, set.ScanEveryHours = req.OfflineMinutes, req.DiskFreePct, req.AutoScan, req.ScanEveryHours
+		if req.BatteryPct != nil {
+			set.BatteryPct = *req.BatteryPct
+			if set.BatteryPct == 0 {
+				set.BatteryPct = batteryNever
+			}
+		}
 		for _, ri := range ruleInfo {
 			if v, ok := req.Rules[ri.ID]; ok {
 				set.Rules[ri.ID] = v
