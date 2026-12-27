@@ -3,7 +3,7 @@ name: fix-check
 # It publishes nothing.
 on:
   push:
-    paths: ['internal/agent/fix*', 'internal/agent/scan.go', 'internal/agent/winget.go', 'internal/agent/appsearch.go', '.github/workflows/fix-check.yml']
+    paths: ['internal/agent/fix*', 'internal/agent/scan.go', 'internal/agent/winget.go', 'internal/agent/appsearch.go', 'internal/agent/commands.go', 'internal/agent/script_test.go', '.github/workflows/fix-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
       - name: Apply the fixes and scan again
         shell: pwsh
         env: { HELM_REAL_FIXES: '1' }
-        run: go test ./internal/agent -run 'ForReal|Fix|Winget' -v -count=1 -timeout 22m
+        run: go test ./internal/agent -run 'ForReal|Fix|Winget|Scripts' -v -count=1 -timeout 22m
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 15
