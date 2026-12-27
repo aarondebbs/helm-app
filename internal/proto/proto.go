@@ -1,7 +1,10 @@
 // Package proto defines the wire protocol shared by the Helm server and agent.
 package proto
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // Frame types sent on the agent control WebSocket.
 const (
@@ -88,6 +91,7 @@ type Hello struct {
 	Chassis     string   `json:"chassis,omitempty"` // pi | laptop | desktop | vm | server
 	Vendor      string   `json:"vendor,omitempty"`  // maker: Dell, Lenovo, Raspberry Pi, Apple...
 	Model       string   `json:"model,omitempty"`
+	ChatFiles   bool     `json:"chatFiles,omitempty"` // the chat on this PC can show and send files
 }
 
 // Disk is one fixed drive.
@@ -187,8 +191,78 @@ type Config struct {
 	ShowTray     bool   `json:"showTray"`              // show the icon in the notification area (Windows)
 	AllowSupport bool   `json:"allowSupport"`          // the tray menu offers "Request support"
 	PortalURL    string `json:"portalUrl,omitempty"`
-	Accent       string `json:"accent,omitempty"` // brand colour as #rrggbb, used in the chat window
-	Logo         string `json:"logo,omitempty"`   // PNG, base64; only on the wire, the agent keeps it in memory
+	Accent       string `json:"accent,omitempty"`      // brand colour as #rrggbb, used in the chat window
+	Logo         string `json:"logo,omitempty"`        // PNG, base64; only on the wire, the agent keeps it in memory
+	ChatFileMax  int64  `json:"chatFileMax,omitempty"` // largest file the chat takes, in bytes; 0 when the server takes none
+}
+
+// ChatFile is a picture or file sent with a chat message. In a TChat frame it is the Data; its content is fetched over
+// HTTP from /api/agent/chat/file/<ID>.
+type ChatFile struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Size  int64  `json:"size"`
+	Image string `json:"image,omitempty"` // png, jpeg, gif or webp when the content really is one
+	W     int    `json:"w,omitempty"`
+	H     int    `json:"h,omitempty"`
+}
+
+// ChatSeen is the ID of the TChat frame that says the other side has read the conversation.
+const ChatSeen = "seen"
+
+// ImageKind looks at the first bytes of a file and says which picture format it is, or "" when it is none that every
+// browser shows.
+func ImageKind(head []byte) string {
+	switch h := string(head); {
+	case strings.HasPrefix(h, "\x89PNG\r\n\x1a\n"):
+		return "png"
+	case strings.HasPrefix(h, "\xff\xd8\xff"):
+		return "jpeg"
+	case strings.HasPrefix(h, "GIF87a"), strings.HasPrefix(h, "GIF89a"):
+		return "gif"
+	case len(h) >= 12 && h[:4] == "RIFF" && h[8:12] == "WEBP":
+		return "webp"
+	}
+	return ""
+}
+
+// CleanFileName turns a name from the other side into one that is safe to save on Windows, Mac and Linux.
+func CleanFileName(s string) string {
+	s = strings.ToValidUTF8(s, "")
+	if i := strings.LastIndexAny(s, `/\`); i >= 0 {
+		s = s[i+1:]
+	}
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r < 32 || r == 127, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069, r == 0x200e, r == 0x200f: // the last ones can hide the real ending
+			return -1
+		case strings.ContainsRune(`<>:"|?*`, r):
+			return '_'
+		}
+		return r
+	}, s)
+	s = strings.Trim(s, " .")
+	if r := []rune(s); len(r) > 120 { // keep the ending
+		ext := []rune("")
+		if i := strings.LastIndex(s, "."); i > 0 {
+			if e := []rune(s[i:]); len(e) <= 12 {
+				ext = e
+			}
+		}
+		s = string(r[:120-len(ext)]) + string(ext)
+	}
+	base := strings.ToUpper(s)
+	if i := strings.Index(base, "."); i >= 0 {
+		base = base[:i]
+	}
+	switch base = strings.TrimSpace(base); {
+	case s == "":
+		return "file"
+	case base == "CON", base == "PRN", base == "AUX", base == "NUL",
+		len(base) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && base[3] >= '0' && base[3] <= '9':
+		return "_" + s
+	}
+	return s
 }
 
 // SelfPolicy is what the plan of a PC lets the agent do on its own. The agent keeps it on disk, so in "local"

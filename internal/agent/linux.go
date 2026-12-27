@@ -941,7 +941,8 @@ func linuxUninstall() error {
 if dpkg -s helm-agent >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive dpkg -P helm-agent; fi
 systemctl disable --now helm-agent 2>/dev/null
 rm -f /etc/systemd/system/helm-agent.service /usr/local/bin/helm-agent /usr/local/bin/helm-agent.prev /usr/local/bin/helm-agent.new
-rm -rf /etc/helm-agent /var/lib/helm-agent
+rm -rf /etc/helm-agent /var/lib/helm-agent /run/helm-agent
+rm -f /usr/share/applications/helm-chat.desktop /usr/share/icons/hicolor/192x192/apps/helm-chat.png
 systemctl daemon-reload`
 	if _, err := exec.LookPath("systemd-run"); err == nil {
 		return exec.Command("systemd-run", "--no-block", "--collect", "sh", "-c", script).Run()

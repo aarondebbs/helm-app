@@ -1253,6 +1253,7 @@ async function viewActivity() {
         case 'file_download': return T('', 'Downloaded a file from', dev, 'pc', 'download');
         case 'file_upload': return T('', 'Uploaded a file to', dev, 'pc', 'download');
         case 'wake': return T('', 'Sent a wake-up signal to', dev, 'pc', 'zap');
+        case 'chat_file_sent': return T('', 'Sent a file in the chat to', dev, 'pc', 'chat');
         case 'chat_sent': return T('', 'Sent a chat message to', dev, 'pc', 'chat');
         case 'support_requested': return T('', 'Asked for support from', dev, 'pc', 'chat', 'warn');
         case 'scan_run': case 'scan_started': return T('', 'Started a security scan on', dev || 'all PCs', 'sec', 'shield');

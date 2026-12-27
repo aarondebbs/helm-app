@@ -16,6 +16,7 @@ Architecture: $ARCH
 Maintainer: Helm <root@localhost>
 Section: admin
 Priority: optional
+Suggests: python3-gi, python3-gi-cairo, gir1.2-gtk-3.0
 Description: Helm management agent
  Lets your Helm console manage this machine.
 C
@@ -37,6 +38,7 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then systemctl disable --now helm-agen
 C
 cat > "$W/ctl/postrm" <<'C'
 #!/bin/sh
+if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /usr/share/applications/helm-chat.desktop /usr/share/icons/hicolor/192x192/apps/helm-chat.png; fi
 if [ "$1" = purge ]; then rm -rf /etc/helm-agent /var/lib/helm-agent; fi
 systemctl daemon-reload >/dev/null 2>&1 || true
 C

@@ -3,6 +3,7 @@ package agent
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -12,16 +13,21 @@ import (
 	"helm/internal/proto"
 )
 
-// chatLine is one message in the conversation with whoever supports this PC. It lives in memory only:
-// the administrator's console keeps the history.
+// chatLine is one message in the conversation with whoever supports this PC. The agent keeps the conversation for
+// 30 days, as the console does (see chatstore.go).
 type chatLine struct {
-	ID   string    `json:"id"`
-	From string    `json:"from"` // "admin" or "user"
-	Text string    `json:"text"`
-	At   time.Time `json:"at"`
+	ID   string          `json:"id"`
+	From string          `json:"from"` // "admin" or "user"
+	Text string          `json:"text"`
+	At   time.Time       `json:"at"`
+	Read bool            `json:"read,omitempty"` // a message from this PC that support has opened
+	File *proto.ChatFile `json:"file,omitempty"`
 }
 
-const chatKeepLines = 100
+//go:embed trayicons/app.png
+var appIcon []byte
+
+const chatKeepLines = 300
 
 func randToken() string {
 	b := make([]byte, 16)
@@ -45,25 +51,50 @@ func cleanText(s string, max int) string {
 
 func (a *Agent) chatAppend(l chatLine) {
 	a.chatMu.Lock()
+	defer a.chatMu.Unlock()
+	a.chatLoad()
 	a.chat = append(a.chat, l)
-	if len(a.chat) > chatKeepLines {
-		a.chat = a.chat[len(a.chat)-chatKeepLines:]
+	a.chatTrim()
+	a.chatSave()
+}
+
+func (a *Agent) chatHas(id string) bool {
+	a.chatMu.Lock()
+	defer a.chatMu.Unlock()
+	a.chatLoad()
+	for _, l := range a.chat {
+		if l.ID == id && id != "" {
+			return true
+		}
 	}
-	a.chatMu.Unlock()
+	return false
 }
 
 // chatIncoming records a message from the administrator and lets the tray know.
-func (a *Agent) chatIncoming(id, text string) {
+func (a *Agent) chatIncoming(id, text string, file *proto.ChatFile) {
 	text = cleanText(text, 2000)
-	if text == "" {
+	if id == proto.ChatSeen && text == "" { // support has opened the conversation
+		a.chatMarkRead()
 		return
 	}
-	a.chatAppend(chatLine{ID: id, From: "admin", Text: text, At: time.Now().UTC()})
+	if file != nil {
+		if !reChatFile.MatchString(file.ID) {
+			return
+		}
+		file.Name = proto.CleanFileName(file.Name)
+	}
+	if text == "" && file == nil || a.chatHas(id) { // the server repeats a message when it is not sure that it arrived
+		return
+	}
+	a.chatAppend(chatLine{ID: id, From: "admin", Text: text, At: time.Now().UTC(), File: file})
 	a.stMu.Lock()
 	a.tray.ChatSeq++
 	a.tray.ChatUnread++
 	a.stMu.Unlock()
 	a.writeStatus()
+	if text == "" {
+		text = file.Name
+	}
 	if !a.chatQuiet {
 		go a.chatNotifyUser(text)
 	}
@@ -152,31 +183,39 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 		logo := a.logoPNG
 		a.stMu.Unlock()
 		if len(logo) == 0 {
-			http.NotFound(w, r)
-			return
+			logo = appIcon // Helm's own
 		}
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		_, _ = w.Write(logo)
 	}, false))
 	mux.HandleFunc("GET /chat/{tok}/m", guard(func(w http.ResponseWriter, r *http.Request) {
+		peek := r.URL.Query().Get("peek") != "" // the window is in the background: nobody has read anything yet
 		a.chatMu.Lock()
+		a.chatLoad()
+		a.chatTrim()
 		msgs := append([]chatLine{}, a.chat...)
 		a.chatMu.Unlock()
 		a.stMu.Lock()
 		unread, online := a.tray.ChatUnread, a.tray.State == "connected"
 		sup, title, accent, hasLogo := a.tray.AllowSupport, a.tray.Org, a.tray.Accent, a.tray.HasLogo
+		maxFile := a.tray.ChatFileMax
+		if peek {
+			unread = 0
+		}
 		if unread != 0 {
 			a.tray.ChatUnread = 0
 		}
 		a.stMu.Unlock()
 		if unread != 0 {
 			a.writeStatus()
-			a.sendFrame(proto.Frame{T: proto.TChat, ID: "seen"}) // lets the console show "seen"
+			a.sendFrame(proto.Frame{T: proto.TChat, ID: proto.ChatSeen}) // lets the console show "seen"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"messages": msgs, "online": online, "enabled": sup, "org": title, "accent": accent, "logo": hasLogo})
+		_ = json.NewEncoder(w).Encode(map[string]any{"messages": msgs, "online": online, "enabled": sup, "org": title, "accent": accent, "logo": hasLogo, "maxFile": maxFile})
 	}, false))
+	mux.HandleFunc("GET /chat/{tok}/file/{id}", guard(a.chatFileGet, false))
+	mux.HandleFunc("POST /chat/{tok}/file", guard(a.chatFileSend, true))
 	mux.HandleFunc("POST /chat/{tok}/send", guard(func(w http.ResponseWriter, r *http.Request) {
 		a.stMu.Lock()
 		ok := a.tray.State == "connected" && a.tray.AllowSupport

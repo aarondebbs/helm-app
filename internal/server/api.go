@@ -528,7 +528,9 @@ func (s *Server) handleDeleteDevice(w http.ResponseWriter, r *http.Request, sess
 		delete(x.Disk, id)
 		delete(x.Maint, id)
 		delete(x.Away, id)
+		delete(x.Chat, id)
 	})
+	s.chatSweepFiles()
 	s.record(r, "device_deleted", id, "")
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -882,7 +884,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 				s.supportRequest(dev.ID, f.Msg, ip)
 			}
 		case proto.TChat:
-			if a.approved.Load() && f.ID == "seen" {
+			if a.approved.Load() && f.ID == proto.ChatSeen {
 				s.chatSeen(dev.ID)
 			} else if a.approved.Load() {
 				s.chatFromUser(dev.ID, dev.Name, f.Msg)

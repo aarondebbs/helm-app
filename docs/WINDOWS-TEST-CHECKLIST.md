@@ -123,21 +123,24 @@ were compiled and statically checked, but never run on Windows during developmen
 
 ## Tray chat and messages
 
-- [ ] Tray menu shows *Chat with support*; clicking it opens a small Edge app window; Send reaches the Inbox.
-- [ ] A message from the console opens the window by itself within ~5 seconds and the menu shows "(1 new)" until it is read.
-- [ ] With Edge removed, the chat opens in the default browser.
+- [ ] The taskbar icon's menu and status card show *Chat with support*; clicking it opens the chat window. Send reaches the Inbox.
+- [ ] A message from the console opens the window by itself within about 5 seconds, without taking the keyboard away from another program.
 
-## Native chat window
+## Chat window
 
-- [ ] A message from the console opens a native "Chat with support" window; text is readable, Enter sends, the window can be resized.
-- [ ] While the window is behind others, a new message flashes its taskbar button.
-- [ ] Closing and reopening it from the tray menu keeps the conversation.
-- [ ] On Linux (desktop) and macOS: a notification appears and an app-style window opens; `helm-agent chat` reopens it.
+- [ ] Text is readable in light and dark mode, Enter sends, Shift+Enter starts a new line, the window can be resized.
+- [ ] While the window is behind others, a new message flashes its taskbar button and the console shows *delivered*; it shows *seen* once the window is in front.
+- [ ] The camera button takes a picture of the screen without the chat window in it; it can be looked at and removed before sending.
+- [ ] A file can be attached with the paper clip, dropped on the window and pasted. It opens from the Inbox.
+- [ ] A file sent from the console asks for a code, arrives as a card, and is saved in Downloads. Opening a saved program shows the usual Windows warning.
+- [ ] After a restart of the PC the conversation is still there.
+- [ ] Mac: the same from the menu bar icon, after installing the new package. Command-C and Command-V work in the chat.
+- [ ] Linux desktop: *Chat with support* is among the programs; a message opens the window.
 
 ## Device pictures and branding
 
 - [ ] The PC list shows the right picture for a laptop and for a desktop (a battery means laptop).
-- [ ] A token with a logo and colour: the chat window page on the PC shows the logo and colour.
+- [ ] A token with a logo and colour: the chat window on the PC shows the logo and colour.
 
 
 ## Disk encryption

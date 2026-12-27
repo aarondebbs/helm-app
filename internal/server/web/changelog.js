@@ -1,6 +1,21 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.2', date: '2026-12-27', title: 'Support chat as an app', new: [
+    'The chat at the PC is now a window of its own on Windows, Mac and Linux instead of a web page. It has your brand colour and follows the light or dark setting of the computer.',
+    'Pictures and files go both ways: use the paper clip, drop them on the conversation or paste them. Files can be up to 25 MB and are stored on your Helm server for 30 days.',
+    'The person at the PC can send a picture of the screen with one click. They see it first, and it is only sent when they press Send.',
+    'The conversation stays on the PC for 30 days, also after a restart or without a connection.',
+    'Linux desktops have \u201cChat with support\u201d among their programs.',
+  ], better: [
+    'People at a PC see when you have read their message.',
+    '\u201cSeen\u201d now means that the chat was in front of the person, not only open somewhere in the background.',
+    'The Inbox stays at the newest message while pictures load.',
+    'Macs: open the new Helm package once on each Mac to get the chat window. Until then the chat keeps opening in the browser.',
+  ], fixed: [
+    'On Linux, the agent now keeps the status it shares with the desktop in a folder that only the system can write to.',
+    'Deleting a PC now also deletes its conversation.',
+  ] },
   { v: '2.1.1', date: '2026-12-27', title: 'Fixes in one click, screens without waiting', new: [
     'Apply recommended fixes: one button on a PC\u2019s Findings page updates vulnerable programs, installs missing updates and corrects risky settings. Afterwards Helm scans the PC again, so \u201cDone\u201d means the finding is gone.',
     'The same button on the Security page does it for several PCs at once, and every finding Helm can fix has its own button.',

@@ -164,16 +164,38 @@ versions, and PCs whose agent is older than 2.1.0, get the simpler line-by-line 
 
 ## Chat with the person at a PC
 
-Open **Inbox** (or a PC's **Chat** tab) and write to a PC. The person at the PC sees it at once and replies from the same
-window; the reply comes back to your Inbox, and you get a Telegram or e-mail alert if you have those on (rule *New chat
-message*). Messages are kept for 30 days. Your messages show *delivered* and then *seen* once the person has opened the chat; the Windows tray tooltip shows how many are unread. Chat follows the *Request support* setting of the install profile.
+Open **Inbox** (or a PC's **Chat** tab) and write to a PC. A chat window opens at the PC, and the person replies from there;
+the reply comes back to your Inbox, and you get a Telegram or e-mail alert if you have those on (rule *New chat message*).
+Your messages show *delivered* and then *seen* once the person has the chat in front of them, and the person sees when you
+have read theirs. Chat follows the *Request support* setting of the install profile.
 
-- **Windows:** a small native window opens by itself (the tray menu also has *Chat with support*). It flashes in the
-  taskbar when a message arrives while it is in the background.
-- **Linux and macOS:** the agent finds the user signed in at the screen, shows a desktop notification and opens the chat
-  as a small app-style window in their session (Chrome, Chromium, Edge or Brave if installed, otherwise the default
-  browser). Run `helm-agent chat` to open it by hand. Notifications use `notify-send` on Linux and the system banner on
-  macOS. Nothing opens when nobody is signed in at a screen.
+**The chat window is part of the agent**, not a web page. It has your brand colour, follows the light or dark setting of the
+computer, and stays in the background when a message arrives while the person is typing somewhere else. To open it:
+
+- **Windows:** the Helm icon in the taskbar, *Chat with support*. The taskbar button flashes for a new message.
+- **Mac:** the Helm icon in the menu bar, *Chat with support*. Macs set up before 2.1.2 keep showing the chat in the browser
+  until you open the new Helm package on them once, because an update of the agent does not replace the menu-bar app.
+- **Linux:** *Chat with support* among the programs, or `helm-agent chat`. It uses GTK 3 for Python (`python3-gi`,
+  `python3-gi-cairo` and `gir1.2-gtk-3.0` on Debian and Ubuntu), which most desktops already have. Without it, the chat opens in a browser.
+
+Nothing opens when nobody is signed in at a screen.
+
+**Pictures and files** go both ways. Use the paper clip, drop files on the conversation, or paste a picture. The person at the PC
+also has a camera button that takes a picture of the screen; it waits above the text field, where they can look at it, and is
+only sent when they press Send. On a Mac, macOS asks once for permission to record the screen. Sending anything other than a
+picture from the console asks for a fresh authenticator code. A file that arrives is saved in Downloads when the person asks for it and is
+never opened by itself.
+
+| Limit | |
+|---|---|
+| Largest file | 25 MB |
+| All files of one PC | 300 MB, then the oldest are removed |
+| All files on the server | 2 GB, then the oldest are removed |
+| Messages and files | kept for 30 days |
+
+The files are stored on your Helm server, in `chatfiles` in its data folder. They are not part of the backups. The PC keeps its own copy
+of the conversation for 30 days too, so the chat is still there after a restart or without a connection. Whoever uses that PC
+can read it. Deleting a PC in the console deletes its messages and files on the server.
 
 ## Updates on each operating system
 

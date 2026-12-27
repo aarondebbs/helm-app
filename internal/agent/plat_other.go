@@ -422,6 +422,14 @@ func publicDirOS() string {
 	if runtime.GOOS == "darwin" {
 		return "/Library/Application Support/Helm/public"
 	}
+	// Linux: a folder only root can make. In /tmp any user could put a folder of that name in place first.
+	const run = "/run/helm-agent"
+	if os.Geteuid() == 0 && os.Getenv("HELM_FIXTURES") != "1" {
+		return run
+	}
+	if _, err := os.Stat(run + "/status.json"); err == nil {
+		return run
+	}
 	return ""
 }
 
