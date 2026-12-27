@@ -248,6 +248,12 @@ func TestStuckDirectRouteIsLeftWithinSeconds(t *testing.T) {
 	if server() == before {
 		t.Fatal("nothing went over the server")
 	}
+	for i := 0; v.Direct(); i++ { // until the news has reached the viewer; what it sends before that is lost, see Options.Lost
+		if i > 1000 {
+			t.Fatal("the viewer stayed on the stuck route")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	_ = v.WriteMessage(ws.OpText, []byte("key"))
 	if _, d, err := p.ReadMessage(); err != nil || string(d) != "key" {
 		t.Fatalf("%q %v", d, err)
