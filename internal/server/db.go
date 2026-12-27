@@ -217,6 +217,8 @@ type dbData struct {
 	AppJobs    []*AppJob                             `json:"appJobs,omitempty"`   // app installs waiting for their start time
 	Plans      map[string]*Plan                      `json:"plans,omitempty"`     // named plans (modules and settings)
 	SelfLog    map[string][]SelfRec                  `json:"selfLog,omitempty"`   // device id -> what self management did, newest last
+	Drives     []ApprovedDrive                       `json:"drives,omitempty"`    // USB drives that work although a plan blocks them
+	USBUnlock  map[string]time.Time                  `json:"usbUnlock,omitempty"` // device id -> USB drives are allowed until then
 	Notices    []Notice                              `json:"notices,omitempty"`   // what the owner must know about the server itself
 	BadUpdate  string                                `json:"badUpdate,omitempty"` // a server version that was installed here and undone
 	Watches    []*Watch                              `json:"watches,omitempty"`   // routers, printers and other devices without an agent

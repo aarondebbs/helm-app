@@ -22,6 +22,7 @@ const (
 	TOpenStop = "openstop" // server -> agent: the operator gave up before the channel was there (SID)
 	TPolicy   = "policy"   // server -> agent: the self-management rules of the PC's plan (Data is a SelfPolicy)
 	TAway     = "away"     // agent -> server: why it was away (Data is an AwayReport)
+	TControl  = "control"  // server -> agent: which USB drives and programs the plan blocks (Data is a ControlPolicy)
 	TSelf     = "self"     // agent -> server: what self management did (Data is a []SelfEvent)
 )
 
@@ -87,6 +88,7 @@ type Hello struct {
 	Chassis     string   `json:"chassis,omitempty"` // pi | laptop | desktop | vm | server
 	Vendor      string   `json:"vendor,omitempty"`  // maker: Dell, Lenovo, Raspberry Pi, Apple...
 	Model       string   `json:"model,omitempty"`
+	Control     bool     `json:"control,omitempty"` // the agent can block USB drives and programs
 }
 
 // Disk is one fixed drive.
@@ -212,9 +214,11 @@ type SelfPolicy struct {
 // SelfEvent is one thing self management did, reported to the server (queued on the PC while it is offline).
 type SelfEvent struct {
 	At     int64  `json:"at"`   // unix seconds
-	Kind   string `json:"kind"` // updates | fixes | threats | upkeep
+	Kind   string `json:"kind"` // updates | fixes | threats | upkeep, and from USB and app control: usb | apps
 	OK     bool   `json:"ok"`
 	Detail string `json:"detail"`
+	Drive  string `json:"drive,omitempty"` // usb: the drive's identity (see DriveID), so it can be approved
+	Name   string `json:"name,omitempty"`  // usb: the drive's name
 }
 
 // Sanitize bounds everything an agent reports about itself, so a misbehaving or hostile agent cannot bloat the

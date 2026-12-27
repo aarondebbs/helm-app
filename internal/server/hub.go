@@ -32,6 +32,7 @@ var commands = map[string]cmdSpec{
 	"app.search":    {false, 2 * time.Minute},
 	"rdp.status":    {false, 60 * time.Second},
 	"drives.list":   {false, 30 * time.Second},
+	"usb.list":      {false, 60 * time.Second},
 	"msg":           {false, 30 * time.Second},
 	"ping":          {false, 20 * time.Second},
 	// state-changing
@@ -85,7 +86,7 @@ func cmdModules(name string) []string {
 		return []string{"edr"}
 	case name == "process.list", name == "process.kill", name == "eventlog":
 		return []string{"rmm", "edr"}
-	case name == "module.install", strings.HasPrefix(name, "scan."), name == "net.check", name == "inventory", name == "ping", name == "drives.list", name == "software.list":
+	case name == "module.install", strings.HasPrefix(name, "scan."), name == "net.check", name == "inventory", name == "ping", name == "drives.list", name == "usb.list", name == "software.list":
 		return nil
 	}
 	return []string{"rmm"}

@@ -79,6 +79,8 @@ type Agent struct {
 
 	self *selfEngine // self management: what the plan lets the agent do on its own
 
+	control *controlEngine // USB and app control: what the plan does not let the PC open
+
 	cmdSem   chan struct{}
 	updMu    sync.Mutex // serialises Windows Update / winget / self-update operations
 	screenMu sync.Mutex // one screen session at a time
@@ -103,7 +105,7 @@ func New(cfg Config, logger *log.Logger) (*Agent, error) {
 	if cfg.DataDir == "" {
 		return nil, errors.New("data directory not set")
 	}
-	return &Agent{cfg: cfg, log: logger, cmdSem: make(chan struct{}, 8), self: newSelfEngine(), reached: make(chan struct{})}, nil
+	return &Agent{cfg: cfg, log: logger, cmdSem: make(chan struct{}, 8), self: newSelfEngine(), control: newControlEngine(), reached: make(chan struct{})}, nil
 }
 
 func (a *Agent) credsPath() string { return filepath.Join(a.cfg.DataDir, "device.json") }
@@ -171,6 +173,7 @@ func (a *Agent) Run(ctx context.Context) {
 	go a.serveControl(ctx)
 	go a.trayKeeper(ctx)
 	go a.selfLoop(ctx)
+	go a.controlLoop(ctx)
 	go a.sleepWatch(ctx)
 	a.outage.begin(time.Now(), true)
 	go a.watchUpdate(ctx, guardConnect, func() { os.Exit(1) })
@@ -338,6 +341,11 @@ func (a *Agent) session(ctx context.Context) error {
 				a.setPolicy(pol)
 				go a.selfFlush() // anything queued while the server was out of reach
 			}
+		case proto.TControl:
+			var pol proto.ControlPolicy
+			if json.Unmarshal(f.Data, &pol) == nil {
+				a.setControl(pol)
+			}
 		case proto.TChat:
 			a.chatIncoming(f.ID, f.Msg)
 		case proto.TApproved:
@@ -345,6 +353,7 @@ func (a *Agent) session(ctx context.Context) error {
 			a.setState("connected")
 		case proto.TRevoked:
 			a.log.Printf("revoked by administrator")
+			a.setControl(proto.ControlPolicy{}) // nobody could lift the rules any more
 		case proto.TCmd:
 			a.runCommand(ctx, f)
 		case proto.TOpen:
@@ -396,7 +405,7 @@ func (a *Agent) collectHello() proto.Hello {
 	user, _ := loggedOnUser()
 	macs, ips := netInfo()
 	h := proto.Hello{Version: a.cfg.Version, Hostname: host, OS: helloOS(), OSVersion: osv, Edition: ed,
-		Arch: runtime.GOARCH, User: user, MACs: macs, IPs: ips, ConsentMode: a.cfg.ConsentMode, CanRDP: canHostRDP(ed), Chassis: detectChassis(ed)}
+		Arch: runtime.GOARCH, User: user, MACs: macs, IPs: ips, ConsentMode: a.cfg.ConsentMode, CanRDP: canHostRDP(ed), Control: true, Chassis: detectChassis(ed)}
 	h.Vendor, h.Model = detectMake()
 	return h
 }

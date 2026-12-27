@@ -26,9 +26,10 @@ const (
 	secFixes   = "fixes"
 	secPC      = "pc"
 	secSelf    = "self"
+	secControl = "control"
 )
 
-var allSections = []string{secModules, secPatch, secAV, secFixes, secPC, secSelf}
+var allSections = []string{secModules, secPatch, secAV, secFixes, secPC, secSelf, secControl}
 
 // PlanPatch is the maintenance window of a plan.
 type PlanPatch struct {
@@ -77,6 +78,8 @@ type PlanSettings struct {
 	Fixes PlanFixes `json:"fixes"`
 	PC    PlanPC    `json:"pc"`
 	Self  PlanSelf  `json:"self"`
+
+	Control PlanControl `json:"control"`
 }
 
 // Plan is a named set of modules and settings.
@@ -95,6 +98,8 @@ type SelfRec struct {
 	Kind   string    `json:"kind"`
 	OK     bool      `json:"ok"`
 	Detail string    `json:"detail"`
+	Drive  string    `json:"drive,omitempty"` // usb: which drive, so it can be approved
+	Name   string    `json:"name,omitempty"`
 }
 
 const (
@@ -111,6 +116,8 @@ func defaultPlanSettings() PlanSettings {
 		AV:    PlanAV{QuickDaily: true, FullWeekly: true, From: 1, To: 6},
 		Fixes: PlanFixes{IDs: []string{}},
 		Self:  PlanSelf{Mode: selfLocalMode},
+
+		Control: PlanControl{USB: proto.USBAllow, Apps: []string{}},
 	}
 }
 
@@ -205,6 +212,8 @@ func (s *Server) effective(d Device) Effective {
 				e.Settings.PC = d.Own.PC
 			case secSelf:
 				e.Settings.Self = d.Own.Self
+			case secControl:
+				e.Settings.Control = d.Own.Control
 			}
 		}
 	} else if inList(d.Override, secModules) {
@@ -288,7 +297,7 @@ func (st *PlanSettings) clean() string {
 	default:
 		return "self management mode must be local or connected"
 	}
-	return ""
+	return st.Control.clean()
 }
 
 func cleanPlanText(name, desc string) (string, string, string) {
@@ -341,6 +350,7 @@ func (s *Server) applyDevice(id string) {
 		a.setModules(after.effectiveModules())
 		_ = a.send(s.configFrame(nil, after))
 		_ = a.send(s.policyFrame(after))
+		_ = a.send(s.controlFrame(after))
 	}
 	if after.PlanID != "" && (!sameStrings(before.Modules, after.Modules) || before.Opts != after.Opts) {
 		s.kickAV(id, after.effectiveModules()) // installs what the modules need; remembered if the PC is offline
@@ -667,7 +677,7 @@ func (s *Server) storeSelf(id string, raw json.RawMessage) {
 	d, _ := s.st.device(id)
 	for _, e := range evs {
 		switch e.Kind {
-		case "updates", "fixes", "threats", "upkeep":
+		case "updates", "fixes", "threats", "upkeep", "usb", "apps":
 		default:
 			continue
 		}
@@ -675,13 +685,11 @@ func (s *Server) storeSelf(id string, raw json.RawMessage) {
 		if e.At <= 0 || at.After(time.Now().Add(5*time.Minute)) {
 			at = time.Now().UTC()
 		}
-		detail := clip(strings.Map(func(r rune) rune {
-			if r < 0x20 || r == 0x7f {
-				return ' '
-			}
-			return r
-		}, e.Detail), 500)
+		detail := clip(printable(e.Detail), 500)
 		rec := SelfRec{At: at, Kind: e.Kind, OK: e.OK, Detail: detail}
+		if e.Kind == "usb" && proto.ValidDriveID(e.Drive) {
+			rec.Drive, rec.Name = e.Drive, clip(printable(e.Name), 80)
+		}
 		s.db.update(func(x *dbData) {
 			if x.SelfLog == nil {
 				x.SelfLog = map[string][]SelfRec{}
@@ -697,6 +705,15 @@ func (s *Server) storeSelf(id string, raw json.RawMessage) {
 			s.notify(fmt.Sprintf("%s was cut off from the network by self management. %s", d.Name, detail))
 		}
 	}
+}
+
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
 }
 
 // ---- automatic fixes ----

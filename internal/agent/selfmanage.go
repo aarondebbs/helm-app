@@ -135,16 +135,21 @@ func (a *Agent) selfState() selfState {
 
 // selfEmit records something self management did.
 func (a *Agent) selfEmit(kind string, ok bool, detail string) {
+	a.emit(proto.SelfEvent{Kind: kind, OK: ok, Detail: detail})
+}
+
+func (a *Agent) emit(ev proto.SelfEvent) {
+	ev.At, ev.Detail = time.Now().Unix(), firstLines(ev.Detail, 400)
 	e := a.self
 	e.mu.Lock()
-	e.pending = append(e.pending, proto.SelfEvent{At: time.Now().Unix(), Kind: kind, OK: ok, Detail: firstLines(detail, 400)})
+	e.pending = append(e.pending, ev)
 	if len(e.pending) > selfMaxPending {
 		e.pending = e.pending[len(e.pending)-selfMaxPending:]
 	}
 	p := append([]proto.SelfEvent(nil), e.pending...)
 	e.mu.Unlock()
 	a.selfWrite("self-events.json", p)
-	a.log.Printf("self management: %s: %s", kind, detail)
+	a.log.Printf("on its own: %s: %s", ev.Kind, ev.Detail)
 	a.selfFlush()
 }
 

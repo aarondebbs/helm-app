@@ -448,6 +448,7 @@ func (s *Server) handleModules(w http.ResponseWriter, r *http.Request, sess *ses
 	if a := s.hub.online(id); a != nil {
 		a.setModules(mods)
 		_ = a.send(s.policyFrame(Device{Modules: mods}))
+		_ = a.send(s.controlFrame(Device{ID: id, Modules: mods}))
 	}
 	s.kickAV(id, mods)
 	s.record(r, "device_modules", id, strings.Join(mods, "+"))
@@ -525,6 +526,7 @@ func (s *Server) handleDeleteDevice(w http.ResponseWriter, r *http.Request, sess
 		delete(x.FixRuns, id)
 		delete(x.Maint, id)
 		delete(x.Away, id)
+		forgetControl(x, id)
 	})
 	s.record(r, "device_deleted", id, "")
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -818,6 +820,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	}()
 	_ = a.send(s.configFrame(r, dev))
 	_ = a.send(s.policyFrame(dev))
+	_ = a.send(s.controlFrame(dev))
 	if dev.Approved {
 		_ = a.send(proto.Frame{T: proto.TApproved})
 	}

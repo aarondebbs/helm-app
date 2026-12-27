@@ -91,6 +91,7 @@ func (a *Agent) baseHandlers() map[string]handlerFn {
 		"drives.list": func(ctx context.Context, c *cmdCtx) (any, error) {
 			return listDrives(), nil
 		},
+		"usb.list":        a.cmdUSBList,
 		"updates.check":   a.cmdUpdatesCheck,
 		"updates.install": a.cmdUpdatesInstall,
 		"fix.apply":       a.cmdFixApply,

@@ -187,6 +187,7 @@ func (a *Agent) download(ctx context.Context, rawURL, dst string) (string, error
 }
 
 func (a *Agent) cmdAgentUninstall(ctx context.Context, c *cmdCtx) (any, error) {
+	a.controlRelease(ctx)
 	if err := uninstallSelf(); err != nil {
 		return nil, err
 	}
