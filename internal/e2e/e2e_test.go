@@ -606,18 +606,18 @@ func TestSelfUpdateVerification(t *testing.T) {
 		t.Fatalf("no release: %+v", j)
 	}
 	// tampered signature must be rejected
-	publishRelease(t, e.dataDir, priv, "2.1.0", "#!/bin/sh\necho 2.1.0\n", true)
+	publishRelease(t, e.dataDir, priv, "2.2.0", "#!/bin/sh\necho 2.2.0\n", true)
 	if j := e.cmd(id, "agent.update", nil); j.Status != "error" || !strings.Contains(j.Err, "signature") {
 		t.Fatalf("tampered release accepted: %+v", j)
 	}
 	// signed by another key must be rejected
 	_, other, _ := ed25519.GenerateKey(nil)
-	publishRelease(t, e.dataDir, other, "2.1.0", "#!/bin/sh\necho 2.1.0\n", false)
+	publishRelease(t, e.dataDir, other, "2.2.0", "#!/bin/sh\necho 2.2.0\n", false)
 	if j := e.cmd(id, "agent.update", nil); j.Status != "error" || !strings.Contains(j.Err, "signature") {
 		t.Fatalf("foreign-key release accepted: %+v", j)
 	}
 	// valid release passes verification and the self-check; applying is Windows-only
-	publishRelease(t, e.dataDir, priv, "2.1.0", "#!/bin/sh\necho 2.1.0\n", false)
+	publishRelease(t, e.dataDir, priv, "2.2.0", "#!/bin/sh\necho 2.2.0\n", false)
 	if j := e.cmd(id, "agent.update", nil); j.Status != "error" || !strings.Contains(j.Err, "only supported on Windows") {
 		t.Fatalf("valid release should reach the apply step: %+v", j)
 	}
