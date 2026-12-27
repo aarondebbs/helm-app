@@ -33,7 +33,11 @@ jobs:
           Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$env:TEMP\scroll.ps1"
           go test ./internal/agent -run TestRealScreen -v -count=1
   mac:
-    runs-on: macos-latest
+    # Two versions of macOS: Mac machines are sometimes all busy, and then one of them is usually still free.
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-14, macos-15] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
