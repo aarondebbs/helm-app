@@ -6,6 +6,7 @@ import (
 	"io"
 	"math/rand"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -47,9 +48,15 @@ func pair(t *testing.T, vo, po Options) (viewer, pc *Mux, end chan struct{}, via
 	var mu sync.Mutex
 	n := 0
 	vo.Offer, vo.loopback, po.loopback = true, true, true
-	vo.Log, po.Log = t.Logf, t.Logf
+	var over atomic.Bool // a connection may still be ending when the test is done, and must not log to it then
+	logf := func(f string, a ...any) {
+		if !over.Load() {
+			t.Logf(f, a...)
+		}
+	}
+	vo.Log, po.Log = logf, logf
 	viewer, pc = New(&pipe{a, b, end, &mu, &n}, vo), New(&pipe{b, a, end, &mu, &n}, po)
-	t.Cleanup(func() { viewer.Close(); pc.Close() })
+	t.Cleanup(func() { over.Store(true); viewer.Close(); pc.Close() })
 	return viewer, pc, end, func() int { mu.Lock(); defer mu.Unlock(); return n }
 }
 
