@@ -60,11 +60,12 @@ var reDriveID = regexp.MustCompile(`^[0-9A-F]{4}:[0-9A-F]{4}:[A-Z0-9._-]{0,80}$`
 // ValidDriveID reports whether s is a DriveID.
 func ValidDriveID(s string) bool { return reDriveID.MatchString(s) }
 
-// AppKey is the form in which program names are compared: no folder, no .exe or .app, lower case.
+// AppKey is the form in which program names are compared: no folder, no .exe or .app, lower case. Windows
+// programs carry their original name with .mui behind it when their texts are kept apart.
 func AppKey(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = path.Base(strings.ReplaceAll(s, `\`, "/"))
-	for _, ext := range []string{".exe", ".app"} {
+	for _, ext := range []string{".mui", ".exe", ".app"} {
 		s = strings.TrimSuffix(s, ext)
 	}
 	return strings.TrimSpace(s)

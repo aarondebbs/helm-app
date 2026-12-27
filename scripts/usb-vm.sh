@@ -18,5 +18,5 @@ accel=tcg; [ -e /dev/kvm ] && { sudo chmod 666 /dev/kvm; accel=kvm; }
 timeout 600 qemu-system-x86_64 -accel $accel -m 1500 -smp 2 -nographic -no-reboot \
   -drive file=disk.img,if=virtio -drive file=seed.img,if=virtio,format=raw -drive file=tool.img,if=virtio,format=raw \
   -device qemu-xhci -drive file=stick.img,if=none,id=stick,format=raw -device usb-storage,drive=stick,serial=HELM0001,removable=on > console.log 2>&1 || true
-grep -aE 'control_|usb control|on its own|HELM-EXIT|PASS|FAIL|NAME|sd[a-z]|vd[a-z]' console.log | tail -80
+grep -aE 'control_|usb control|on its own|HELM-EXIT|PASS|FAIL|NAME|sd[a-z]|vd[a-z]' console.log | tail -80 || { echo "The virtual machine did not get as far as the test:"; tail -c 6000 console.log; }
 grep -aq 'HELM-EXIT-0' console.log && grep -aq -- '--- PASS: TestControlDriveForReal' console.log

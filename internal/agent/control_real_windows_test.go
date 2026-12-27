@@ -18,7 +18,7 @@ func TestControlDriveForReal(t *testing.T) {
 	} else {
 		t.Logf("USB drives of this machine: %+v", d)
 	}
-	vhd := filepath.Join(t.TempDir(), "stick.vhd")
+	vhd := filepath.Join(os.TempDir(), "helm-stick.vhd") // Windows lets go of it only some time after the test
 	script := filepath.Join(t.TempDir(), "s.txt")
 	run := func(s string) {
 		_ = os.WriteFile(script, []byte(s), 0o600)
