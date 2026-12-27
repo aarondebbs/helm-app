@@ -54,6 +54,7 @@ type PlanFixes struct {
 // PlanPC is how the PC itself is configured.
 type PlanPC struct {
 	FastStartupOff bool   `json:"fastStartupOff"` // Windows: lets Wake-on-LAN wake the PC from a full shutdown
+	Encrypt        bool   `json:"encrypt"`        // turn BitLocker or FileVault on; never on a server
 	HideTray       bool   `json:"hideTray"`
 	NoSupportBtn   bool   `json:"noSupportBtn"`
 	SupportText    string `json:"supportText"`

@@ -1,0 +1,53 @@
+name: disk-check
+# Reads, adds and removes real BitLocker recovery keys on a virtual disk, unlocks that disk with the new key, and turns
+# FileVault on as far as a throwaway Mac allows. It publishes nothing.
+on:
+  push:
+    paths: ['internal/agent/disk*', 'internal/proto/disk.go', '.github/workflows/disk-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - name: The system drive as it is
+        shell: pwsh
+        env: { HELM_REAL_DISK: '1' }
+        run: go test ./internal/agent -run DiskForReal -v -count=1
+      - name: Encrypt a virtual disk
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Content $env:TEMP\dp.txt "create vdisk file=C:\helm.vhdx maximum=256 type=expandable`r`nselect vdisk file=C:\helm.vhdx`r`nattach vdisk`r`ncreate partition primary`r`nformat fs=ntfs quick label=helm`r`nassign letter=V"
+          diskpart /s $env:TEMP\dp.txt
+          manage-bde -on V: -RecoveryPassword -UsedSpaceOnly | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'BitLocker could not be turned on' }
+          foreach ($i in 1..60) { if ((manage-bde -status V:) -match 'Protection On') { break }; Start-Sleep 2 }
+          manage-bde -status V:
+      - name: Read, replace and use its key
+        shell: powershell
+        env: { HELM_REAL_DISK: '1', HELM_TEST_DRIVE: 'V:', HELM_WANT_STATE: 'on', HELM_KEY_FILE: 'C:\helm.key' }
+        run: |
+          go test ./internal/agent -run DiskForReal -v -count=1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          manage-bde -lock V: -ForceDismount | Out-Null
+          if (Test-Path V:\) { throw 'the drive is not locked' }
+          manage-bde -unlock V: -RecoveryPassword (Get-Content C:\helm.key) | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'the new key does not open the drive' }
+          Get-ChildItem V:\ | Out-Null
+          'The stored key opened the locked drive.'
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - run: |
+          go test -c -o /tmp/agent.test ./internal/agent
+          sudo env HELM_REAL_DISK=1 /tmp/agent.test -test.run 'DiskForReal|FileVault' -test.v

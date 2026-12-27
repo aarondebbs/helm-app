@@ -824,3 +824,12 @@ html[data-motion="off"] .stbar { animation: none; }
 .fixitem .st { color: var(--muted); font-size: 14px; white-space: nowrap; } .fixitem .fd { color: var(--text2); font-size: 14px; margin-top: 2px; }
 .fixitem.ok .sign, .fixitem.ok .st { color: var(--n-ok); } .fixitem.warn .sign, .fixitem.warn .st { color: var(--n-warn); } .fixitem.bad .sign, .fixitem.bad .st { color: var(--n-bad); }
 @media (max-width: 760px) { .finding .acts { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; } }
+
+/* ---- disk encryption ---- */
+.diskbox { margin-bottom: 16px; }
+.diskcard .phead { margin: 0; flex-wrap: wrap; } .diskcard h3 { display: flex; align-items: center; margin: 0; } .diskcard + .diskcard { margin-top: 12px; }
+.keyrows { margin-top: 12px; }
+.keyrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); } .keyrow .badge { margin-left: 8px; }
+.diskkey { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.diskkey span { padding: 10px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--hover); text-align: center; font: 600 1.15rem/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .04em; }
+@media (max-width: 480px) { .diskkey { grid-template-columns: repeat(2, 1fr); } }

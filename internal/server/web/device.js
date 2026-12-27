@@ -789,7 +789,7 @@ async function tabSecurity(body, dev, id) {
     const show = r && (r.status !== 'done' || Date.now() - new Date(r.finished) < 864e5);
     clear(runBox).append(show ? h('div', { style: { marginBottom: '16px' } }, fixRunPanel(r, dev, async () => { if (await confirmDialog('Restart ' + dev.name + '? The person at the PC gets one minute to save their work.', 'Restart')) { await runCmd(id, 'power', { action: 'restart', delay: 60, message: 'Your administrator is restarting this PC to finish security fixes.' }, { wait: 30 }); toast('The PC restarts within a minute', 'ok'); } })) : '');
   };
-  body.prepend(runBox);
+  body.prepend(runBox, diskPanel(id));
   const startScan = actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Scan started', 'ok'); load(); });
   const draw = () => {
     const sig = JSON.stringify([v, f, dev.online, fixing(), plan && plan.steps.length, plan && plan.allowed]); if (sig === last) return; last = sig;

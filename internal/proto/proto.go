@@ -22,6 +22,7 @@ const (
 	TOpenStop = "openstop" // server -> agent: the operator gave up before the channel was there (SID)
 	TPolicy   = "policy"   // server -> agent: the self-management rules of the PC's plan (Data is a SelfPolicy)
 	TAway     = "away"     // agent -> server: why it was away (Data is an AwayReport)
+	TDisk     = "disk"     // both ways: disk encryption and recovery keys (see disk.go)
 	TSelf     = "self"     // agent -> server: what self management did (Data is a []SelfEvent)
 )
 

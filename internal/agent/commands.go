@@ -95,6 +95,8 @@ func (a *Agent) baseHandlers() map[string]handlerFn {
 		"updates.install": a.cmdUpdatesInstall,
 		"fix.apply":       a.cmdFixApply,
 		"port.block":      a.cmdPortBlock,
+		"disk.encrypt":    a.cmdDiskEncrypt,
+		"disk.rotate":     a.cmdDiskRotate,
 		"winget.list":     a.cmdWingetList,
 		"app.search":      a.cmdAppSearch,
 		"winget.upgrade":  a.cmdWingetUpgrade,

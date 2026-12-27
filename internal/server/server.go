@@ -41,31 +41,33 @@ type Config struct {
 
 // Server is the Helm server.
 type Server struct {
-	cfg       Config
-	st        *Store
-	db        *DB
-	cve       *cveEngine
-	hist      *histStore
-	stop      chan struct{}
-	wg        sync.WaitGroup
-	sess      *sessions
-	hub       *Hub
-	oidc      oidcStore
-	upd       *updater
-	loginIP   *limiter
-	loginAcct *limiter
-	agentIP   *limiter
-	audit     *auditLog
-	tunnels   *tunnelMgr
-	tasks     *taskBook
-	fixes     fixBook
-	log       *log.Logger
-	handler   http.Handler
-	alarm     alarmState
-	chal      *challenges  // for passkeys
-	watchMu   sync.Mutex   // one round of checks of watched devices at a time
-	copyMu    sync.Mutex   // one round of backup copies at a time
-	upSince   atomic.Value // time.Time the background work started; PCs need a moment to reconnect after that
+	cfg        Config
+	st         *Store
+	db         *DB
+	cve        *cveEngine
+	hist       *histStore
+	stop       chan struct{}
+	wg         sync.WaitGroup
+	sess       *sessions
+	hub        *Hub
+	oidc       oidcStore
+	upd        *updater
+	loginIP    *limiter
+	loginAcct  *limiter
+	agentIP    *limiter
+	audit      *auditLog
+	tunnels    *tunnelMgr
+	tasks      *taskBook
+	fixes      fixBook
+	log        *log.Logger
+	handler    http.Handler
+	alarm      alarmState
+	chal       *challenges  // for passkeys
+	watchMu    sync.Mutex   // one round of checks of watched devices at a time
+	vault      *vault       // recovery keys of the PCs' disks
+	diskChecks sync.Map     // "deviceID|request" -> chan string: a Mac's answer about a typed key
+	copyMu     sync.Mutex   // one round of backup copies at a time
+	upSince    atomic.Value // time.Time the background work started; PCs need a moment to reconnect after that
 }
 
 // New creates a server.
@@ -93,7 +95,15 @@ func New(cfg Config) (*Server, error) {
 	if db.settings().UpdateRepo == "" {
 		db.update(func(d *dbData) { d.Settings.UpdateRepo = repo })
 	}
+	keys, keyNotice, err := openVault(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	if keyNotice != nil {
+		repaired = append(repaired, *keyNotice)
+	}
 	s := &Server{
+		vault:     keys,
 		cfg:       cfg,
 		st:        st,
 		db:        db,
@@ -136,7 +146,7 @@ func (s *Server) Store() *Store { return s.st }
 func (s *Server) StartBackground() {
 	s.upSince.Store(time.Now())
 	s.cve.start()
-	s.wg.Add(17)
+	s.wg.Add(18)
 	go s.loop(time.Hour, s.autoBackup)
 	go s.loop(10*time.Minute, func() { s.copyBackups(false) })
 	go s.loop(time.Minute, s.alarmTick)
@@ -154,6 +164,7 @@ func (s *Server) StartBackground() {
 	go s.loop(2*time.Minute, s.autoPatch)
 	go s.loop(20*time.Minute, s.autoAV)
 	go s.loop(10*time.Minute, s.autoFix)
+	go s.loop(5*time.Minute, s.autoDisk)
 }
 
 func (s *Server) loop(every time.Duration, fn func()) {
@@ -250,6 +261,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/devices/{id}/update-software", s.authed(s.handleUpdateSoftware, true))
 	mux.HandleFunc("GET /api/devices/{id}/fixes", s.authed(s.handleFixesGet, false))
 	mux.HandleFunc("POST /api/devices/{id}/fixes", s.authed(s.handleFixesRun, true))
+	mux.HandleFunc("GET /api/disks", s.authed(s.handleDisks, false))
+	mux.HandleFunc("DELETE /api/disks/{id}", s.authed(s.handleDiskForget, true))
+	mux.HandleFunc("GET /api/devices/{id}/disk", s.authed(s.handleDisk, false))
+	mux.HandleFunc("POST /api/devices/{id}/disk/check", s.authed(s.handleDiskCheck, true))
+	mux.HandleFunc("POST /api/devices/{id}/disk/key", s.authed(s.handleDiskKey, true))
+	mux.HandleFunc("POST /api/devices/{id}/disk/adopt", s.authed(s.handleDiskAdopt, true))
 	mux.HandleFunc("GET /api/plans", s.authed(s.handlePlans, false))
 	mux.HandleFunc("POST /api/plans", s.authed(s.handlePlanCreate, true))
 	mux.HandleFunc("PUT /api/plans/{id}", s.authed(s.handlePlanUpdate, true))

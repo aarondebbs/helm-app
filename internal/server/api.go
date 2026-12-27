@@ -342,6 +342,7 @@ func (s *Server) handleApprove(w http.ResponseWriter, r *http.Request, sess *ses
 		a.setModules([]string{"rmm"})
 		a.approved.Store(true)
 		_ = a.send(proto.Frame{T: proto.TApproved})
+		s.diskConnected(a)
 	}
 	s.record(r, "device_approved", id, "")
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -409,6 +410,7 @@ func (s *Server) handleOnboard(w http.ResponseWriter, r *http.Request, sess *ses
 		a.setModules(mods)
 		a.approved.Store(true)
 		_ = a.send(proto.Frame{T: proto.TApproved})
+		s.diskConnected(a)
 	}
 	if req.PlanID != "" {
 		s.applyDevice(id) // options, agent settings and self management come from the plan
@@ -523,6 +525,7 @@ func (s *Server) handleDeleteDevice(w http.ResponseWriter, r *http.Request, sess
 	s.db.update(func(x *dbData) {
 		delete(x.Scans, id)
 		delete(x.FixRuns, id)
+		delete(x.Disk, id)
 		delete(x.Maint, id)
 		delete(x.Away, id)
 	})
@@ -820,6 +823,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	_ = a.send(s.policyFrame(dev))
 	if dev.Approved {
 		_ = a.send(proto.Frame{T: proto.TApproved})
+		s.diskConnected(a)
 	}
 	for {
 		op, msg, err := c.ReadMessage()
@@ -866,6 +870,10 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 					pct = f.Pct
 				}
 				s.hub.progress(f.ID, f.Msg, pct)
+			}
+		case proto.TDisk:
+			if a.approved.Load() { // keys are only taken from PCs the owner has let in
+				s.diskFrame(a, f)
 			}
 		case proto.TSelf:
 			s.storeSelf(dev.ID, f.Data)

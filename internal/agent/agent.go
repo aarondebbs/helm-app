@@ -79,6 +79,9 @@ type Agent struct {
 
 	self *selfEngine // self management: what the plan lets the agent do on its own
 
+	diskMu  sync.Mutex // one change of disk encryption or recovery keys at a time
+	escrows sync.Map   // report id -> chan string: the server's answer to a report that holds keys
+
 	cmdSem   chan struct{}
 	updMu    sync.Mutex // serialises Windows Update / winget / self-update operations
 	screenMu sync.Mutex // one screen session at a time
@@ -349,6 +352,8 @@ func (a *Agent) session(ctx context.Context) error {
 			a.runCommand(ctx, f)
 		case proto.TOpen:
 			go a.handleOpen(ctx, f)
+		case proto.TDisk:
+			a.diskFrame(ctx, f)
 		case proto.TOpenNow, proto.TOpenStop:
 			if o, ok := a.opening.Load(f.SID); ok {
 				o.(*opening).tell(f.T)
