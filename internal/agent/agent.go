@@ -69,6 +69,8 @@ type Agent struct {
 
 	chatMu      sync.Mutex
 	chat        []chatLine
+	chatRead    bool // the stored conversation has been loaded
+	chatGetMu   sync.Mutex
 	chatLast    time.Time // last message sent from this PC, for rate limiting
 	supportMu   sync.Mutex
 	supportLast time.Time // last support request from the status window, for rate limiting
@@ -339,7 +341,11 @@ func (a *Agent) session(ctx context.Context) error {
 				go a.selfFlush() // anything queued while the server was out of reach
 			}
 		case proto.TChat:
-			a.chatIncoming(f.ID, f.Msg)
+			var file *proto.ChatFile
+			if len(f.Data) > 0 && json.Unmarshal(f.Data, &file) != nil {
+				file = nil
+			}
+			a.chatIncoming(f.ID, f.Msg, file)
 		case proto.TApproved:
 			a.log.Printf("approved by administrator")
 			a.setState("connected")
@@ -398,6 +404,7 @@ func (a *Agent) collectHello() proto.Hello {
 	h := proto.Hello{Version: a.cfg.Version, Hostname: host, OS: helloOS(), OSVersion: osv, Edition: ed,
 		Arch: runtime.GOARCH, User: user, MACs: macs, IPs: ips, ConsentMode: a.cfg.ConsentMode, CanRDP: canHostRDP(ed), Chassis: detectChassis(ed)}
 	h.Vendor, h.Model = detectMake()
+	h.ChatFiles = true
 	return h
 }
 

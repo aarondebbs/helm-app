@@ -1,6 +1,6 @@
 package agent
 
-// chatPage is the small chat window the tray opens. It has no external files: the agent serves it on the loopback address.
+// chatPage is the chat for computers where the native window cannot run (a Linux desktop without GTK, for example). It has no external files: the agent serves it on the loopback address.
 const chatPage = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chat with support</title>
@@ -24,30 +24,45 @@ textarea{flex:1;resize:none;height:42px;max-height:110px;padding:9px 11px;border
 textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 button{border:0;border-radius:10px;padding:0 16px;background:var(--accent);color:var(--accent-ink);font:600 14px inherit;cursor:pointer}
 button:disabled,textarea:disabled{opacity:.5;cursor:not-allowed}
+.m img{display:block;max-width:100%;height:auto;max-height:260px;border-radius:8px;margin:2px 0 4px}
+.m a.f{display:block;color:inherit;font-weight:600;overflow-wrap:anywhere}.m a.f small{display:block;font-weight:400;color:var(--mute)}
+#c{background:none;color:var(--mute);padding:0 6px;font-size:20px}#c:hover{color:var(--ink)}
 #err{color:#e5736a;font-size:12px;padding:0 16px 8px;min-height:0}
 </style></head><body>
 <header><a id="back" href="#" hidden title="Back" style="color:var(--mute);text-decoration:none;font-size:20px;line-height:1;margin-right:2px">&#8592;</a><img id="logo" alt="" hidden><span id="dot"></span><b id="title">Chat with support</b><span id="state">Connecting…</span></header>
 <div id="log"><div id="empty">Write to the person who looks after this PC. They will see your message in Helm.</div></div>
 <div id="err"></div>
-<form id="f"><textarea id="t" rows="1" maxlength="2000" placeholder="Write a message" autofocus></textarea><button id="s" type="submit">Send</button></form>
+<form id="f"><input id="p" type="file" hidden><button id="c" type="button" title="Send a file or picture" aria-label="Send a file or picture" hidden>&#128206;</button><textarea id="t" rows="1" maxlength="2000" placeholder="Write a message" autofocus></textarea><button id="s" type="submit">Send</button></form>
 <script>
-var base=location.pathname.replace(/\/$/,''),log=document.getElementById('log'),t=document.getElementById('t'),s=document.getElementById('s'),err=document.getElementById('err'),last='';
+var base=location.pathname.replace(/\/$/,''),log=document.getElementById('log'),t=document.getElementById('t'),s=document.getElementById('s'),err=document.getElementById('err'),c=document.getElementById('c'),p=document.getElementById('p'),last='',max=0,pin=true;
+log.onscroll=function(){pin=log.scrollHeight-log.scrollTop-log.clientHeight<80};
+log.addEventListener('load',function(){if(pin)log.scrollTop=log.scrollHeight},true); // a picture arrived and made the page longer
+
 function esc(x){return String(x).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function file(m){var f=m.file;if(!f)return '';var u=base+'/file/'+f.id,n=esc(f.name).replace(/"/g,'&quot;');
+  return f.image?'<a href="'+u+'" target="_blank" rel="noopener"><img alt="'+n+'" src="'+u+'"></a>':'<a class="f" href="'+u+'?save=1" download="'+n+'">'+n+'<small>'+(f.size>1048575?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB')+' · Save</small></a>'}
 function hm(iso){var d=new Date(iso);return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
 function draw(d){
   document.getElementById('dot').className=d.online?'on':'';
   document.getElementById('state').textContent=d.enabled===false?'Chat is turned off':d.online?'Connected':'Not connected';
   if(d.logo){var lg=document.getElementById('logo');if(lg.hidden){lg.src=base+'/logo';lg.hidden=false}}
-  if(/^#[0-9a-fA-F]{6}$/.test(d.accent||'')){var c=d.accent,r=parseInt(c.substr(1,2),16),g=parseInt(c.substr(3,2),16),b=parseInt(c.substr(5,2),16),st=document.documentElement.style;st.setProperty('--accent',c);st.setProperty('--accent-ink',(0.299*r+0.587*g+0.114*b)>150?'#10181a':'#ffffff')}
+  if(/^#[0-9a-fA-F]{6}$/.test(d.accent||'')){var a=d.accent,r=parseInt(a.substr(1,2),16),g=parseInt(a.substr(3,2),16),b=parseInt(a.substr(5,2),16),st=document.documentElement.style;st.setProperty('--accent',a);st.setProperty('--accent-ink',(0.299*r+0.587*g+0.114*b)>150?'#10181a':'#ffffff')}
   if(d.org)document.getElementById('title').textContent=d.org+' support';
-  t.disabled=s.disabled=!d.online||d.enabled===false;
+  t.disabled=s.disabled=!d.online||d.enabled===false;max=d.maxFile||0;c.hidden=!max;c.disabled=t.disabled;
   var sig=JSON.stringify(d.messages);if(sig===last)return;last=sig;
   var near=log.scrollHeight-log.scrollTop-log.clientHeight<80;
   if(!d.messages.length){log.innerHTML='<div id="empty">Write to the person who looks after this PC. They will see your message in Helm.</div>';return}
-  log.innerHTML=d.messages.map(function(m){return '<div class="m '+m.from+'">'+esc(m.text)+'<span class="t">'+(m.from==='admin'?'Support · ':'')+hm(m.at)+'</span></div>'}).join('');
-  if(near||!log.dataset.seen){log.scrollTop=log.scrollHeight;log.dataset.seen=1}
+  log.innerHTML=d.messages.map(function(m){return '<div class="m '+m.from+'">'+file(m)+esc(m.text)+'<span class="t">'+(m.from==='admin'?'Support · ':'')+hm(m.at)+(m.from==='user'&&m.read?' · Seen':'')+'</span></div>'}).join('');
+  if(near||!log.dataset.seen){pin=true;log.scrollTop=log.scrollHeight;log.dataset.seen=1}
 }
-function poll(){fetch(base+'/m',{cache:'no-store'}).then(function(r){return r.json()}).then(draw).catch(function(){document.getElementById('state').textContent='Not connected'})}
+function send(f){if(!f||!max)return;err.textContent='';if(f.size>max){err.textContent='The file is too large (at most '+(max>>20)+' MB)';return}
+  c.disabled=true;var v=t.value.trim();fetch(base+'/file?name='+encodeURIComponent(f.name||'Picture.png')+'&text='+encodeURIComponent(v),{method:'POST',headers:{'X-Helm-Chat':'1','Content-Type':'application/octet-stream'},body:f}).then(function(r){
+    if(r.status===204){t.value='';poll()}else return r.text().then(function(x){err.textContent=x.trim()||'Could not send'})
+  }).catch(function(){err.textContent='Could not reach the Helm agent'}).then(function(){c.disabled=false})}
+c.onclick=function(){p.click()};p.onchange=function(){send(p.files[0]);p.value=''};
+addEventListener('paste',function(e){var f=e.clipboardData&&e.clipboardData.files[0];if(f&&max){e.preventDefault();send(f)}});
+addEventListener('dragover',function(e){e.preventDefault()});addEventListener('drop',function(e){e.preventDefault();send(e.dataTransfer.files[0])});
+function poll(){fetch(base+'/m'+(document.hasFocus()?'':'?peek=1'),{cache:'no-store'}).then(function(r){return r.json()}).then(draw).catch(function(){document.getElementById('state').textContent='Not connected'})}
 document.getElementById('f').onsubmit=function(e){e.preventDefault();var v=t.value.trim();if(!v)return;s.disabled=true;err.textContent='';
   fetch(base+'/send',{method:'POST',headers:{'X-Helm-Chat':'1','Content-Type':'application/json'},body:JSON.stringify({text:v})}).then(function(r){
     if(r.status===204){t.value='';t.style.height='';poll()}else return r.text().then(function(x){err.textContent=x.trim()||'Could not send'})
@@ -55,5 +70,5 @@ document.getElementById('f').onsubmit=function(e){e.preventDefault();var v=t.val
 t.onkeydown=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.getElementById('f').requestSubmit()}};
 t.oninput=function(){t.style.height='42px';t.style.height=Math.min(110,t.scrollHeight)+'px'};
 if(/\/panel\//.test(document.referrer)){var bk=document.getElementById('back');bk.hidden=false;bk.href=document.referrer}
-poll();setInterval(poll,2000);
+addEventListener('focus',poll);poll();setInterval(poll,2000);
 </script></body></html>`

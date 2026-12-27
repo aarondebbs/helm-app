@@ -1,28 +1,18 @@
 // Helm menu-bar app for macOS. It runs as the signed-in user, shows a small icon at the top of the screen and reads
 // the status the Helm agent (a root daemon) writes to /Library/Application Support/Helm/public/status.json.
-// It can open the chat window in the browser and send a support request through the agent's local endpoint.
+// It has the chat window (HelmChat.swift) and can send a support request through the agent's local endpoint.
 import Cocoa
 import WebKit
 
-struct Status: Decodable {
-    var state: String?
-    var control: String?
-    var chatToken: String?
-    var org: String?
-    var computer: String?
-    var version: String?
-    var allowSupport: Bool?
-    var chatUnread: Int?
-    var supportText: String?
-}
-
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    let path = "/Library/Application Support/Helm/public/status.json"
+    static let showChat = Notification.Name("com.helm.menu.show-chat")
     var status = Status()
     var fresh = false
     let popover = NSPopover()
     var web: WKWebView?
+    var talk: ChatWindow?
+    var chatSeen = 0
 
     func applicationDidFinishLaunching(_ n: Notification) {
         popover.behavior = .transient
@@ -30,22 +20,23 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         item.button?.target = self
         item.button?.action = #selector(clicked(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(chat), name: App.showChat, object: nil, suspensionBehavior: .deliverImmediately)
         refresh()
-        Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refresh() }
+        Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.refresh() }
     }
 
     func refresh() {
         fresh = false
-        if let d = FileManager.default.contents(atPath: path),
+        if let d = FileManager.default.contents(atPath: helmStatusPath()),
            let s = try? JSONDecoder().decode(Status.self, from: d) {
             status = s
-            if let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+            if let attrs = try? FileManager.default.attributesOfItem(atPath: helmStatusPath()),
                let m = attrs[.modificationDate] as? Date { fresh = Date().timeIntervalSince(m) < 180 }
         }
         let state = fresh ? (status.state ?? "offline") : "stopped"
         let symbol: String
         switch state {
-        case "connected": symbol = festive() ? "snowflake" : "checkmark.shield"
+        case "connected": symbol = helmFestive() ? "snowflake" : "checkmark.shield"
         case "pending", "connecting", "starting": symbol = "clock"
         default: symbol = "exclamationmark.triangle"
         }
@@ -59,12 +50,11 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
             }
             b.toolTip = headline()
         }
-    }
-
-    // The Christmas look: 1 December to 6 January, the same dates as the agent (festive.go) and the console.
-    func festive() -> Bool {
-        let c = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: Date())
-        return c.month == 12 || (c.month == 1 && (c.day ?? 31) <= 6)
+        // A message came in: show the chat, without taking the keyboard away from what the person is doing.
+        if fresh, let n = status.chatSeq, n != chatSeen {
+            chatSeen = n
+            if (status.chatUnread ?? 0) > 0 && status.allowSupport == true { openChat(front: false) }
+        }
     }
 
     func headline() -> String {
@@ -126,9 +116,53 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         return nil
     }
 
-    @objc func chat() {
-        guard let c = status.control, let t = status.chatToken, let u = URL(string: "http://\(c)/chat/\(t)/") else { return }
-        NSWorkspace.shared.open(u)
+    // The panel's chat button leads to the chat window.
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard a.request.url?.path.hasPrefix("/chat/") == true else { return decisionHandler(.allow) }
+        decisionHandler(.cancel)
+        popover.performClose(nil)
+        chat()
+    }
+
+    @objc func chat() { openChat(front: true) }
+
+    // While the chat is open, Helm is a normal app with a Dock icon and a menu (copy and paste need its Edit menu).
+    func openChat(front: Bool) {
+        let w = talk ?? ChatWindow()
+        if talk == nil {
+            talk = w
+            w.onClose = { [weak self] in
+                DispatchQueue.main.async { // not in the middle of the window's own closing
+                    self?.talk = nil
+                    NSApp.setActivationPolicy(.accessory)
+                }
+            }
+        }
+        if NSApp.mainMenu == nil { NSApp.mainMenu = chatMenu() }
+        NSApp.setActivationPolicy(.regular)
+        w.show(front: front)
+    }
+
+    func chatMenu() -> NSMenu {
+        func sub(_ title: String, _ items: [(String, Selector, String)]) -> NSMenuItem {
+            let m = NSMenu(title: title), i = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            for (t, s, k) in items { m.addItem(t.isEmpty ? .separator() : NSMenuItem(title: t, action: s, keyEquivalent: k)) }
+            i.submenu = m
+            return i
+        }
+        let none = #selector(NSWindow.performClose(_:))
+        let bar = NSMenu()
+        // Closing the chat leaves the icon in the menu bar, so Command-Q does the same as Command-W.
+        bar.addItem(sub("Helm", [("Hide Helm", #selector(NSApplication.hide(_:)), "h"), ("", none, ""), ("Close Chat", none, "q")]))
+        bar.addItem(sub("Edit", [("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"), ("", none, ""), ("Cut", #selector(NSText.cut(_:)), "x"),
+                                 ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")]))
+        bar.addItem(sub("Window", [("Minimise", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Close", none, "w")]))
+        return bar
+    }
+
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows v: Bool) -> Bool {
+        if talk != nil { openChat(front: true) }
+        return false
     }
 
     @objc func support() {
@@ -157,6 +191,11 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     }
 }
 
+if CommandLine.arguments.contains("--show-chat") { // the agent asks the app that is already running
+    DistributedNotificationCenter.default().postNotificationName(App.showChat, object: nil, userInfo: nil, deliverImmediately: true)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+    exit(0)
+}
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory) // menu bar only, no Dock icon
 let delegate = App()

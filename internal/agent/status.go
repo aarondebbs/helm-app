@@ -34,6 +34,9 @@ type TrayStatus struct {
 
 // PublicDir is the folder the tray reads. It is separate from the agent's private data folder.
 func PublicDir() string {
+	if d := os.Getenv("HELM_PUBLIC_DIR"); d != "" { // tests, and the chat window on Linux
+		return d
+	}
 	if d := publicDirOS(); d != "" {
 		return d
 	}
@@ -63,6 +66,7 @@ func (a *Agent) setConfig(c proto.Config) {
 	a.tray.HasLogo = len(logo) > 0
 	a.tray.Config = c
 	a.stMu.Unlock()
+	a.chatLauncher(c.AllowSupport)
 	a.writeStatus()
 }
 

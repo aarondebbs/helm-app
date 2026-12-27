@@ -7,7 +7,7 @@
 set -euo pipefail
 [[ $(uname) == Darwin ]] || { echo "build-pkg.sh must run on macOS (pkgbuild)" >&2; exit 1; }
 VERSION=$1; BIN=$2; ARCH=$3; OUT=$4
-ROOT=$(mktemp -d); SCRIPTS=$(mktemp -d); trap 'rm -rf "$ROOT" "$SCRIPTS"' EXIT
+ROOT=$(mktemp -d); SCRIPTS=$(mktemp -d); trap 'rm -rf "$ROOT" "$SCRIPTS" "${SWIFT:-}"' EXIT
 mkdir -p "$ROOT/usr/local/bin" "$ROOT/Library/LaunchDaemons"
 install -m 755 "$BIN" "$ROOT/usr/local/bin/helm-agent"
 install -m 644 "$(dirname "$0")/../deploy/macos/com.helm.agent.plist" "$ROOT/Library/LaunchDaemons/com.helm.agent.plist"
@@ -16,8 +16,10 @@ install -m 644 "$(dirname "$0")/../deploy/macos/com.helm.agent.plist" "$ROOT/Lib
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="$ROOT/Library/Application Support/Helm/HelmMenu.app"
 mkdir -p "$APP/Contents/MacOS" "$ROOT/Library/LaunchAgents"
+# The file with the program's start must be called main.swift when there is more than one.
+SWIFT=$(mktemp -d); cp "$HERE/macos/HelmMenu.swift" "$SWIFT/main.swift"
 # Without a target swiftc builds for the building machine: its processor, and nothing older than its macOS.
-if swiftc -O -target "${ARCH/amd64/x86_64}-apple-macos12.0" -o "$APP/Contents/MacOS/HelmMenu" "$HERE/macos/HelmMenu.swift" 2>/tmp/helm-swift.log; then
+if swiftc -O -target "${ARCH/amd64/x86_64}-apple-macos12.0" -o "$APP/Contents/MacOS/HelmMenu" "$SWIFT/main.swift" "$HERE/macos/HelmChat.swift" 2>/tmp/helm-swift.log; then
   # HelmIO does the screen capture and mouse/keyboard for the remote screen. Without it the Mac simply has no remote screen.
   "$HERE/build-helmio.sh" "$ARCH" "$APP/Contents/MacOS/HelmIO" 2>/tmp/helm-swift-io.log || { echo "warning: HelmIO not built:" >&2; cat /tmp/helm-swift-io.log >&2; }
   cat > "$APP/Contents/Info.plist" <<PL
@@ -27,6 +29,7 @@ if swiftc -O -target "${ARCH/amd64/x86_64}-apple-macos12.0" -o "$APP/Contents/Ma
 <key>CFBundleIdentifier</key><string>com.helm.menu</string><key>CFBundleName</key><string>Helm</string>
 <key>CFBundleExecutable</key><string>HelmMenu</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string><key>LSUIElement</key><true/>
+<key>HelmNativeChat</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PL
