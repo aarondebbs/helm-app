@@ -321,7 +321,7 @@ func flyoutProc(hwnd, m, wp, lp uintptr) uintptr {
 		case inRect(f.btnChat, x, y):
 			st := l.st
 			fDestroy.Call(hwnd)
-			go openChatBrowser(st)
+			go openChatWindow(st)
 		case inRect(f.btnSup, x, y):
 			f.mu.Lock()
 			f.msg = "Sending…"

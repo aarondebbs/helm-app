@@ -351,6 +351,7 @@ func trayWndProc(hwnd, m, wp, lp uintptr) uintptr {
 		tray.sync()
 		return 0
 	case wmChatShow:
+		cw.status()
 		showChatWindow()
 		return 0
 	case wmDestroy:
@@ -397,6 +398,12 @@ func RunTray(args []string) int {
 	}
 	tray.sync()
 	pSetTimer.Call(w, 1, uintptr((5 * time.Second).Milliseconds()), 0)
+	messageLoop()
+	return 0
+}
+
+// messageLoop runs the windows of this thread until one of them ends it.
+func messageLoop() {
 	var m msg
 	for {
 		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
@@ -411,7 +418,6 @@ func RunTray(args []string) int {
 		pTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))
 		pDispatchMessage.Call(uintptr(unsafe.Pointer(&m)))
 	}
-	return 0
 }
 
 // watchChat opens the chat window when the administrator writes. The first status read only records the current

@@ -3,13 +3,14 @@ package agent
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
 
 func chatTestAgent(t *testing.T) (*Agent, http.Handler, string) {
 	t.Helper()
-	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv("HELM_PUBLIC_DIR", t.TempDir())
 	a := &Agent{chatQuiet: true}
 	a.tray.State, a.tray.ChatToken = "connected", "tok123"
 	a.tray.AllowSupport = true
@@ -49,7 +50,7 @@ func TestChatGuards(t *testing.T) {
 func TestChatRoundTrip(t *testing.T) {
 	a, h, base := chatTestAgent(t)
 	const host = "127.0.0.1:5555"
-	a.chatIncoming("m1", "  hello\x00 there ")
+	a.chatIncoming("m1", "  hello\x00 there ", nil)
 	if a.tray.ChatSeq != 1 || a.tray.ChatUnread != 1 {
 		t.Fatalf("tray not told: %+v", a.tray)
 	}
@@ -76,5 +77,16 @@ func TestChatRoundTrip(t *testing.T) {
 	a.chatLast = a.chatLast.Add(-5e9)
 	if w := do(h, "POST", base+"/send", host, `{"text":"x"}`, hdr); w.Code != 503 {
 		t.Fatalf("offline PC must refuse, got %d", w.Code)
+	}
+}
+
+// The page once named a colour like the file button, which stopped it wherever no brand colour was set.
+func TestChatPageNames(t *testing.T) {
+	head := regexp.MustCompile(`var base=[^\n]*`).FindString(chatPage)
+	draw := chatPage[strings.Index(chatPage, "function draw("):strings.Index(chatPage, "function send(")]
+	for _, m := range regexp.MustCompile(`[ ,](\w+)=`).FindAllStringSubmatch(head, -1) {
+		if regexp.MustCompile(`(var |,)` + m[1] + `=[^=]`).MatchString(regexp.MustCompile(`'[^']*'`).ReplaceAllString(draw, "''")) {
+			t.Errorf("draw() hides %q", m[1])
+		}
 	}
 }

@@ -59,7 +59,7 @@ func cleanProfile(p *Profile) (*Profile, error) {
 // configFrame builds the config frame sent to an agent when it connects. The colour always comes from
 // the console's brand colour, so the agent on a PC looks like the portal; only tray and support choices are per PC.
 func (s *Server) configFrame(r *http.Request, d Device) proto.Frame {
-	cfg := proto.Config{ShowTray: true, AllowSupport: true}
+	cfg := proto.Config{ShowTray: true, AllowSupport: true, ChatFileMax: chatMaxFile}
 	if p := d.Profile; p != nil {
 		cfg.SupportText, cfg.ShowTray, cfg.AllowSupport = p.SupportText, !p.HideTray, !p.NoSupportBtn
 	}

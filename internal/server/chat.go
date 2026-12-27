@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strings"
@@ -24,9 +25,13 @@ type ChatMsg struct {
 	Text string    `json:"text"`
 	Read bool      `json:"read,omitempty"` // a message from the user that an administrator has opened
 	Sent bool      `json:"sent,omitempty"` // an administrator's message that reached the PC
+	File *ChatFile `json:"file,omitempty"`
 }
 
-var chatRate sync.Map // device id -> []time.Time of recent messages from the PC
+var (
+	chatRate   sync.Map // device id -> []time.Time of recent messages from the PC
+	chatRateMu sync.Mutex
+)
 
 func cleanChat(s string) string {
 	s = strings.Map(func(r rune) rune {
@@ -43,7 +48,11 @@ func cleanChat(s string) string {
 }
 
 func (s *Server) chatAdd(devID, from, text string) ChatMsg {
-	m := ChatMsg{ID: randHex(8), At: time.Now().UTC(), From: from, Text: text}
+	return s.chatAddFile(devID, from, text, nil)
+}
+
+func (s *Server) chatAddFile(devID, from, text string, file *ChatFile) ChatMsg {
+	m := ChatMsg{ID: randHex(8), At: time.Now().UTC(), From: from, Text: text, File: file}
 	s.db.update(func(d *dbData) {
 		if d.Chat == nil {
 			d.Chat = map[string][]ChatMsg{}
@@ -63,6 +72,23 @@ func (s *Server) chatFromUser(devID, name, text string) {
 	if text == "" {
 		return
 	}
+	if !chatAllowed(devID) {
+		return
+	}
+	s.chatAdd(devID, "user", text)
+	s.chatAlert(name, firstLine(text, 300))
+}
+
+func (s *Server) chatAlert(name, what string) {
+	if s.db.settings().Rules[RuleChat] {
+		s.notify("💬 " + name + ": " + what)
+	}
+}
+
+// chatAllowed counts one message from a PC and says whether it is within the limit.
+func chatAllowed(devID string) bool {
+	chatRateMu.Lock()
+	defer chatRateMu.Unlock()
 	now := time.Now()
 	var recent []time.Time
 	if v, ok := chatRate.Load(devID); ok {
@@ -73,13 +99,10 @@ func (s *Server) chatFromUser(devID, name, text string) {
 		}
 	}
 	if len(recent) >= 10 {
-		return
+		return false
 	}
 	chatRate.Store(devID, append(recent, now))
-	s.chatAdd(devID, "user", text)
-	if s.db.settings().Rules[RuleChat] {
-		s.notify("💬 " + name + ": " + firstLine(text, 300))
-	}
+	return true
 }
 
 // chatFlush delivers administrator messages to PCs that are online and approved.
@@ -88,13 +111,14 @@ func (s *Server) chatFlush() {
 		dev string
 		id  string
 		txt string
+		f   *ChatFile
 	}
 	var todo []pending
 	s.db.view(func(d *dbData) {
 		for dev, l := range d.Chat {
 			for _, m := range l {
 				if m.From == "admin" && !m.Sent {
-					todo = append(todo, pending{dev, m.ID, m.Text})
+					todo = append(todo, pending{dev, m.ID, m.Text, m.File})
 				}
 			}
 		}
@@ -109,7 +133,11 @@ func (s *Server) chatFlush() {
 		if a == nil || !a.approved.Load() {
 			continue
 		}
-		if a.send(proto.Frame{T: proto.TChat, ID: p.id, Msg: p.txt}) == nil {
+		f := proto.Frame{T: proto.TChat, ID: p.id, Msg: p.txt}
+		if p.f != nil {
+			f.Data, _ = json.Marshal(p.f.ChatFile)
+		}
+		if a.send(f) == nil {
 			done[p.id] = true
 		}
 	}
@@ -146,6 +174,7 @@ func (s *Server) chatPurge() {
 		}
 		return changed
 	})
+	s.chatSweepFiles()
 }
 
 type chatConv struct {
@@ -184,11 +213,13 @@ func (s *Server) handleChatInbox(w http.ResponseWriter, r *http.Request, sess *s
 
 func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request, sess *session) {
 	id := r.PathValue("id")
-	if _, ok := s.st.device(id); !ok {
+	dev, ok := s.st.device(id)
+	if !ok {
 		writeErr(w, 404, "no such device")
 		return
 	}
 	var msgs []ChatMsg
+	news := false
 	s.db.change(func(d *dbData) (changed bool) {
 		l := d.Chat[id]
 		for i := range l {
@@ -196,13 +227,18 @@ func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request, sess *ses
 				l[i].Read, changed = true, true
 			}
 		}
+		news = changed
 		msgs = append(msgs, l...)
 		return changed
 	})
 	if msgs == nil {
 		msgs = []ChatMsg{}
 	}
-	writeJSON(w, 200, map[string]any{"messages": msgs, "online": s.hub.online(id) != nil})
+	a := s.hub.online(id)
+	if news && a != nil { // the window on the PC shows "Seen"
+		_ = a.send(proto.Frame{T: proto.TChat, ID: proto.ChatSeen})
+	}
+	writeJSON(w, 200, map[string]any{"messages": msgs, "online": a != nil, "files": chatTakesFiles(dev), "maxFile": int64(chatMaxFile)})
 }
 
 func (s *Server) handleChatSend(w http.ResponseWriter, r *http.Request, sess *session) {

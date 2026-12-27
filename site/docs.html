@@ -15,9 +15,9 @@
 <meta property="og:image" content="https://aarondebbs.github.io/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=36eea20cd7">
+<link rel="stylesheet" href="style.css?v=1f0887d91d">
 <script>document.documentElement.classList.add("js")</script>
-<script src="festive.js?v=36eea20cd7"></script>
+<script src="festive.js?v=1f0887d91d"></script>
 </head>
 <body class="p-docs">
 <a class="skip" href="#main">Skip to content</a>
@@ -31,7 +31,7 @@
 </header>
 <main id="main">
 <section class="pagehead"><div class="wrap"><h1>Documentation</h1><p class="lead">The essentials for installing, running and updating Helm Cloud. The full text is in the <a href="https://github.com/aarondebbs/helm-app#readme">README</a>.</p></div></section>
-<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul><li><a href="#overview">How it fits together</a></li><li><a href="#windows">Install the server on Windows</a></li><li><a href="#linux">Install the server on Linux or a Pi</a></li><li><a href="#signin">Signing in</a></li><li><a href="#addpc">Add a PC</a></li><li><a href="#plans">Plans and onboarding</a></li><li><a href="#updates">Updates and rolling back</a></li><li><a href="#backups">Backups</a></li><li><a href="#alerts">Alerts</a></li><li><a href="#fixes">Fixing security findings</a></li><li><a href="#security">Security</a></li></ul></nav><div class="prose">
+<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul><li><a href="#overview">How it fits together</a></li><li><a href="#windows">Install the server on Windows</a></li><li><a href="#linux">Install the server on Linux or a Pi</a></li><li><a href="#signin">Signing in</a></li><li><a href="#addpc">Add a PC</a></li><li><a href="#plans">Plans and onboarding</a></li><li><a href="#updates">Updates and rolling back</a></li><li><a href="#backups">Backups</a></li><li><a href="#alerts">Alerts</a></li><li><a href="#chat">Chat with the person at a PC</a></li><li><a href="#fixes">Fixing security findings</a></li><li><a href="#security">Security</a></li></ul></nav><div class="prose">
 <section id="overview"><h2>How it fits together</h2><p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
 <p>The agent only connects the PC. The console decides what each PC gets: management (RMM), antivirus, EDR, or any mix.</p></section>
 <section id="windows"><h2>Install the server on Windows</h2><p>Works on Windows 10, 11 and Windows Server 2012 R2 or newer. Download <a href="https://github.com/aarondebbs/helm-app/releases/latest/download/Helm-Server.msi">Helm-Server.msi</a> and run it as an administrator.</p>
@@ -69,6 +69,10 @@
 <p>On the <b>Alerts</b> page you can add rules of your own, and let a rule run a script from your library when it raises an alert. A script runs at most three times a day for the same PC and rule.</p>
 <p><b>Watched devices</b>, on the same page, are routers, printers, cameras and NAS boxes that one of your PCs checks: whether it answers, whether a port is open or whether a web page loads. Choose a PC that is always on.</p>
 <p>The page of an offline PC says what is known about the reason, and the PC adds what went wrong when it is back.</p></section>
+<section id="chat"><h2>Chat with the person at a PC</h2><p>Write to a PC from the <b>Inbox</b> or from its <b>Chat</b> tab. A chat window opens at the PC. It is part of the agent on Windows, Mac and Linux, has your brand colour, and never takes the keyboard away from someone who is typing.</p>
+<p>Pictures and files go both ways: use the paper clip, drop them on the conversation or paste them. With the camera button, the person at the PC sends you a picture of the screen, after having looked at it. Files can be up to 25 MB, are stored on your own server and are removed after 30 days.</p>
+<p>A Mac that was set up before 2.1.2 needs the new Helm package opened once. On Linux the window needs GTK 3 for Python, which most desktops have; without it the chat opens in a browser.</p>
+<div class="docshot"><figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><img loading="lazy" src="img/docs-inbox.webp" width="1280" height="800" alt="The Inbox: a conversation with the person at a PC, with a picture of their screen and a PDF."></figure><p class="cap">The conversation in the console.</p></div><div class="docshot narrow"><figure class="shot"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><img loading="lazy" src="img/docs-chat.webp" width="420" height="650" alt="The chat window on the PC with the same conversation, a picture and a PDF to save."></figure><p class="cap">The same conversation at the PC.</p></div></section>
 <section id="fixes"><h2>Fixing security findings</h2><p>Open a PC, choose <b>Findings</b> and press <b>Apply recommended fixes</b>. Helm Cloud lists what it can do: update programs with known vulnerabilities, install missing updates and correct risky settings. These are ticked for you.</p>
 <p>Steps that change how the PC works, such as removing a program, blocking a port or restarting, are listed apart and wait for your tick. What needs a person at the PC, such as BitLocker, is listed as well.</p>
 <p>The work goes on when you close the page. At the end the PC is scanned again, so <b>Done</b> means the finding is gone. If something needs a restart or has no update, the line says so.</p>
@@ -90,7 +94,7 @@
     <span class="links"><a href="https://github.com/aarondebbs/helm-app">Source</a><a href="https://github.com/aarondebbs/helm-app/releases">Releases</a><a href="docs.html">Docs</a><a href="whats-new.html">What's new</a></span></div>
   </div>
 </footer>
-<script src="site.js?v=36eea20cd7"></script>
-<script src="scroll.js?v=36eea20cd7" defer></script>
+<script src="site.js?v=1f0887d91d"></script>
+<script src="scroll.js?v=1f0887d91d" defer></script>
 </body>
 </html>

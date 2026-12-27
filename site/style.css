@@ -158,7 +158,7 @@ code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
 .prose p,.prose li{max-width:66ch}.prose p{margin-bottom:1em}.prose li{color:var(--text2);margin:7px 0}.prose ul,.prose ol{padding-left:20px;margin:0 0 1em}.prose b{color:var(--text);font-weight:600}
 .prose code{background:var(--alt);padding:2px 7px;border-radius:7px;color:var(--text);overflow-wrap:anywhere}
 .docshot{margin:30px 0}.shot{margin:0;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px #24405a,0 18px 50px rgba(0,0,0,.35)}.shot .chrome{display:none}.shot img{width:100%}
-.docshot .cap{margin-top:12px;font-size:.9rem}
+.docshot .cap{margin-top:12px;font-size:.9rem}.docshot.narrow{max-width:360px}
 .releases{padding:24px 0 120px;max-width:760px}
 .release h2{font-size:clamp(1.7rem,3.6vw,2.5rem)}.release .ver{display:block;color:var(--link);font-size:1rem;font-weight:600;letter-spacing:0;margin-bottom:8px}
 .release .reldate{margin:8px 0 0}.release h4{margin:36px 0 10px;font-size:1.1rem;font-weight:600;letter-spacing:-.015em}

@@ -115,6 +115,16 @@ jobs:
           for a in arm64 amd64; do installer/build-helmio.sh $a bin/HelmIO-$a; file bin/HelmIO-$a; otool -l bin/HelmIO-$a | grep -A3 -E 'LC_BUILD_VERSION|LC_LOAD_WEAK' ; done
       - name: Stream tests
         run: go test ./internal/viewer ./internal/direct ./internal/netscan && go test ./internal/agent -run "$TESTS"
+      - name: The chat window, sending a picture and a file to a server
+        run: |
+          mkdir -p pub shots; screencapture -x /tmp/pic.png; export HELM_PUBLIC_DIR="$PWD/pub"
+          (HELM_PREVIEW_PIC=/tmp/pic.png HELM_PREVIEW_CHAT=60 go test ./internal/e2e -run TestPreviewChat -timeout 5m > /tmp/prev.log 2>&1 &)
+          t=$(mktemp -d); cp installer/macos/test/chat-shots.swift "$t/main.swift"
+          swiftc -target arm64-apple-macos12.0 -o /tmp/chat-shots "$t/main.swift" installer/macos/HelmChat.swift
+          for i in $(seq 90); do [ -f /tmp/preview.txt ] && break; sleep 1; done
+          /tmp/chat-shots "$PWD/shots" /tmp/pic.png; ls -l shots
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-chat, path: shots, if-no-files-found: ignore, retention-days: 3 }
       - name: Open a network share with a name and password
         continue-on-error: true # file sharing cannot always be switched on without a click on these machines
         run: |
