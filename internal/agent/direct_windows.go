@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 )
@@ -23,7 +24,11 @@ func (a *Agent) allowDirect(lo, hi uint16) func() {
 	netsh := func(args ...string) error {
 		cmd := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "netsh.exe"), append([]string{"advfirewall", "firewall"}, args...)...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-		return cmd.Run()
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			err = fmt.Errorf("%w: %s", err, strings.Join(strings.Fields(string(out)), " "))
+		}
+		return err
 	}
 	remove := func() {
 		directMu.Lock()

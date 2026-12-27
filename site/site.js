@@ -1,3 +1,10 @@
+/* menu on phones */
+(function(){var t=document.querySelector('.top'),b=document.querySelector('.burger');if(!t||!b)return;
+  function set(on){t.classList.toggle('open',on);b.setAttribute('aria-expanded',String(on));document.documentElement.style.overflow=on?'hidden':''}
+  b.addEventListener('click',function(){set(!t.classList.contains('open'))});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')set(false)});
+  matchMedia('(min-width:761px)').addEventListener('change',function(){set(false)});
+})();
 (function(){
   document.querySelectorAll('.tabs').forEach(function(tabs){
     var btns=[].slice.call(tabs.querySelectorAll('[role=tab]'));

@@ -3,7 +3,7 @@
   var pv = document.getElementById('pv'); if (!pv) return;
   var ACC = {
     brass: { n: 'Brass', l: ['#8a6200', '#f7ecd2', '#ffffff'], d: ['#e3b04b', '#2b2412', '#1a1204'] },
-    teal: { n: 'Teal', l: ['#8a6200', '#f7ecd2', '#ffffff'], d: ['#e3b04b', '#2b2412', '#1a1204'] },
+    teal: { n: 'Teal', l: ['#0d7a70', '#dcf1ee', '#ffffff'], d: ['#5fd0c4', '#11302e', '#04201c'] },
     blue: { n: 'Blue', l: ['#2563c9', '#e0eafa', '#ffffff'], d: ['#7aa7ff', '#14233f', '#06142e'] },
     violet: { n: 'Violet', l: ['#6d4fd6', '#ece7fb', '#ffffff'], d: ['#a89bff', '#1f1a3d', '#10092e'] },
     rose: { n: 'Rose', l: ['#c2305a', '#fbe6ec', '#ffffff'], d: ['#ff8aa8', '#3a1520', '#2e0612'] },

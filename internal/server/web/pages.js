@@ -195,7 +195,7 @@ async function viewSecurity(tab) {
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi ' + (avg == null ? '' : avg >= 80 ? 'ok' : avg >= 50 ? 'warn' : 'bad') }, h('div', { class: 'lbl' }, 'Average score'), h('div', { class: 'val' }, avg == null ? '–' : avg), h('div', { class: 'note' }, `${data.scanned} of ${data.total} PCs scanned`)),
         h('div', { class: 'kpi ' + (sev.critical ? 'bad' : '') }, h('div', { class: 'lbl' }, 'Critical'), h('div', { class: 'val' }, String(sev.critical)), h('div', { class: 'note' }, 'across the fleet')),
-        h('div', { class: 'kpi' }, h('div', { class: 'lbl' }, 'High'), h('div', { class: 'val' }, String(sev.high)), h('div', { class: 'note' }, plural(sev.medium, 'medium') + ' · ' + sev.low + ' low')),
+        h('div', { class: 'kpi' }, h('div', { class: 'lbl' }, 'High'), h('div', { class: 'val' }, String(sev.high)), h('div', { class: 'note' }, sev.medium + ' medium · ' + sev.low + ' low')),
         h('div', { class: 'kpi ' + (expl ? 'bad' : '') }, h('div', { class: 'lbl' }, 'Actively exploited'), h('div', { class: 'val' }, String(expl)), h('div', { class: 'note' }, 'CISA known-exploited CVEs')),
         h('div', { class: 'kpi' }, h('div', { class: 'lbl' }, 'Programs assessed'), h('div', { class: 'val' }, String(data.assessed)), h('div', { class: 'note' }, `${data.unassessed} not identified${data.pending ? ' · ' + data.pending + ' pending' : ''}${data.unavailable ? ' · ' + data.unavailable + ' unavailable' : ''}`))));
     if (tab === 'pcs') return drawPCs();
