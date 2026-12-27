@@ -63,7 +63,7 @@ const SECTIONS = [
   ['EDR', ['edr'], [['edr', 'Detection & response']]],
   ['Monitor', ['rmm', 'edr'], [['processes', 'Processes'], ['events', 'Event logs']]],
   ['Security', null, [['security', 'Findings']]],
-  ['This PC', null, [['jobs', 'History'], ['plan', 'Plan']]],
+  ['This PC', null, [['jobs', 'History'], ['control', 'USB and programs'], ['plan', 'Plan']]],
 ];
 function sectionsFor(dev) {
   if (!dev.approved || !dev.onboarded) return [['Set up', [['overview', 'Choose a plan']]]];
@@ -83,7 +83,7 @@ function sessionLauncher(body, dev, id, kind) {
 let PANE = null; // { id, tab, dev, base }
 
 const TAB_FN = () => ({ overview: tabOverview, updates: tabUpdates, processes: tabProcesses, services: tabServices, terminal: (b, d, i) => sessionLauncher(b, d, i, 'terminal'), files: tabFiles, chat: tabChat, screen: (b, d, i) => sessionLauncher(b, d, i, 'screen'),
-  events: tabEvents, tools: tabTools, jobs: tabJobs, security: tabSecurity, software: tabSoftware, antivirus: tabAntivirus, edr: tabEdr, plan: tabPlan });
+  events: tabEvents, tools: tabTools, jobs: tabJobs, security: tabSecurity, software: tabSoftware, antivirus: tabAntivirus, edr: tabEdr, plan: tabPlan, control: tabControl });
 
 // Called by the router on a hash change: when the pane for this PC is already open, only the section changes.
 window.paneSwitch = (id, tab) => {

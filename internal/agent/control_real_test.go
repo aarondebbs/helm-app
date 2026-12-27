@@ -96,3 +96,10 @@ func tryWrite(dir string) bool {
 	_ = os.Remove(f)
 	return true
 }
+
+// TestControlSleeper is the program TestControlProgramForReal starts.
+func TestControlSleeper(t *testing.T) {
+	if os.Getenv("HELM_SLEEPER") == "1" {
+		time.Sleep(time.Minute)
+	}
+}

@@ -13,8 +13,9 @@ import (
 	"helm/internal/proto"
 )
 
-// winUSB blocks a drive by switching its disk device off until it is plugged in again or Windows restarts, and makes one
-// read only with the disk's own attribute, also not for good. Windows policies are left alone.
+// winUSB blocks a drive by switching its disk device off, or by taking the disk offline where Windows does not let the device
+// be switched off. Read only is an attribute of the disk. All of it ends when the drive is plugged in again or Windows
+// restarts, and Windows policies are left alone.
 type winUSB struct {
 	bus uint32 // the bus type that counts as USB; tests use a virtual disk
 }
@@ -52,6 +53,7 @@ const (
 	fsctlLockVolume       = 0x90018
 	fsctlUnlockVolume     = 0x9001C
 	fsctlDismountVolume   = 0x90020
+	diskAttrOffline       = 1
 	diskAttrReadOnly      = 2
 	cmDisableAbsolute     = 1
 	cmDisableUINotOK      = 4
@@ -220,18 +222,19 @@ func readDisk(path string) (deviceState, error) {
 	return st, nil
 }
 
-// diskReadOnly needs read access, which a drive without a card in it does not give.
-func diskReadOnly(path string) bool {
+// diskAttrs reads whether a disk is offline or read only. It needs read access, which a drive without a card in it does
+// not give.
+func diskAttrs(path string) uint32 {
 	h, err := openDevice(path, syscall.GENERIC_READ)
 	if err != nil {
-		return false
+		return 0
 	}
 	defer syscall.CloseHandle(h)
 	out := make([]byte, 16) // GET_DISK_ATTRIBUTES: version, reserved, attributes
 	if _, err := deviceIoctl(h, ioctlDiskGetAttrs, nil, out); err != nil {
-		return false
+		return 0
 	}
-	return u32(out, 8)&diskAttrReadOnly != 0
+	return u32(out, 8)
 }
 
 // systemDiskNumbers are the disks Windows runs from. When they cannot be told, ok is false and nothing is blocked.
@@ -285,7 +288,9 @@ func (w winUSB) list(ctx context.Context) ([]usbDisk, error) {
 		d := usbDisk{Dev: dev, Parts: []string{path}, USBDrive: proto.USBDrive{ID: id, Name: st.name, NoSerial: noSerial, State: proto.USBAllow, System: system[st.number]}}
 		if !hasMedia(path) {
 			d.State = ""
-		} else if diskReadOnly(path) {
+		} else if at := diskAttrs(path); at&diskAttrOffline != 0 {
+			d.State = proto.USBBlock
+		} else if at&diskAttrReadOnly != 0 {
 			d.State = proto.USBRead
 		}
 		out = append(out, d)
@@ -301,18 +306,22 @@ func (w winUSB) set(ctx context.Context, d usbDisk, state string) error {
 	switch state {
 	case proto.USBBlock:
 		w.dismount(d) // saves what is still waiting to be written, and lets go of the drive
-		if r, _, _ := procCMDisable.Call(uintptr(dn), cmDisableAbsolute|cmDisableUINotOK, 0); r != 0 {
-			return fmt.Errorf("Windows would not switch it off (code %d), a program may be using it", r)
+		r, _, _ := procCMDisable.Call(uintptr(dn), cmDisableAbsolute|cmDisableUINotOK, 0)
+		if r == 0 {
+			return nil
+		}
+		if err := w.setAttrs(d, diskAttrOffline, diskAttrOffline); err != nil {
+			return fmt.Errorf("Windows would not switch it off (code %d) or take it offline: %v", r, err)
 		}
 		return nil
 	case proto.USBRead:
-		return w.readOnly(d, true)
+		return w.setAttrs(d, diskAttrReadOnly, diskAttrReadOnly)
+	}
+	if len(d.Parts) > 0 && inList(diskInterfaces(), d.Parts[0]) { // it was not the device that was switched off
+		return w.setAttrs(d, 0, diskAttrOffline|diskAttrReadOnly)
 	}
 	if r, _, _ := procCMEnable.Call(uintptr(dn), 0); r != 0 {
 		return fmt.Errorf("Windows would not switch it on (code %d)", r)
-	}
-	if d.State == proto.USBRead {
-		return w.readOnly(d, false)
 	}
 	return nil
 }
@@ -345,7 +354,8 @@ func (winUSB) dismount(d usbDisk) {
 	}
 }
 
-func (w winUSB) readOnly(d usbDisk, on bool) error {
+// setAttrs changes the attributes in mask, until the drive is plugged in again.
+func (w winUSB) setAttrs(d usbDisk, attrs, mask byte) error {
 	if len(d.Parts) == 0 {
 		return fmt.Errorf("the drive is not there any more")
 	}
@@ -356,16 +366,13 @@ func (w winUSB) readOnly(d usbDisk, on bool) error {
 	defer syscall.CloseHandle(h)
 	in := make([]byte, 40) // SET_DISK_ATTRIBUTES: version, persist (no) + padding, attributes, mask, reserved
 	putU32(in, 0, 40)
-	if on {
-		in[8] = diskAttrReadOnly
-	}
-	in[16] = diskAttrReadOnly
+	in[8], in[16] = attrs, mask
 	if _, err := deviceIoctl(h, ioctlDiskSetAttrs, in, nil); err != nil {
 		return err
 	}
 	_, _ = deviceIoctl(h, ioctlDiskUpdateProps, nil, nil)
 	w.dismount(d) // Windows opens the volumes again, now knowing
-	if diskReadOnly(d.Parts[0]) != on {
+	if diskAttrs(d.Parts[0])&uint32(mask) != uint32(attrs) {
 		return fmt.Errorf("Windows did not accept the change")
 	}
 	return nil

@@ -3,7 +3,7 @@ name: control-check
 # It publishes nothing.
 on:
   push:
-    paths: ['internal/agent/control*', '.github/workflows/control-check.yml']
+    paths: ['internal/agent/control*', 'scripts/usb-vm.sh', '.github/workflows/control-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,20 +29,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, check-latest: true, cache: false }
-      - name: Emulate a USB stick
+      - name: Close a program
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq "linux-modules-extra-$(uname -r)" || true
-          dd if=/dev/zero of=/tmp/stick.img bs=1M count=64 status=none
-          mkfs.ext4 -q -L HELMSTICK /tmp/stick.img
-          if sudo modprobe dummy_hcd && sudo modprobe g_mass_storage file=/tmp/stick.img removable=1 iSerialNumber=HELM0001 iManufacturer=Helm iProduct=Stick; then
-            sleep 6; lsusb; lsblk; dev=$(readlink -f /dev/disk/by-label/HELMSTICK)
-            sudo mkdir -p /media/stick && sudo mount "$dev" /media/stick && echo x | sudo tee /media/stick/there.txt
-            echo "HELM_USB_MOUNT=/media/stick" >> "$GITHUB_ENV"
-          else echo "::warning::this kernel cannot emulate a USB stick"; fi
-      - name: Block the stick and close a program
-        run: |
-          go test -c -o /tmp/agent.test ./internal/agent
-          sudo env HELM_REAL_CONTROL=1 HELM_USB_MOUNT="$HELM_USB_MOUNT" /tmp/agent.test -test.run Control -test.v
+          CGO_ENABLED=0 go test -c -o /tmp/agent.test ./internal/agent
+          sudo env HELM_REAL_CONTROL=1 /tmp/agent.test -test.run Control -test.v
+      - name: Block a USB stick in a virtual machine
+        run: bash scripts/usb-vm.sh /tmp/agent.test
   macos:
     runs-on: macos-latest
     timeout-minutes: 15

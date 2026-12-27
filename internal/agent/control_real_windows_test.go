@@ -8,16 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 	"unsafe"
 )
-
-// TestControlSleeper is the program TestControlProgramForReal starts.
-func TestControlSleeper(t *testing.T) {
-	if os.Getenv("HELM_SLEEPER") == "1" {
-		time.Sleep(time.Minute)
-	}
-}
 
 func TestControlDriveForReal(t *testing.T) {
 	ctx := realControl(t)

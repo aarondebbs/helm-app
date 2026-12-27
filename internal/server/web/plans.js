@@ -3,7 +3,8 @@
    and the plan choice during onboarding. Loaded after modules.js. */
 
 const PLAN_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const SECTION_LABEL = { modules: 'Modules', patch: 'Updates', av: 'Antivirus schedule', fixes: 'Automatic fixes', pc: 'PC and agent', self: 'Self management' };
+const SECTION_LABEL = { modules: 'Modules', patch: 'Updates', av: 'Antivirus schedule', fixes: 'Automatic fixes', pc: 'PC and agent', self: 'Self management', control: 'USB and programs' };
+const USB_MODES = [['allow', 'Allowed'], ['read', 'Read only'], ['block', 'Blocked']];
 const hourLabel = i => String(i).padStart(2, '0') + ':00';
 
 const clonePlanSettings = s => JSON.parse(JSON.stringify(s));
@@ -14,6 +15,7 @@ function emptyPlanSettings() {
     fixes: { auto: false, ids: [] },
     pc: { fastStartupOff: false, hideTray: false, noSupportBtn: false, supportText: '' },
     self: { enabled: false, mode: 'local', updates: false, fixes: false, threats: false, upkeep: false },
+    control: { usb: 'allow', apps: [] },
   };
 }
 
@@ -34,6 +36,7 @@ function planSettingsEditor(initial, opt) {
   for (const k of Object.keys(emptyPlanSettings())) st[k] = Object.assign(emptyPlanSettings()[k], st[k] || {});
   // the server sends an empty list as null; the editor needs real lists
   st.patch.days = st.patch.days || []; st.fixes.ids = st.fixes.ids || [];
+  for (const c of [st.control].concat(opt.perPC ? [opt.perPC.plan.control = opt.perPC.plan.control || {}] : [])) { c.usb = c.usb || 'allow'; c.apps = c.apps || []; }
   const planSet = opt.perPC ? clonePlanSettings(opt.perPC.plan) : null;
   const over = opt.perPC ? new Set(opt.perPC.over) : null;
   const root = h('div', { class: 'stack planedit' });
@@ -122,18 +125,32 @@ function planSettingsEditor(initial, opt) {
     return rows;
   });
 
+  const ctlSec = () => section('control', 'USB drives and programs', 'What cannot be used on the PC. Approve single drives, or unlock a PC for a while, on the PC’s own page.', c => {
+    const name = h('input', { type: 'text', maxLength: 80, placeholder: opt.os === 'darwin' ? 'e.g. Steam' : opt.os === 'linux' ? 'e.g. steam' : 'e.g. Steam or steam.exe', 'aria-label': 'Program to block' });
+    const add = () => { const v = name.value.trim(); if (!v) return; if (!c.apps.some(x => x.toLowerCase() === v.toLowerCase())) c.apps = c.apps.concat(v); draw(); const n = root.querySelector('.appadd input'); if (n) n.focus(); };
+    name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    return [
+      h('div', { class: 'field' }, h('span', null, 'USB drives'), h('div', { class: 'pills' }, USB_MODES.map(([k, l]) => h('button', { type: 'button', class: 'pill' + (c.usb === k ? ' on' : ''), 'aria-pressed': String(c.usb === k), onclick: () => { c.usb = k; draw(); } }, l))),
+        h('span', { class: 'hint' }, { allow: 'Every USB drive works.', read: 'Files can be opened and copied from a USB drive, but nothing can be saved to it.', block: 'USB sticks and disks do not open. Keyboards, mice, printers and charging keep working.' }[c.usb])),
+      c.usb === 'allow' ? null : h('div', { class: 'notice warn' }, 'This includes USB disks used for backups. Approve those first on the PC’s USB and programs page.'),
+      h('div', { class: 'field' }, h('span', null, 'Programs that may not run'),
+        c.apps.length ? h('div', { class: 'row tight' }, c.apps.map(a => h('span', { class: 'chip plain' }, a, h('button', { type: 'button', class: 'ghost small', 'aria-label': 'Allow ' + a, title: 'Allow ' + a, onclick: () => { c.apps = c.apps.filter(x => x !== a); draw(); } }, '×')))) : null,
+        h('div', { class: 'row appadd' }, name, h('button', { type: 'button', onclick: add }, 'Block')),
+        h('span', { class: 'hint' }, 'Helm closes a listed program as soon as it opens and tells the person why. One that is open when you save stays until it is closed.'))];
+  });
+
   const edrInfo = () => h('div', { class: 'panel stack setsec' }, h('h3', { style: { margin: 0 } }, 'EDR'),
     h('p', { class: 'muted', style: { margin: 0 } }, 'Process, network and start-up telemetry with flags for suspicious programs, and one-click network isolation. There is nothing to set per plan: isolation releases itself after the time you pick when you isolate a PC.'),
     h('p', { class: 'muted small-text', style: { margin: 0 } }, 'With Self management on, a strong EDR signal isolates the PC for 2 hours by itself.'));
-  const TABS = [['general', 'General'], ['rmm', 'Remote management', 'rmm'], ['av', 'Antivirus', 'av'], ['edr', 'EDR', 'edr'], ['self', 'Self management']];
+  const TABS = [['general', 'General'], ['rmm', 'Remote management', 'rmm'], ['av', 'Antivirus', 'av'], ['edr', 'EDR', 'edr'], ['control', 'USB and programs'], ['self', 'Self management']];
   let tab = 'general';
   function draw() {
-    if (!opt.tabs) { clear(root).append(selfSec(), patchSec(), fixSec(), avSec(), pcSec()); return; }
+    if (!opt.tabs) { clear(root).append(selfSec(), patchSec(), fixSec(), avSec(), ctlSec(), pcSec()); return; }
     const m = mods(), off = k => { const t = TABS.find(x => x[0] === k); return !!(t[2] && !m.includes(t[2])); };
     if (off(tab)) tab = 'general';
     const bar = h('div', { class: 'plantabs', role: 'tablist' }, TABS.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), class: k === tab ? 'on' : '', disabled: off(k),
       title: off(k) ? 'Add this module under General to change its settings' : null, onclick: () => { tab = k; draw(); } }, label)));
-    const body = tab === 'general' ? [opt.general] : tab === 'rmm' ? [patchSec(), fixSec(), pcSec()] : tab === 'av' ? [avSec()] : tab === 'edr' ? [edrInfo()] : [selfSec()];
+    const body = tab === 'general' ? [opt.general] : tab === 'rmm' ? [patchSec(), fixSec(), pcSec()] : tab === 'av' ? [avSec()] : tab === 'edr' ? [edrInfo()] : tab === 'control' ? [ctlSec()] : [selfSec()];
     clear(root).append(bar, ...body);
   }
   draw();
@@ -159,6 +176,9 @@ async function viewPlans() {
     if (s.patch.enabled && !s.patch.useGlobal) bits.push('updates ' + (s.patch.days || []).map(d => PLAN_DAYS[d]).join(' ') + ' from ' + hourLabel(s.patch.startHour));
     else if (s.patch.useGlobal) bits.push('server-wide update window');
     if (s.fixes.auto || (s.self.enabled && s.self.fixes)) bits.push('automatic fixes');
+    const c = s.control || {};
+    if (c.usb === 'block' || c.usb === 'read') bits.push('USB drives ' + (c.usb === 'block' ? 'blocked' : 'read only'));
+    if ((c.apps || []).length) bits.push(c.apps.length + (c.apps.length === 1 ? ' program' : ' programs') + ' blocked');
     return bits.join(' · ');
   };
   const card = p => h('div', { class: 'panel stack plancard' + (p.settings.self.enabled ? ' selfplan' : '') },
@@ -226,7 +246,7 @@ function planPicker(plans, selected, onpick) {
 }
 
 // ---------- activity-log wording for self management ----------
-const SELF_KIND = { updates: 'Updates', fixes: 'Fixes', threats: 'Threats', upkeep: 'Upkeep' };
+const SELF_KIND = { updates: 'Updates', fixes: 'Fixes', threats: 'Threats', upkeep: 'Upkeep', usb: 'USB drives', apps: 'Programs' };
 function selfLogView(log) {
   if (!log || !log.length) return h('p', { class: 'muted', style: { margin: 0 } }, 'Nothing yet. What the agent does on its own shows up here.');
   return h('div', { class: 'work' }, log.slice().reverse().slice(0, 30).map(r => h('div', { class: 'wrow' }, h('span', { class: 'edge', style: { background: r.ok ? 'var(--accent)' : 'var(--bad, #d6504f)' } }),

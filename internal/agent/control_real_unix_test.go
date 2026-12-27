@@ -43,7 +43,8 @@ func TestControlDriveForReal(t *testing.T) {
 
 func TestControlProgramForReal(t *testing.T) {
 	realControl(t)
-	sleep, err := os.ReadFile("/bin/sleep")
+	self, _ := os.Executable()
+	b, err := os.ReadFile(self)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestControlProgramForReal(t *testing.T) {
 	}
 	_ = os.MkdirAll(filepath.Dir(exe), 0o755)
 	_ = os.Chmod(dir, 0o755)
-	if err := os.WriteFile(exe, sleep, 0o755); err != nil {
+	if err := os.WriteFile(exe, b, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if runtime.GOOS == "darwin" {
@@ -66,7 +67,9 @@ func TestControlProgramForReal(t *testing.T) {
 		t.Logf("codesign: %s %v", out, err)
 	}
 	closeRealProgram(t, "HelmTestGame", func() *exec.Cmd {
-		c := exec.Command(exe, "60")
+		c := exec.Command(exe, "-test.run", "TestControlSleeper")
+		c.Dir = dir
+		c.Env = append(os.Environ(), "HELM_SLEEPER=1")
 		if os.Getuid() == 0 {
 			uid := uint32(1001)
 			if runtime.GOOS == "darwin" {

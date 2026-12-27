@@ -1302,6 +1302,11 @@ async function viewActivity() {
         case 'network_install': return T('', 'Installed the agent over the network on ' + det, '', 'pc', 'net');
         case 'patch_window': case 'patch_window_programs': case 'patch_window_run': return T('', 'Patch window: ' + a.replace('patch_window', 'run').replace(/_/g, ' '), dev, 'admin', 'zap');
         case 'self_updates': case 'self_fixes': case 'self_threats': case 'self_upkeep': return T('', 'Self management · ' + a.slice(5) + ': ' + det, dev, 'admin', a === 'self_threats' ? 'shield' : 'zap', /fail|could not|Could not/.test(det) ? 'bad' : 'ok');
+        case 'self_usb': case 'self_apps': return T('', det + ' on', dev, 'pc', 'shield', /^Could not/.test(det) ? 'bad' : 'ok');
+        case 'usb_unlock': return T('', 'Allowed all USB drives until ' + new Date(det).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' on', dev, 'admin', 'shield');
+        case 'usb_lock': return T('', 'Ended the USB unlock on', dev, 'admin', 'shield');
+        case 'usb_drive_approved': return T('', 'Approved the USB drive ' + det + ', from', dev, 'admin', 'shield');
+        case 'usb_drive_removed': return T('', 'No longer approves the USB drive ' + det + ', from', dev, 'admin', 'shield');
         case 'auto_fix': return T('', 'Automatic fix: ' + det, dev, 'admin', 'zap');
         case 'plan_created': case 'plan_changed': case 'plan_deleted': return T('', 'Plan ' + a.slice(5) + ': ' + det, dev, 'admin', 'layers');
         case 'device_plan': return T('', 'Changed the plan of', dev, 'admin', 'layers');
