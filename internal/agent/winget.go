@@ -48,8 +48,28 @@ func cleanWingetOutput(out string) []string {
 // It locates the dashed separator, takes the header line above it and slices
 // each following row at the header's column positions. It returns nil when no
 // table is found (for example "No installed package found matching input criteria").
+// winget prints a second table for packages that are only upgraded when named; those rows count too.
 func parseWingetUpgrade(out string) []WingetPkg {
 	lines := cleanWingetOutput(out)
+	var pkgs []WingetPkg
+	from := 0
+	for i := 1; i <= len(lines); i++ {
+		if i < len(lines) && !reDashes.MatchString(strings.TrimSpace(lines[i])) {
+			continue
+		}
+		if from > 0 { // the previous table ends before this one's header
+			end := i - 1
+			if i == len(lines) {
+				end = i
+			}
+			pkgs = append(pkgs, parseWingetTable(lines[from-1:end])...)
+		}
+		from = i
+	}
+	return pkgs
+}
+
+func parseWingetTable(lines []string) []WingetPkg {
 	sep := -1
 	for i, ln := range lines {
 		if reDashes.MatchString(strings.TrimSpace(ln)) && i > 0 {
@@ -60,7 +80,7 @@ func parseWingetUpgrade(out string) []WingetPkg {
 	if sep < 1 {
 		return nil
 	}
-	header := lines[sep-1]
+	header := []rune(lines[sep-1]) // columns are counted in characters: "…" and accents take several bytes
 	var starts []int
 	inWord := false
 	for i, r := range header {
@@ -74,7 +94,7 @@ func parseWingetUpgrade(out string) []WingetPkg {
 	if len(starts) < 4 {
 		return nil
 	}
-	cut := func(row string, col int) string {
+	cut := func(row []rune, col int) string {
 		if starts[col] >= len(row) {
 			return ""
 		}
@@ -82,11 +102,12 @@ func parseWingetUpgrade(out string) []WingetPkg {
 		if col+1 < len(starts) && starts[col+1] < end {
 			end = starts[col+1]
 		}
-		return strings.TrimSpace(row[starts[col]:end])
+		return strings.TrimSpace(string(row[starts[col]:end]))
 	}
 	var pkgs []WingetPkg
-	for _, row := range lines[sep+1:] {
-		if strings.TrimSpace(row) == "" {
+	for _, ln := range lines[sep+1:] {
+		row := []rune(ln)
+		if strings.TrimSpace(ln) == "" {
 			break
 		}
 		if len(row) <= starts[1] { // summary line like "2 upgrades available."

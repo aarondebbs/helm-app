@@ -58,6 +58,7 @@ type Server struct {
 	audit     *auditLog
 	tunnels   *tunnelMgr
 	tasks     *taskBook
+	fixes     fixBook
 	log       *log.Logger
 	handler   http.Handler
 	alarm     alarmState
@@ -247,6 +248,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/security/accept", s.authed(s.handleAcceptRisk, true))
 	mux.HandleFunc("POST /api/security/unaccept", s.authed(s.handleUnacceptRisk, true))
 	mux.HandleFunc("POST /api/devices/{id}/update-software", s.authed(s.handleUpdateSoftware, true))
+	mux.HandleFunc("GET /api/devices/{id}/fixes", s.authed(s.handleFixesGet, false))
+	mux.HandleFunc("POST /api/devices/{id}/fixes", s.authed(s.handleFixesRun, true))
 	mux.HandleFunc("GET /api/plans", s.authed(s.handlePlans, false))
 	mux.HandleFunc("POST /api/plans", s.authed(s.handlePlanCreate, true))
 	mux.HandleFunc("PUT /api/plans/{id}", s.authed(s.handlePlanUpdate, true))

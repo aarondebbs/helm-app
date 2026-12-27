@@ -86,7 +86,7 @@ function suggestedFixes(dev, id) {
   const sec = dev.security, st = dev.stats;
   if (dev.approved && !dev.online) out.push({ tone: 'bad', title: 'Offline since ' + (dev.lastSeen ? fmtAgo(dev.lastSeen) : 'it was enrolled'), why: (dev.away && dev.away.now ? dev.away.now + ' ' : 'Check that the PC is switched on and connected to the network. ') + 'Commands run as soon as it reconnects.', acts: [] });
   if (sec && sec.exploited) out.push({ tone: 'bad', title: plural(sec.exploited, 'finding') + ' being actively exploited', why: 'Attackers are using these right now. Update or remove the affected programs first.', acts: [go('Review findings', 'security')] });
-  else if (sec && sec.hasData && sec.counts && (sec.counts.critical || 0) + (sec.counts.high || 0)) out.push({ tone: 'warn', title: plural(sec.counts.critical + sec.counts.high, 'serious finding'), why: 'Most are fixed by updating the program. One-click fixes are on the Security page.', acts: [go('Review findings', 'security')] });
+  else if (sec && sec.hasData && sec.counts && (sec.counts.critical || 0) + (sec.counts.high || 0)) out.push({ tone: 'warn', title: plural(sec.counts.critical + sec.counts.high, 'serious finding'), why: 'Most are fixed by updating the program. Helm can apply the recommended fixes for you.', acts: [go('Fix them', 'security')] });
   if (sec && !sec.hasData && dev.online) out.push({ tone: 'info', title: 'Not scanned yet', why: 'A scan checks software, settings, open ports and updates.', acts: [actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }, 'small primary')] });
   if (st && st.disks) for (const d of st.disks) { const pct = d.total ? d.free / d.total * 100 : 100; if (pct < 15) out.push({ tone: pct < 7 ? 'bad' : 'warn', title: (d.name || 'A drive') + ' has ' + fmtBytes(d.free) + ' free (' + Math.round(pct) + '%)', why: 'Under 15% free slows Windows and can stop updates. Clear temporary files or remove programs.', acts: [go('Open tools', 'tools'), go('Software', 'software')] }); }
   if (st && st.memTotal && st.memUsed / st.memTotal > .9) out.push({ tone: 'warn', title: 'Memory is ' + Math.round(st.memUsed / st.memTotal * 100) + '% used', why: 'Close the programs using the most memory, or restart the PC.', acts: [go('See processes', 'processes')] });
@@ -719,10 +719,22 @@ async function tabSecurity(body, dev, id) {
   const host = h('div', null, h('span', { class: 'spinner' }));
   body.append(host);
   const f = { sev: 'all', kind: 'all' };
-  let v = null, cve = null, last = '';
-  const startScan = actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Scan started', 'ok'); load(); }, 'primary');
+  let v = null, last = '', plan = null;
+  const open = new Set(), runBox = h('div', null);
+  const fixing = () => plan && plan.run && plan.run.status !== 'done';
+  const apply = async steps => { plan.run = await startFixes(id, steps); last = ''; draw(); drawRun(); runBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  const applyAll = actionButton('Apply recommended fixes', async () => { plan = await fixesOf(id); const ids = await pickFixes(dev.name, plan); if (ids) await apply(ids); }, 'primary');
+  const applyOne = s => actionButton(s.label, async () => { if (await confirmStep(s, dev.name)) await apply([s.id]); }, s.safe ? 'small primary' : 'small');
+  let lastRun = '';
+  const drawRun = () => {
+    const r = plan && plan.run, sig = JSON.stringify([r, dev.online]); if (sig === lastRun) return; lastRun = sig;
+    const show = r && (r.status !== 'done' || Date.now() - new Date(r.finished) < 864e5);
+    clear(runBox).append(show ? h('div', { style: { marginBottom: '16px' } }, fixRunPanel(r, dev, async () => { if (await confirmDialog('Restart ' + dev.name + '? The person at the PC gets one minute to save their work.', 'Restart')) { await runCmd(id, 'power', { action: 'restart', delay: 60, message: 'Your administrator is restarting this PC to finish security fixes.' }, { wait: 30 }); toast('The PC restarts within a minute', 'ok'); } })) : '');
+  };
+  body.prepend(runBox);
+  const startScan = actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Scan started', 'ok'); load(); });
   const draw = () => {
-    const sig = JSON.stringify([v, f, dev.online]); if (sig === last) return; last = sig;
+    const sig = JSON.stringify([v, f, dev.online, fixing(), plan && plan.steps.length, plan && plan.allowed]); if (sig === last) return; last = sig;
     clear(host);
     if (!v || !v.hasData) {
       if (v && v.status === 'running') { host.append(h('div', { class: 'panel' }, emptyState('🛡️', 'Scanning…', 'Collecting software, settings, ports and updates. This page updates automatically.'))); return; }
@@ -741,35 +753,34 @@ async function tabSecurity(body, dev, id) {
         h('div', { style: { flex: 1, minWidth: '240px' } },
           h('h2', { style: { margin: 0 } }, serious ? plural(serious, 'serious problem') + ' found' : v.score >= 80 ? 'Looking healthy' : 'Some issues to review'),
           h('div', { class: 'muted', style: { margin: '4px 0 12px' } }, 'Last scan ' + fmtAgo(v.at) + ' · ' + plural(v.software.length, 'program') + ' checked (' + v.assessed + ' matched to vulnerability data)'),
-          h('div', { class: 'row' }, SEV_ORDER.map(k => h('div', { class: 'row tight' }, sevBadge(k), h('b', null, String(c[k])))), h('span', { style: { flex: 1 } }), dev.online && !running ? startScan : null)))),
+          h('div', { class: 'row' }, SEV_ORDER.map(k => h('div', { class: 'row tight' }, sevBadge(k), h('b', null, String(c[k])))), h('span', { style: { flex: 1 } }), dev.online && !running && !fixing() ? h('div', { class: 'row heroacts' }, startScan, plan && plan.allowed && plan.steps.length ? applyAll : null) : null)))),
       drawFindings());
   };
   const drawFindings = () => {
-    const list = v.findings.filter(x => (f.sev === 'all' || x.severity === f.sev) && (f.kind === 'all' || x.kind === f.kind));
+    const list = groupFindings(v.findings.filter(x => (f.sev === 'all' || x.severity === f.sev) && (f.kind === 'all' || x.kind === f.kind)));
+    const can = dev.online && plan && plan.allowed && !fixing();
     const pill = (key, val, label) => h('button', { class: 'pill' + (f[key] === val ? ' on' : ''), onclick: () => { f[key] = val; last = ''; draw(); } }, label);
     const cfg = v.checks || [], ports = (v.ports || []).filter(p => p.address && !/^(127\.|::1)/.test(p.address));
     return h('div', { style: { marginTop: '16px' } },
       h('div', { class: 'toolbar' }, h('div', { class: 'pills' }, pill('sev', 'all', 'All'), SEV_ORDER.map(s => pill('sev', s, cap(s)))),
         h('div', { class: 'pills' }, [['all', 'Everything'], ['cve', 'Vulnerable software'], ['patch', 'Patches'], ['config', 'Configuration'], ['port', 'Open ports']].map(([k, l]) => pill('kind', k, l)))),
-      h('div', { class: 'panel flush' }, list.length ? list.map(x => h('div', { class: 'finding' }, h('div', null, sevBadge(x.severity)),
-        h('div', null, h('div', { class: 'ft' }, x.title, x.cve ? h('a', { href: 'https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(x.cve), target: '_blank', rel: 'noopener noreferrer', style: { marginLeft: '8px', fontWeight: 400 } }, 'NVD ↗') : null,
-          x.score ? h('span', { class: 'muted', style: { fontWeight: 400 } }, '  CVSS ' + x.score.toFixed(1)) : null, x.exploited ? h('span', { class: 'badge kev', style: { marginLeft: '8px' } }, 'actively exploited') : null),
-          x.detail ? h('div', { class: 'fd' }, x.detail) : null, x.fix ? h('div', { class: 'ff' }, '→ ' + x.fix) : null), h('div')))
+      h('div', { class: 'panel flush' }, list.length ? list.map(x => h('div', { class: 'finding' }, h('div', null, x.severity === 'info' ? null : sevBadge(x.severity)), findingText(x, open),
+        h('div', { class: 'acts' }, can && x.step && !x.accepted ? applyOne(x.step) : null)))
         : emptyState('✅', 'Nothing to show', v.findings.length ? 'No findings match these filters.' : 'No problems were found on this PC.')),
       h('p', { class: 'muted small-text' }, 'Vulnerability matches are potential: Helm compares installed versions to published affected ranges and cannot see vendor backports.'),
       h('details', { class: 'panel flush fold', style: { marginTop: '16px' } }, h('summary', null, `Configuration audit (${cfg.filter(x => x.status === 'pass').length} of ${cfg.filter(x => x.status !== 'na').length} passed)`),
         table(['Check', 'Category', 'Result', 'Detail'].map(x => ({ label: x })), cfg.map(x => h('tr', null, h('td', null, x.title), h('td', { class: 'muted' }, x.category), h('td', null, h('span', { class: 'badge ' + x.status }, x.status === 'na' ? 'n/a' : x.status)), h('td', { class: 'muted wrap' }, x.detail || ''))), { empty: 'No configuration data' })),
       h('details', { class: 'panel flush fold', style: { marginTop: '16px' } }, h('summary', null, `Network-facing ports (${ports.length})`),
-        table(['Port', 'Address', 'Process', 'Note'].map(x => ({ label: x })), ports.map(p => h('tr', null, h('td', { class: 'mono' }, p.port + '/' + (p.proto || 'tcp')), h('td', { class: 'mono' }, p.address), h('td', null, p.process || '–'), h('td', { class: 'muted' }, riskNote(p.port)))), { empty: 'No ports are listening beyond this PC.' })));
+        table(['Port', 'Address', 'Process', 'Note'].map(x => ({ label: x })), ports.map(p => h('tr', null, h('td', { class: 'mono' }, p.port + '/' + (p.proto || 'tcp')), h('td', { class: 'mono' }, p.address), h('td', null, p.process || '–'), h('td', { class: 'muted' }, p.blocked ? h('span', { class: 'row tight' }, h('span', { class: 'badge ok' }, 'blocked by Helm'), dev.online ? actionButton('Unblock', async () => { if (!(await confirmDialog('Let other computers reach port ' + p.port + ' on ' + dev.name + ' again?', 'Unblock'))) return; await runCmd(id, 'port.block', { port: p.port, on: false }, { wait: 90 }); await api('POST', `/api/devices/${id}/scan`, {}); toast('Port ' + p.port + ' is open again', 'ok'); load(); }, 'small') : null) : riskNote(p.port)))), { empty: 'No ports are listening beyond this PC.' })));
   };
   const riskNote = port => ({ 21: 'FTP: unencrypted', 23: 'Telnet: unencrypted', 135: 'RPC', 139: 'NetBIOS', 445: 'SMB file sharing', 1433: 'SQL Server', 3306: 'MySQL', 3389: 'Remote Desktop', 5432: 'PostgreSQL', 5900: 'VNC', 5985: 'WinRM', 6379: 'Redis', 27017: 'MongoDB' })[port] || '';
   const load = async () => {
     try {
-      [v, cve] = await Promise.all([api('GET', `/api/devices/${id}/scan`), api('GET', '/api/settings').then(s => s.cve).catch(() => null)]);
-      if (my === routeToken) draw();
+      [v, plan] = await Promise.all([api('GET', `/api/devices/${id}/scan`), fixesOf(id)]);
+      if (my === routeToken) { draw(); drawRun(); }
     } catch (e) { clear(host).append('Could not load: ' + e.message); }
   };
-  load(); every(4000, () => { if (!v || v.status === 'running' || v.pending) load(); });
+  load(); every(3000, () => { if (!v || v.status === 'running' || v.pending || fixing()) load(); });
 }
 
 // ---------- software ----------

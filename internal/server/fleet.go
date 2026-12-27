@@ -64,8 +64,10 @@ func (s *Server) handleDeviceHistory(w http.ResponseWriter, r *http.Request, ses
 type fleetFinding struct {
 	Finding
 	Devices []struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Online bool   `json:"online"`
+		Step   *Step  `json:"step,omitempty"` // what can be done differs per PC: another system, another version
 	} `json:"devices"`
 }
 
@@ -109,9 +111,11 @@ func (s *Server) handleFleetSecurity(w http.ResponseWriter, r *http.Request, ses
 				ff.NoFix = false // only "no update published" when that is true on every affected PC
 			}
 			ff.Devices = append(ff.Devices, struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
-			}{d.ID, d.Name})
+				ID     string `json:"id"`
+				Name   string `json:"name"`
+				Online bool   `json:"online"`
+				Step   *Step  `json:"step,omitempty"`
+			}{d.ID, d.Name, online[d.ID] != nil && d.has("rmm"), f.Step})
 		}
 	}
 	list := make([]*fleetFinding, 0, len(order))

@@ -522,6 +522,7 @@ func (s *Server) handleDeleteDevice(w http.ResponseWriter, r *http.Request, sess
 	s.hist.drop(id)
 	s.db.update(func(x *dbData) {
 		delete(x.Scans, id)
+		delete(x.FixRuns, id)
 		delete(x.Maint, id)
 		delete(x.Away, id)
 	})

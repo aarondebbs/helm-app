@@ -382,7 +382,7 @@ func (a *Agent) selfFixes(ctx context.Context, p proto.SelfPolicy) {
 	goos := helloOS()
 	done := 0
 	for _, c := range res.Checks {
-		if c.Status != "fail" || !proto.FixOn(goos, c.ID) || (len(p.FixIDs) > 0 && !inList(p.FixIDs, c.ID)) {
+		if c.Status != "fail" || !proto.AutoFixOn(goos, c.ID) || (len(p.FixIDs) > 0 && !inList(p.FixIDs, c.ID)) {
 			continue
 		}
 		if time.Since(st.FixTried[c.ID]) < selfFixRetry {

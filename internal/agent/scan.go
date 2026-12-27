@@ -46,6 +46,10 @@ ConvertTo-Json -InputObject @($list | Sort-Object name) -Compress -Depth 3
 
 const scriptScanPorts = `# helm:scanports
 $ErrorActionPreference='SilentlyContinue'
+$blocked = @{}
+if (@(Get-NetFirewallProfile | Where-Object { -not $_.Enabled }).Count -eq 0) {
+  foreach ($r in (Get-NetFirewallRule -Name 'Helm-Block-*' | Where-Object { "$($_.Enabled)" -eq 'True' })) { $blocked[($r.Name -replace '^Helm-Block-','')] = $true }
+}
 $procs = @{}
 foreach ($p in (Get-Process)) { $procs[[int]$p.Id] = $p.ProcessName }
 $seen = @{}
@@ -54,7 +58,7 @@ foreach ($c in (Get-NetTCPConnection -State Listen)) {
   $id = "$($c.LocalAddress):$($c.LocalPort)"
   if ($seen.ContainsKey($id)) { continue }
   $seen[$id] = $true
-  [void]$out.Add([pscustomobject]@{ proto='tcp'; address="$($c.LocalAddress)"; port=[int]$c.LocalPort; pid=[int]$c.OwningProcess; process="$($procs[[int]$c.OwningProcess])" })
+  [void]$out.Add([pscustomobject]@{ proto='tcp'; address="$($c.LocalAddress)"; port=[int]$c.LocalPort; pid=[int]$c.OwningProcess; process="$($procs[[int]$c.OwningProcess])"; blocked=[bool]$blocked["$($c.LocalPort)"] })
 }
 ConvertTo-Json -InputObject @($out | Sort-Object port) -Compress -Depth 3
 `

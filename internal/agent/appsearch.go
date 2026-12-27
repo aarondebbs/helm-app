@@ -46,7 +46,7 @@ func parseWingetSearch(out string) []AppHit {
 	if sep < 1 {
 		return nil
 	}
-	header := lines[sep-1]
+	header := []rune(lines[sep-1]) // columns are counted in characters: "…" and accents take several bytes
 	type col struct {
 		name  string
 		start int
@@ -66,7 +66,7 @@ func parseWingetSearch(out string) []AppHit {
 		if i+1 < len(cols) {
 			end = cols[i+1].start
 		}
-		cols[i].name = strings.ToLower(strings.TrimSpace(header[cols[i].start:end]))
+		cols[i].name = strings.ToLower(strings.TrimSpace(string(header[cols[i].start:end])))
 	}
 	idx := func(n string) int {
 		for i, c := range cols {
@@ -80,7 +80,7 @@ func parseWingetSearch(out string) []AppHit {
 	if iName < 0 || iID < 0 {
 		return nil
 	}
-	cut := func(row string, k int) string {
+	cut := func(row []rune, k int) string {
 		if k < 0 || cols[k].start >= len(row) {
 			return ""
 		}
@@ -88,11 +88,12 @@ func parseWingetSearch(out string) []AppHit {
 		if k+1 < len(cols) && cols[k+1].start < end {
 			end = cols[k+1].start
 		}
-		return strings.TrimSpace(row[cols[k].start:end])
+		return strings.TrimSpace(string(row[cols[k].start:end]))
 	}
 	var hits []AppHit
-	for _, row := range lines[sep+1:] {
-		if strings.TrimSpace(row) == "" || len(row) <= cols[iID].start {
+	for _, ln := range lines[sep+1:] {
+		row := []rune(ln)
+		if strings.TrimSpace(ln) == "" || len(row) <= cols[iID].start {
 			break
 		}
 		h := AppHit{Name: cut(row, iName), ID: cut(row, iID), Version: cut(row, iVer), Source: cut(row, iSrc)}

@@ -72,14 +72,14 @@ func TestCVEEngineMatching(t *testing.T) {
 	if pending || vendor != "7-zip" || product != "7-zip" {
 		t.Fatalf("alias resolve failed: %q %q pending=%v", vendor, product, pending)
 	}
-	if _, cached := e.matchCVEs(vendor, product, ver); cached {
+	if _, cached := e.matchCVEs(vendor, product, ver, ""); cached {
 		t.Fatal("first call should be uncached")
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	var recs []CVERec
 	for time.Now().Before(deadline) {
 		var cached bool
-		if recs, cached = e.matchCVEs(vendor, product, ver); cached {
+		if recs, cached = e.matchCVEs(vendor, product, ver, ""); cached {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -87,10 +87,10 @@ func TestCVEEngineMatching(t *testing.T) {
 	if len(recs) != 1 || recs[0].ID != "CVE-2023-0001" || !recs[0].KEV || recs[0].Sev != "critical" {
 		t.Fatalf("22.01 should match only CVE-2023-0001 (KEV): %+v", recs)
 	}
-	if r2, _ := e.matchCVEs(vendor, product, "24.2"); len(r2) != 1 || r2[0].ID != "CVE-2024-0002" {
+	if r2, _ := e.matchCVEs(vendor, product, "24.2", ""); len(r2) != 1 || r2[0].ID != "CVE-2024-0002" {
 		t.Fatalf("24.2 should match only CVE-2024-0002: %+v", r2)
 	}
-	if r3, _ := e.matchCVEs(vendor, product, "24.9"); len(r3) != 0 {
+	if r3, _ := e.matchCVEs(vendor, product, "24.9", ""); len(r3) != 0 {
 		t.Fatalf("24.9 is fixed: %+v", r3)
 	}
 	if hits != 1 {
@@ -108,7 +108,7 @@ func TestCVEFailureBackoff(t *testing.T) {
 	e.start()
 	defer e.close()
 	for i := 0; i < 20; i++ {
-		e.matchCVEs("7-zip", "7-zip", "1.0")
+		e.matchCVEs("7-zip", "7-zip", "1.0", "")
 		time.Sleep(15 * time.Millisecond)
 	}
 	if n := hits.Load(); n > 2 {
