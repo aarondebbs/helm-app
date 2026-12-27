@@ -140,6 +140,15 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] A token with a logo and colour: the chat window page on the PC shows the logo and colour.
 
 
+## Disk encryption
+
+- [ ] On a Windows Pro PC with a TPM: press *Turn on BitLocker*. The card says "Starts after a restart" and shows a key ID.
+- [ ] Restart. The card changes to "Encrypting" and then "Encrypted". `manage-bde -protectors -get C:` at the PC lists the same key ID.
+- [ ] Run `manage-bde -forcerecovery C:` and restart. The blue screen shows the key ID from the card, and the key from *Show key* opens the PC.
+- [ ] Within ten minutes of coming back online the PC has a new key, and the old one is listed under *older keys*.
+- [ ] A PC that was already encrypted shows a stored key without anyone doing anything.
+- [ ] On a Mac: press *Turn on FileVault*, sign out, type the password. After signing in the card shows a stored key.
+
 ## Modules and plans
 
 - Connect a PC: create the installer, run it, the console opens the onboarding by itself within a few seconds. A second PC with the same installer is refused.

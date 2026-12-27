@@ -305,7 +305,7 @@ sudo tailscale funnel --bg 8787</code></pre>
 
 # ---------------------------------------------------------------- docs
 def sec(i, t, body): return f'<section id="{i}"><h2>{t}</h2>{body}</section>\n'
-toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('fixes','Fixing security findings'),('security','Security')]
+toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('fixes','Fixing security findings'),('encryption','Disk encryption'),('security','Security')]
 docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm Cloud. The full text is in the <a href="' + REPO + '#readme">README</a>.')
 docs += '<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in toc) + '</ul></nav><div class="prose">\n'
 docs += sec('overview', 'How it fits together', '''<p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
@@ -346,10 +346,15 @@ docs += sec('alerts', 'Alerts', '''<p>Alerts arrive as phone notifications, by e
 <p><b>Watched devices</b>, on the same page, are routers, printers, cameras and NAS boxes that one of your PCs checks: whether it answers, whether a port is open or whether a web page loads. Choose a PC that is always on.</p>
 <p>The page of an offline PC says what is known about the reason, and the PC adds what went wrong when it is back.</p>''')
 docs += sec('fixes', 'Fixing security findings', '''<p>Open a PC, choose <b>Findings</b> and press <b>Apply recommended fixes</b>. Helm Cloud lists what it can do: update programs with known vulnerabilities, install missing updates and correct risky settings. These are ticked for you.</p>
-<p>Steps that change how the PC works, such as removing a program, blocking a port or restarting, are listed apart and wait for your tick. What needs a person at the PC, such as BitLocker, is listed as well.</p>
+<p>Steps that change how the PC works, such as removing a program, blocking a port or restarting, are listed apart and wait for your tick. What needs a person at the PC, such as Secure Boot, is listed as well.</p>
 <p>The work goes on when you close the page. At the end the PC is scanned again, so <b>Done</b> means the finding is gone. If something needs a restart or has no update, the line says so.</p>
 <p>The same button on the <b>Security</b> page applies the recommended steps on several PCs at once.</p>
 ''' + dshot('fixes.png', 'Apply fixes on a PC: recommended steps are ticked, the others wait for a decision.', 'Choose the fixes for a PC. Nothing disruptive is ticked for you.') + '''''')
+docs += sec('encryption', 'Disk encryption', '''<p>Open a PC, choose <b>Findings</b> and press <b>Turn on BitLocker</b>, or <b>Turn on FileVault</b> on a Mac. To do it for every PC on a plan, switch on <b>Encrypt the system drive</b> in that plan. Plans never encrypt a server.</p>
+<p>On Windows, Helm Cloud stores the recovery key on your server first and only then turns encryption on. It starts after the next restart. On a Mac, the person confirms it with their own password at the next sign-out or sign-in. Windows PCs that are already encrypted send their key by themselves.</p>
+<p>When someone is locked out, press <b>Show key</b>, compare the key ID with the one on their screen and read out the digits. It works while the PC is offline, asks for a fresh authenticator code or passkey, and is written to the activity log. A BitLocker key that was looked at is replaced once the PC is back online.</p>
+<p>The keys are stored encrypted and are part of every backup, so keep downloaded backups safe.</p>
+''')
 docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs authenticate with a per-device secret that the server stores hashed.</li>
 <li>Passwords are at least 12 characters. Sign-in uses an authenticator code with replay protection, lockouts, and sessions that end after 30 minutes idle or 12 hours.</li>
 <li>Everything an agent reports is treated as untrusted text by the console.</li>

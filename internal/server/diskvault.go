@@ -36,8 +36,8 @@ type StoredKey struct {
 	Kind     string    `json:"kind"`
 	Sealed   string    `json:"sealed"`
 	Stored   time.Time `json:"stored"`
-	Gone     time.Time `json:"gone,omitempty"` // it no longer opens the disk since then
-	Viewed   time.Time `json:"viewed,omitempty"`
+	Gone     time.Time `json:"gone,omitzero"` // it no longer opens the disk since then
+	Viewed   time.Time `json:"viewed,omitzero"`
 	ViewedBy string    `json:"viewedBy,omitempty"`
 	Typed    bool      `json:"typed,omitempty"`   // typed into the console instead of sent by the PC
 	Checked  bool      `json:"checked,omitempty"` // a typed key that the PC confirmed

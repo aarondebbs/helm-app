@@ -829,7 +829,7 @@ html[data-motion="off"] .stbar { animation: none; }
 .diskbox { margin-bottom: 16px; }
 .diskcard .phead { margin: 0; flex-wrap: wrap; } .diskcard h3 { display: flex; align-items: center; margin: 0; } .diskcard + .diskcard { margin-top: 12px; }
 .keyrows { margin-top: 12px; }
-.keyrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); } .keyrow .badge { margin-left: 8px; }
+.keyrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); } .keyrow .badge { margin-left: 8px; } .keyrow button { white-space: nowrap; flex: none; }
 .diskkey { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .diskkey span { padding: 10px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--hover); text-align: center; font: 600 1.15rem/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .04em; }
 @media (max-width: 480px) { .diskkey { grid-template-columns: repeat(2, 1fr); } }

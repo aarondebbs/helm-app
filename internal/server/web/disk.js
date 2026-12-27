@@ -79,7 +79,7 @@ function diskCard(v, reload) {
   }
   if (mayAct() && v.online) acts.push(actionButton('Check now', async () => { await api('POST', '/api/devices/' + v.id + '/disk/check', {}); await sleep(3500); reload(); }, 'ghost'));
   return h('div', { class: 'panel diskcard ' + tone },
-    h('div', { class: 'phead' }, h('div', null, h('h3', null, tone === 'run' ? h('span', { class: 'spinner' }) : null, 'Disk encryption: ' + title), h('div', { class: 'sub' }, text)), acts.length ? h('div', { class: 'row' }, acts) : null),
+    h('div', { class: 'phead' }, h('div', null, h('h3', null, d.state === 'encrypting' ? h('span', { class: 'spinner' }) : null, 'Disk encryption: ' + title), h('div', { class: 'sub' }, text)), acts.length ? h('div', { class: 'row' }, acts) : null),
     v.byPlan && d.state === 'off' ? h('p', { class: 'muted small-text', style: { margin: 0 } }, v.server ? 'The plan asks for encryption, but plans never encrypt a server. Use the button if you want it here.' : d.failed ? 'The plan does not try again on its own after a failed test.' : 'The plan of this PC turns encryption on by itself.') : null,
     v.keys.length ? h('div', { class: 'keyrows' }, keyList(v, v.keys)) : null);
 }

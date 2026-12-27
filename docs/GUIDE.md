@@ -75,7 +75,8 @@ the same page when a device is lost or sold.
 Routine actions (installing updates, one-click fixes, restarts, service and process control, approving a PC, settings,
 patch window) never ask for the code. Critical ones do, then stay unlocked for 30 minutes: running commands and
 scripts, the terminal, the remote screen, file transfer and deleting, RDP tunnels, removing a PC or the agent,
-backups, updating this server, and the sign-in and account settings.
+backups, updating this server, turning on disk encryption, and the sign-in and account settings. Showing a disk recovery
+key asks again when your last code is more than five minutes old.
 
 ## Backups and health
 
@@ -191,7 +192,7 @@ The same button on the Security page does the safe steps on several PCs at once.
   Windows Update, PowerShell 2.0; Gatekeeper and update checks on a Mac; automatic updates, time sync and ASLR on Linux).
 * **Your decision**, never ticked for you: replace an old Python with the current one, remove a program that gets no more
   updates, block a port in Windows Firewall, turn off Remote Desktop or automatic sign-in, turn on LSA protection, restart the PC.
-* **By hand**: BitLocker, Secure Boot, SSH settings and similar, where a remote change could lock you out or lose data.
+* **By hand**: Secure Boot, SSH settings and similar, where a remote change could lock you out or lose data.
 
 The work goes on when you close the page. At the end Helm scans the PC again, and only then calls a step done:
 
@@ -209,6 +210,39 @@ RDP tunnel, still reach a blocked port.
 The console only sends the name of a step. The server checks it against the PC's current findings, and the agent maps it to
 a fixed command and refuses anything else. Automatic fixes in a plan and Self management use a shorter list, without password
 rules, automatic sign-in, LSA protection, PowerShell 2.0, Windows Update settings and ASLR: those always wait for your click.
+
+## Disk encryption and recovery keys
+
+The **Disk encryption** card on a PC's Findings page shows whether the system drive is encrypted, turns encryption on, and holds
+the recovery key. *Security → Disk encryption* shows every PC at a glance.
+
+**Turning it on**
+
+* **One PC:** press *Turn on BitLocker* or *Turn on FileVault* on its card.
+* **By plan:** switch on *Encrypt the system drive* under *PC and agent* in the plan. It is off in every plan until you change
+  it. A plan never encrypts a server; use the button if you want that.
+
+| System | What happens |
+|---|---|
+| Windows Pro, Enterprise, Education, Server | Helm makes a recovery key and stores it on your server. Only then does it turn BitLocker on. Windows tests the TPM chip at the next restart and encrypts the drive while the PC is in use. If the key cannot be stored, nothing is encrypted. Windows Server needs the BitLocker feature installed first. |
+| Windows Home | Has no BitLocker. If the PC supports *Device encryption*, turn it on at the PC. Helm then collects the key. |
+| Mac | macOS asks the person at the Mac for their password at the next sign-out or sign-in, and FileVault starts. The key waits in a file that only the system can read until your server has it. If macOS refuses, give the agent Full Disk Access (see the macOS page). |
+| Linux | Can only be encrypted while it is being installed, so Helm shows the state. |
+
+Only the system drive is encrypted. Other drives are left alone.
+
+**PCs that are already encrypted:** Windows PCs send their recovery key by themselves. macOS never shows the key again, so press
+*Enter key* on the Mac's card and type it. The Mac checks it first.
+
+**When a client is locked out:** open the PC in Helm, or *Security → Disk encryption*, and press *Show key*. Compare the key ID
+with the one on the blue screen, then read out the digits. This works while the PC is offline. Only administrators can see a
+key, and every viewing is in the activity log. Once the PC is back online, Helm replaces a BitLocker key that was looked at by
+a new one. Replaced keys stay on the card under *older keys*, for old copies of the drive.
+
+**Where the keys are:** encrypted (AES-256) in `diskkeys.json` in the data folder, with the key to that file in
+`diskkeys.secret` next to it. Every backup contains both, so treat a downloaded backup like the keys themselves; backup copies
+are encrypted with your passphrase. Restoring a backup adds its keys and never removes newer ones. Keys of a PC that you remove
+from Helm are kept under *Removed PCs* until you delete them.
 
 ## Accepting risks
 

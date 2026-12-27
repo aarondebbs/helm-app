@@ -124,7 +124,7 @@ func TestKeysOfEncryptedPCsAreCollectedAndReplaced(t *testing.T) {
 		t.Fatalf("rotate: %+v", j)
 	}
 	n := e.disk(id, func(d diskInfo) bool { return len(d.Keys) == 2 })
-	if n.Keys[0].ID == d.Keys[0].ID || n.Keys[1].ID != d.Keys[0].ID || n.Keys[1].Gone == "" {
+	if n.Keys[0].ID == d.Keys[0].ID || n.Keys[1].ID != d.Keys[0].ID || n.Keys[0].Gone != "" || n.Keys[1].Gone == "" {
 		t.Errorf("the new key comes first and the old one is kept as out of date: %+v", n.Keys)
 	}
 }
