@@ -1,6 +1,10 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.0.6', date: '2026-12-27', title: 'Remote screen on Macs', fixed: [
+    'Remote screen is back in the side menu of a Mac\u2019s page. It was hidden there by mistake.',
+    'Dropping a file on a Mac\u2019s remote screen saves it in the folder you choose.',
+  ] },
   { v: '2.0.5', date: '2026-12-27', title: 'Faster remote screen', better: [
     'The remote screen is much smoother on slow and long connections, for Windows PCs and Macs, in the browser and in Helm Viewer. One large picture no longer drops it to a few pictures a second.',
     'Scrolling sends only the new lines instead of the whole window, and typing sends only the letters.',

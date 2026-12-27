@@ -665,13 +665,14 @@ function tabScreen(body, dev, id) {
     if (!live || vo.checked) { toast('Connect and turn off view-only to send files', 'bad'); return; }
     const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
     if (f.size > 512 * 1048576) { toast('That file is larger than 512 MB', 'bad'); return; }
-    const dir = h('input', { type: 'text', value: sessionStorage.getItem('helm.dropdir') || (isLinux(dev) ? '/tmp' : 'C:\\Users\\Public\\Desktop'), style: { width: '100%' } });
+    const dropKey = 'helm.dropdir.' + osKey(dev); // a Windows folder means nothing on a Mac
+    const dir = h('input', { type: 'text', value: sessionStorage.getItem(dropKey) || (osKey(dev) === 'darwin' ? '/Users/Shared' : isLinux(dev) ? '/tmp' : 'C:\\Users\\Public\\Desktop'), style: { width: '100%' } });
     const ok = await modal('Send file to ' + dev.name, h('div', { class: 'stack' }, h('p', null, f.name + ' (' + Math.ceil(f.size / 1024).toLocaleString() + ' KB)'), h('label', { class: 'field' }, h('span', null, 'Save in this folder on the PC'), dir)), [{ label: 'Cancel', value: false }, { label: 'Send file', value: true }]);
     if (!ok) return;
     try {
       await ensureStepUp();
-      const folder = dir.value.trim().replace(/[\\/]+$/, ''); sessionStorage.setItem('helm.dropdir', folder);
-      const target = folder + '\\' + f.name;
+      const folder = dir.value.trim().replace(/[\\/]+$/, ''); sessionStorage.setItem(dropKey, folder);
+      const target = folder + (isLinux(dev) ? '/' : '\\') + f.name;
       let res = await fetch(`/api/devices/${id}/upload?path=${encodeURIComponent(target)}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': S.csrf }, body: f });
       if (res.status === 409 && await confirmDialog(target + ' already exists. Overwrite?', 'Overwrite', true)) res = await fetch(`/api/devices/${id}/upload?path=${encodeURIComponent(target)}&overwrite=1`, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': S.csrf }, body: f });
       if (!res.ok) { let m = res.statusText; try { m = (await res.json()).error || m; } catch (x) { /* none */ } throw new Error(m); }

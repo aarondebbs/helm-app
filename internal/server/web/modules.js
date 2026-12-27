@@ -68,7 +68,7 @@ const SECTIONS = [
 function sectionsFor(dev) {
   if (!dev.approved || !dev.onboarded) return [['Set up', [['overview', 'Choose a plan']]]];
   const unix = isLinux(dev);
-  return SECTIONS.map(([g, need, items]) => [g, items.filter(([k]) => (!need || need.some(m => hasMod(dev, m))) && !(unix && k === 'screen')).map(([k, l]) => [k, unix && k === 'events' ? 'Logs' : l])]).filter(([, items]) => items.length);
+  return SECTIONS.map(([g, need, items]) => [g, items.filter(([k]) => (!need || need.some(m => hasMod(dev, m))) && !(k === 'screen' && osKey(dev) === 'linux')).map(([k, l]) => [k, unix && k === 'events' ? 'Logs' : l])]).filter(([, items]) => items.length);
 }
 
 // Terminal and remote screen run in a browser tab of their own, so the pane stays usable next to them.
