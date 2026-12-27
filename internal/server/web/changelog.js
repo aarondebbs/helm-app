@@ -1,22 +1,6 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
-  { v: '2.1.2', date: '2026-12-27', title: 'Security findings, fixed for you', new: [
-    'Apply recommended fixes: one button on a PC\u2019s Findings page updates vulnerable programs, installs missing updates and corrects risky settings. Afterwards Helm scans the PC again, so \u201cDone\u201d means the finding is gone.',
-    'The same button on the Security page does it for several PCs at once, and every finding Helm can fix has its own button.',
-    'More can be fixed: password length and lockout, Windows Update turned off, PowerShell 2.0, LSA protection, automatic sign-in, ASLR on Linux, and open ports, which Helm can block and unblock in Windows Firewall.',
-    'A Python that no longer gets updates can be replaced with the current one, and a program without updates can be removed. Both wait for your tick.',
-  ], better: [
-    'All vulnerabilities of one program are one row, because one update fixes them. Open the row to see each of them.',
-    'What can only be done at the PC, such as BitLocker, is marked \u201cBy hand\u201d.',
-  ], fixed: [
-    'AnyDesk was reported with every vulnerability it ever had, whatever version was installed, because Helm misread its version number.',
-    'Vulnerabilities that only concern another operating system are no longer reported. The vulnerability data is downloaded again once after this update.',
-    'Windows Server 2025 was reported as out of support, with the end date of Windows 11 24H2.',
-    'An update that failed on the PC was sometimes shown as successful. Now you see the reason.',
-    'Updating a program could pick another one with a similar name.',
-    'The Linux fix for automatic security updates now also turns them on when they were installed but switched off.',
-  ] },
   { v: '2.1.0', date: '2026-12-27', title: 'Nine new features', new: [
     'Passkeys: sign in and confirm sensitive changes with your fingerprint, face or device PIN. Add one in My account.',
     'Backup copies: every daily backup can also be stored on one of your PCs, in a synced folder or on a shared drive (NAS), encrypted with your own passphrase.',
