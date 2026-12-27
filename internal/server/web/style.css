@@ -248,6 +248,9 @@ pre.out { background: var(--term-bg); color: var(--term-fg); padding: 14px; bord
 .spinner { width: 14px; height: 14px; border: 2px solid var(--line2); border-top-color: var(--accent); border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .screenbox { background: var(--term-bg); border-radius: var(--radius-sm); overflow: hidden; display: flex; justify-content: center; }
+.viewerpart { display: grid; gap: 14px; justify-items: start; padding: clamp(18px, 4vw, 40px); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); max-width: 760px; }
+.viewerpart h3 { font-size: 1.35rem; }
+.asknow { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .screenbox canvas { max-width: 100%; height: auto; outline: none; cursor: crosshair; display: block; }
 .screenbox:fullscreen { align-items: center; } .screenbox:fullscreen canvas { max-height: 100vh; width: auto; }
 .finding { display: grid; grid-template-columns: 84px 1fr auto; gap: 14px; padding: 11px 18px; border-bottom: 1px solid var(--line); align-items: start; }

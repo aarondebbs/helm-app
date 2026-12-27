@@ -100,8 +100,9 @@ type Events struct {
 	Monitors func(list []Monitor, cur int)
 	Clip     func(text string, ok bool)
 	Stats    func(Stats)
-	Asking   func(now bool) // the person at the PC is being asked; now: ConnectNow may skip that
-	NeedCode func()         // ConnectNow has to be confirmed with a code in the console
+	Asking   func(now bool)   // the person at the PC is being asked; now: ConnectNow may skip that
+	Notice   func(msg string) // something to tell the operator, such as Ctrl+Alt+Del being forbidden on the PC
+	NeedCode func()           // ConnectNow has to be confirmed with a code in the console
 }
 
 // Session is one connected remote screen.
@@ -230,6 +231,11 @@ func (s *Session) Run() error {
 		case "perf":
 			s.perf.grab, s.perf.enc, s.perf.target, s.perf.win, s.perf.net = m.Grab, m.Enc, m.Target, m.Win, m.Net
 			s.perf.cap = m.Cap
+			s.tick() // also while nothing on the PC's screen moves
+		case "notice":
+			if s.ev.Notice != nil {
+				s.ev.Notice(m.Msg)
+			}
 		case "monitors":
 			if s.ev.Monitors != nil {
 				s.ev.Monitors(m.List, m.Cur)

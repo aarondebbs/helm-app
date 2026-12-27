@@ -178,7 +178,7 @@ function tabOverview(body, dev, id) {
         h('dt', null, 'Agent'), h('dd', null, hello.version || '–'),
         h('dt', null, 'Addresses'), h('dd', null, (hello.ips || []).join(', ') || '–'),
         h('dt', null, 'MAC'), h('dd', null, (hello.macs || []).join(', ') || '–'),
-        h('dt', null, 'Remote screen'), h('dd', null, { prompt_if_present: 'Asks first if someone is signed in', always_prompt: 'Always asks first', unattended: 'Unattended (no prompt)' }[hello.consentMode] || hello.consentMode || '–'),
+        h('dt', null, 'Remote screen'), h('dd', null, { prompt_if_present: 'Asks first if someone is using it', always_prompt: 'Always asks first', unattended: 'Unattended (no prompt)' }[hello.consentMode] || hello.consentMode || '–'),
         h('dt', null, 'Enrolled'), h('dd', null, fmtTime(dev.createdAt) + ' via "' + dev.via + '"'))),
       h('div', { class: 'panel stack' }, h('h3', null, 'Power'),
         dev.online ? [
@@ -677,6 +677,7 @@ function tabScreen(body, dev, id) {
         if (m.t === 'rtc') { if (rt) rt.handle(m); return; }
         if (m.t === 'screen') { if (rt && !looked) { looked = true; rt.start(); } canvas.width = m.w; canvas.height = m.h; live = true; status.className = 'notice'; status.textContent = 'Connected' + (viewOnly ? ' (view only)' : '') + '. Click the screen to send keyboard input.'; tune(); }
         else if (m.t === 'perf') { st.perf = m; }
+        else if (m.t === 'notice') { toast(m.msg, 'bad'); }
         else if (m.t === 'fr') { chain = chain.then(() => { st.frames++; if (st.acted) { const d = performance.now() - st.acted; st.resp = st.resp ? st.resp * .7 + d * .3 : d; st.acted = 0; } send({ t: 'ack', n: m.n }); }); }
         else if (m.t === 'monitors') { showMonitors(m); }
         else if (m.t === 'clip') { clipFromPC(m); }
@@ -747,7 +748,7 @@ function tabScreen(body, dev, id) {
   const where = h('select', { 'aria-label': 'Open the remote screen in' }, [['viewer', 'Helm Viewer'], ['browser', 'This browser']].map(([v, l]) => h('option', { value: v }, l)));
   where.addEventListener('change', () => { store.set('screenApp', where.value); mode(where.value, true); });
   const voRow = h('label', null, vo, ' View only');
-  const viewerPart = h('div', { class: 'viewerpart stack' }, vtitle, vtext, vbtns), webPart = h('div', { class: 'stack' }), webBar = h('span', { class: 'hidden' });
+  const viewerPart = h('div', { class: 'viewerpart' }, vtitle, vtext, vbtns), webPart = h('div', { class: 'stack' });
   function mode(m, go) {
     where.value = m;
     viewerPart.classList.toggle('hidden', m !== 'viewer'); webPart.classList.toggle('hidden', m === 'viewer');
@@ -764,8 +765,10 @@ function tabScreen(body, dev, id) {
       h('button', { class: 'small', onclick: () => send({ t: 'clipget' }) }, 'Get PC clipboard'), dropHint,
       h('button', { class: 'small', onclick: () => { if (box.requestFullscreen) box.requestFullscreen(); } }, 'Full screen'), stats),
     status, box,
-    h('p', { class: 'muted' }, 'For the smoothest control use Helm Viewer: a Windows app with full screen, the Windows key and Alt+Tab sent to the PC, and a faster picture. Install it once, then use Open in Helm Viewer. ', viewerLink),
-    h('p', { class: 'muted' }, 'Streams the PC\'s console session (including the sign-in screen). The frame rate and quality you pick are the most it will use; Helm measures how long each frame takes to reach you and lowers them by itself when the connection is slow, then raises them again when it recovers. Text and menus are sent exactly (lossless), pictures as JPEG, and anything that was sent softly sharpens a moment after it stops moving. Clipboard transfer is text only. For a full-speed session use an RDP tunnel from the Tools tab.')));
+    onWindows ? h('p', { class: 'muted' }, 'Helm Viewer gives the smoothest control: an app with full screen, the Windows key and Alt+Tab sent to the PC, and a faster picture. ', viewerLink) : null,
+    h('p', { class: 'muted' }, 'Streams the PC\'s console session (including the sign-in screen). The frame rate and quality you pick are the most it will use; Helm measures how long each frame takes to reach you and lowers them by itself when the connection is slow, then raises them again when it recovers. Text and menus are sent exactly (lossless), pictures as JPEG, and anything that was sent softly sharpens a moment after it stops moving. Clipboard transfer is text only. For a full-speed session use an RDP tunnel from the Tools tab.'));
+  const fresh = (performance.getEntriesByType('navigation')[0] || {}).type !== 'reload';
+  mode(hasViewer ? store.get('screenApp', onWindows ? 'viewer' : 'browser') : 'browser', fresh); // a reload does not open a second window
 }
 
 // ---------- security ----------

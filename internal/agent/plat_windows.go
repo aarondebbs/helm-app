@@ -28,6 +28,8 @@ var (
 	powrprof = syscall.NewLazyDLL("powrprof.dll")
 	sasdll   = syscall.NewLazyDLL("sas.dll")
 
+	procRegSetValueEx       = advapi32.NewProc("RegSetValueExW")
+	procRegDeleteValue      = advapi32.NewProc("RegDeleteValueW")
 	procGetSystemTimes      = kernel32.NewProc("GetSystemTimes")
 	procGlobalMemoryStatus  = kernel32.NewProc("GlobalMemoryStatusEx")
 	procGetTickCount64      = kernel32.NewProc("GetTickCount64")
@@ -107,6 +109,45 @@ func regDWORD(path, name string) (uint32, bool) {
 		return 0, false
 	}
 	return uint32(d[0]) | uint32(d[1])<<8 | uint32(d[2])<<16 | uint32(d[3])<<24, true
+}
+
+func regWrite(path string, f func(h syscall.Handle) uintptr) error {
+	p, err := syscall.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	const keySetValue, keyWOW64_64 = 0x2, 0x100
+	var h syscall.Handle
+	if err := syscall.RegOpenKeyEx(syscall.HKEY_LOCAL_MACHINE, p, 0, keySetValue|keyWOW64_64, &h); err != nil {
+		return err
+	}
+	defer syscall.RegCloseKey(h)
+	if r := f(h); r != 0 {
+		return syscall.Errno(r)
+	}
+	return nil
+}
+
+func regSetDWORD(path, name string, v uint32) error {
+	n, err := syscall.UTF16PtrFromString(name)
+	if err != nil {
+		return err
+	}
+	return regWrite(path, func(h syscall.Handle) uintptr {
+		r, _, _ := procRegSetValueEx.Call(uintptr(h), uintptr(unsafe.Pointer(n)), 0, 4, uintptr(unsafe.Pointer(&v)), 4)
+		return r
+	})
+}
+
+func regDelete(path, name string) error {
+	n, err := syscall.UTF16PtrFromString(name)
+	if err != nil {
+		return err
+	}
+	return regWrite(path, func(h syscall.Handle) uintptr {
+		r, _, _ := procRegDeleteValue.Call(uintptr(h), uintptr(unsafe.Pointer(n)))
+		return r
+	})
 }
 
 const agentRegKey = `SOFTWARE\Helm\Agent`
@@ -438,12 +479,32 @@ func sendUserMessage(title, text string) error {
 	return nil
 }
 
-// sendSAS emulates Ctrl+Alt+Del. It works from the service when the policy
-// "Software Secure Attention Sequence" allows services.
+const sasPolicyKey = `SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`
+const sasPolicyName = "SoftwareSASGeneration"
+
+var sasMu sync.Mutex
+
+// sendSAS presses Ctrl+Alt+Del on the PC. Windows takes that from a service only while the policy "Disable or enable
+// software Secure Attention Sequence" allows it, and ignores it without a word otherwise. Where nobody has decided the
+// policy it is allowed for the moment it takes; a decision that was made is respected and reported.
 func sendSAS() error {
-	if r, _, e := procSendSAS.Call(0); r == 0 && e != nil && e != syscall.Errno(0) {
-		return fmt.Errorf("SendSAS failed (enable the 'Disable or enable software Secure Attention Sequence' policy for services): %v", e)
+	sasMu.Lock()
+	defer sasMu.Unlock()
+	if err := procSendSAS.Find(); err != nil {
+		return errors.New("this edition of Windows cannot take Ctrl+Alt+Del from a program")
 	}
+	if v, set := regDWORD(sasPolicyKey, sasPolicyName); !set {
+		if err := regSetDWORD(sasPolicyKey, sasPolicyName, 1); err != nil {
+			return fmt.Errorf("Windows did not let Helm press Ctrl+Alt+Del: %w", err)
+		}
+		defer func() {
+			time.Sleep(2 * time.Second) // Windows reads it a moment after the call
+			_ = regDelete(sasPolicyKey, sasPolicyName)
+		}()
+	} else if v&1 == 0 {
+		return errors.New("a policy on this PC forbids Ctrl+Alt+Del from programs (Windows Logon Options: Disable or enable software Secure Attention Sequence)")
+	}
+	procSendSAS.Call(0) // returns nothing
 	return nil
 }
 

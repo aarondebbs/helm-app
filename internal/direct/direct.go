@@ -9,11 +9,14 @@ package direct
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/ice/v4"
 	"github.com/pion/logging"
+	"github.com/pion/transport/v5"
 	"github.com/pion/webrtc/v4"
 
 	"helm/internal/ws"
@@ -35,6 +38,7 @@ type Options struct {
 
 	retry    time.Duration // for tests
 	loopback bool
+	net      transport.Net
 }
 
 // signal is a text message about the direct way on the server route.
@@ -54,6 +58,7 @@ const (
 	giveUp     = 15 * time.Second
 	retryAfter = 30 * time.Second
 	maxTries   = 6
+	stalled    = 3 * time.Second // nothing of what was sent arrived for this long
 
 	// the ports the PC listens on while a session looks for a direct way
 	portLo, portHi = 47810, 47829
@@ -81,6 +86,7 @@ type Mux struct {
 	out *way       // the direct way that is used for sending, or nil
 
 	mu    sync.Mutex
+	stuck bool // a direct way was open and carried nothing: not again in this session
 	cur   *way // the newest attempt
 	tries int
 }
@@ -96,6 +102,7 @@ type way struct {
 	undo func()
 
 	openOnce, deadOnce sync.Once
+	sent               atomic.Uint64
 	part               []byte
 }
 
@@ -267,7 +274,7 @@ func (m *Mux) Try() {
 	default:
 	}
 	m.mu.Lock()
-	if m.tries >= maxTries || m.cur != nil && !m.cur.isDead() {
+	if m.stuck || m.tries >= maxTries || m.cur != nil && !m.cur.isDead() {
 		m.mu.Unlock()
 		return
 	}
@@ -299,7 +306,7 @@ func (m *Mux) Try() {
 
 func (m *Mux) answer(s signal) {
 	m.mu.Lock()
-	busy := m.cur != nil && !m.cur.isDead() || m.tries >= maxTries
+	busy := m.stuck || m.cur != nil && !m.cur.isDead() || m.tries >= maxTries
 	if !busy {
 		m.tries++
 	}
@@ -352,6 +359,9 @@ func (m *Mux) newWay(id int) (*way, error) {
 	se.SetICETimeouts(4*time.Second, 4*time.Second, time.Second)
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
 	se.SetIncludeLoopbackCandidate(m.o.loopback)
+	if m.o.net != nil {
+		se.SetNet(m.o.net)
+	}
 	if !m.o.Offer {
 		if err := se.SetEphemeralUDPPortRange(portLo, portHi); err != nil {
 			return nil, err
@@ -422,7 +432,8 @@ func (m *Mux) use(w *way, dc *webrtc.DataChannel) {
 		}
 		m.signal(signal{ID: w.id, Go: true})
 		m.out = w
-		m.o.Log("direct route in use")
+		m.o.Log("direct route in use, %s", w.between())
+		go m.watch(w)
 		if m.o.Changed != nil {
 			m.o.Changed(true)
 		}
@@ -462,6 +473,46 @@ func (m *Mux) receive(w *way, b []byte) {
 	}
 }
 
+// watch leaves a direct way that is open but carries nothing. Small packets, such as the ones that keep it open, can pass
+// where full ones do not: a VPN with a small packet size is enough. What was sent counts as waiting until the other side has
+// confirmed it.
+func (m *Mux) watch(w *way) {
+	t := time.NewTicker(stalled / 12)
+	defer t.Stop()
+	waiting, since := uint64(0), time.Now()
+	for {
+		select {
+		case <-w.dead:
+			return
+		case <-t.C:
+		}
+		n, sent := w.dc.BufferedAmount(), w.sent.Load()
+		done := sent - min(n, sent) // bytes that have arrived
+		if n == 0 || done != waiting {
+			waiting, since = done, time.Now()
+			continue
+		}
+		if time.Since(since) > stalled {
+			m.o.Log("direct route is stuck: %d bytes waiting for %s, %s", n, time.Since(since).Round(100*time.Millisecond), w.between())
+			m.mu.Lock()
+			m.stuck = true
+			m.mu.Unlock()
+			m.fail(w)
+			return
+		}
+	}
+}
+
+// between names the two addresses in use, for the log.
+func (w *way) between() string {
+	if s := w.pc.SCTP(); s != nil && s.Transport() != nil && s.Transport().ICETransport() != nil {
+		if p, err := s.Transport().ICETransport().GetSelectedCandidatePair(); err == nil && p != nil {
+			return fmt.Sprintf("%s:%d to %s:%d", p.Local.Address, p.Local.Port, p.Remote.Address, p.Remote.Port)
+		}
+	}
+	return "addresses unknown"
+}
+
 func (w *way) isDead() bool {
 	select {
 	case <-w.dead:
@@ -496,6 +547,7 @@ func (w *way) write(op int, data []byte) error {
 		if w.isDead() {
 			return gone
 		}
+		w.sent.Add(uint64(len(buf)))
 		if err := w.dc.Send(buf); err != nil {
 			return err
 		}

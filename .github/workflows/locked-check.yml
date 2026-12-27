@@ -1,0 +1,30 @@
+name: locked-check
+# A locked Windows Server, for real: the remote screen goes on and Ctrl+Alt+Del opens the sign-in. It publishes nothing.
+on:
+  push:
+    paths: ['internal/agent/screen.go', 'internal/agent/helper_windows.go', 'internal/agent/plat_windows.go', 'internal/agent/locked_windows_test.go', '.github/workflows/locked-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  locked:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - name: Lock this machine and press Ctrl+Alt+Del
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+          Set-ItemProperty $k DisableCAD 0 -Type DWord
+          Remove-ItemProperty $k SoftwareSASGeneration -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory C:\locked | Out-Null
+          go test -c -o C:\locked\agent.test.exe ./internal/agent
+          Set-Content C:\locked\run.cmd "@echo off`r`nset HELM_LOCKED=1`r`ncd /d C:\locked`r`nagent.test.exe -test.run TestLockedScreen -test.v > out.txt 2>&1`r`necho %errorlevel% > code.txt"
+          schtasks /create /tn locked /tr C:\locked\run.cmd /sc once /st 00:00 /ru SYSTEM /f | Out-Null
+          schtasks /run /tn locked | Out-Null
+          foreach ($i in 1..60) { if (Test-Path C:\locked\code.txt) { break }; Start-Sleep 4 }
+          Get-Content C:\locked\out.txt
+          if ((Get-Content C:\locked\code.txt).Trim() -ne '0') { exit 1 }

@@ -5,10 +5,14 @@ import (
 	"encoding/binary"
 	"io"
 	"math/rand"
+	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pion/transport/v5"
+	"github.com/pion/transport/v5/stdnet"
 
 	"helm/internal/ws"
 )
@@ -179,5 +183,98 @@ func TestNoDirectRouteChangesNothing(t *testing.T) {
 	go func() { _ = v.WriteMessage(ws.OpText, []byte(`{"t":"kd"}`)) }()
 	if _, d, err := p.ReadMessage(); err != nil || string(d) != `{"t":"kd"}` {
 		t.Fatalf("%q %v", d, err)
+	}
+}
+
+// narrow is a network that carries small packets only, like a VPN with a small packet size.
+type narrow struct {
+	*stdnet.Net
+	limit *atomic.Int32
+}
+
+type narrowConn struct {
+	transport.UDPConn
+	limit *atomic.Int32
+}
+
+func (n narrow) ListenUDP(network string, a *net.UDPAddr) (transport.UDPConn, error) {
+	c, err := n.Net.ListenUDP(network, a)
+	return narrowConn{c, n.limit}, err
+}
+
+func (c narrowConn) WriteTo(b []byte, a net.Addr) (int, error) {
+	if len(b) > int(c.limit.Load()) {
+		return len(b), nil // lost without a word
+	}
+	return c.UDPConn.WriteTo(b, a)
+}
+
+func TestStuckDirectRouteIsLeftWithinSeconds(t *testing.T) {
+	std, err := stdnet.NewNet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	limit := &atomic.Int32{}
+	limit.Store(9000)
+	lost := make(chan bool, 1)
+	v, p, _, server := pair(t, Options{retry: 200 * time.Millisecond}, Options{net: narrow{std, limit}, Lost: func() { lost <- true }})
+	v.Try()
+	waitDirect(t, v, p)
+	got := make(chan int, 64)
+	go func() {
+		for {
+			_, d, err := v.ReadMessage()
+			if err != nil {
+				return
+			}
+			got <- len(d)
+		}
+	}()
+	_ = p.WriteMessage(ws.OpBinary, make([]byte, 50000))
+	if n := <-got; n != 50000 {
+		t.Fatal(n)
+	}
+	limit.Store(600) // from now on only small packets pass
+	before, start := server(), time.Now()
+	for range 20 { // more than the send queue holds: the writer waits
+		if err := p.WriteMessage(ws.OpBinary, make([]byte, 100000)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d := time.Since(start); d > 6*time.Second {
+		t.Fatalf("left after %s", d)
+	}
+	<-lost
+	if server() == before {
+		t.Fatal("nothing went over the server")
+	}
+	_ = v.WriteMessage(ws.OpText, []byte("key"))
+	if _, d, err := p.ReadMessage(); err != nil || string(d) != "key" {
+		t.Fatalf("%q %v", d, err)
+	}
+	time.Sleep(time.Second)
+	if p.Direct() || v.Direct() {
+		t.Fatal("it went back to the stuck route")
+	}
+}
+
+// A quiet screen is not a stuck route.
+func TestQuietDirectRouteStays(t *testing.T) {
+	v, p, _, _ := pair(t, Options{}, Options{})
+	v.Try()
+	waitDirect(t, v, p)
+	go func() {
+		for {
+			if _, _, err := v.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}()
+	for range 3 {
+		_ = p.WriteMessage(ws.OpBinary, make([]byte, 300000))
+		time.Sleep(1500 * time.Millisecond)
+	}
+	if !p.Direct() || !v.Direct() {
+		t.Fatal("a working route was left")
 	}
 }

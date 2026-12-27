@@ -259,7 +259,9 @@ var (
 	statusText atomic.Value // string: shown in the window until the first frame
 	statusBad  atomic.Bool
 	titleStats atomic.Value // string
-	frameQueue atomic.Bool  // a repaint is already queued
+	// a notice stays in the bar until then
+	noticeUntil atomic.Int64
+	frameQueue  atomic.Bool // a repaint is already queued
 
 	fullscreen  bool
 	savedRect   rect
@@ -412,6 +414,10 @@ func connect() {
 			pendingClip.Unlock()
 			pPostMessage.Call(hwnd, msgClip, 0, 0)
 		},
+		Notice: func(msg string) {
+			noticeUntil.Store(time.Now().Add(8 * time.Second).UnixNano())
+			notice(msg)
+		},
 		Stats: func(st viewer.Stats) {
 			line := route(st.Direct) + fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms · window %d · target %d", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net, st.Win, st.Target)
 			if st.Cap > 0 {
@@ -421,6 +427,9 @@ func connect() {
 			speed := fmt.Sprintf("%.0f kbit/s", st.KBps*8)
 			if st.KBps >= 125 {
 				speed = fmt.Sprintf("%.1f Mbit/s", st.KBps/125)
+			}
+			if time.Now().UnixNano() < noticeUntil.Load() {
+				return
 			}
 			titleStats.Store(fmt.Sprintf("%.0f fps · %s%s · link %d ms", st.FPS, route(st.Direct), speed, st.Net))
 			pPostMessage.Call(hwnd, msgTitle, 0, 0)
@@ -620,6 +629,12 @@ func clientSize() (int, int) {
 
 func barHeight() int { return ui.BarHeight(scale) }
 
+// live says whether the PC's picture is on the screen; before that and afterwards there is a page of ours.
+func live() bool {
+	w, _ := pictureSize()
+	return w > 0 && connected.Load()
+}
+
 // barVisible says whether the bar is on the screen; in full screen it comes down when the mouse touches the top edge.
 func barVisible() bool { return !fullscreen || barShown || !connected.Load() }
 
@@ -729,20 +744,20 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 			return 1
 		}
 	case wmMouseMove:
-		if !dragging && overBar(sx(lp), sy(lp)) || !connected.Load() {
+		if !dragging && overBar(sx(lp), sy(lp)) || !live() {
 			trackLeave()
 			setHover(buttonAt(sx(lp), sy(lp)))
 			return 0
 		}
 		setHover("")
-		if sess != nil && connected.Load() && time.Since(lastMove) > 8*time.Millisecond {
+		if sess != nil && time.Since(lastMove) > 8*time.Millisecond {
 			lastMove = time.Now()
 			x, y := frac(lp)
 			sess.Move(x, y)
 		}
 		return 0
 	case wmLDown, wmMDown, wmRDown:
-		if overBar(sx(lp), sy(lp)) || !connected.Load() {
+		if overBar(sx(lp), sy(lp)) || !live() {
 			pSetFocus.Call(h)
 			if m == wmLDown {
 				press(buttonAt(sx(lp), sy(lp)))

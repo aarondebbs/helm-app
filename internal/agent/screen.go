@@ -243,28 +243,28 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 		Lost: func() { _ = hc.WriteText(`{"t":"reset"}`) }})
 	defer mx.Close()
 	a.log.Printf("screen session started (viewOnly=%v)", args.ViewOnly)
-	defer a.log.Printf("screen session ended")
 	_ = hc.WriteText(`{"t":"start"}`)
 	hc.SetIdleTimeout(30 * time.Second) // the helper streams or pings continuously
 
-	done := make(chan struct{}, 2)
-	go func() { // helper -> server
-		defer func() { done <- struct{}{} }()
+	done := make(chan string, 2) // why it ended
+	go func() {                  // helper -> server
 		for {
 			op, d, err := hc.ReadMessage()
 			if err != nil {
+				done <- "the capture on this PC ended: " + err.Error()
 				return
 			}
-			if mx.WriteMessage(op, d) != nil {
+			if err := mx.WriteMessage(op, d); err != nil {
+				done <- "sending: " + err.Error()
 				return
 			}
 		}
 	}()
 	go func() { // server -> helper
-		defer func() { done <- struct{}{} }()
 		for {
 			op, d, err := mx.ReadMessage()
 			if err != nil {
+				done <- "the viewer or the server closed it: " + err.Error()
 				return
 			}
 			if op != ws.OpText {
@@ -275,21 +275,29 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 			}
 			if isCAD(d) { // Ctrl+Alt+Del can only be raised by the service
 				go func() {
+					defer func() { _ = recover() }() // whatever Windows does, the agent stays
 					if err := sendSAS(); err != nil {
 						a.log.Printf("ctrl+alt+del: %v", err)
+						b, _ := json.Marshal(map[string]string{"t": "notice", "msg": "Ctrl+Alt+Del did not work: " + err.Error()})
+						_ = mx.WriteMessage(ws.OpText, b)
+						return
 					}
+					a.log.Printf("ctrl+alt+del pressed")
 				}()
 				continue
 			}
-			if hc.WriteMessage(ws.OpText, d) != nil {
+			if err := hc.WriteMessage(ws.OpText, d); err != nil {
+				done <- "the capture on this PC ended: " + err.Error()
 				return
 			}
 		}
 	}()
+	why := "the agent is stopping or lost the server"
 	select {
-	case <-done:
+	case why = <-done:
 	case <-ctx.Done():
 	}
+	a.log.Printf("screen session ended (%s)", why)
 	return nil
 }
 
