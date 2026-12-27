@@ -18,6 +18,15 @@ Your own plans can be edited, duplicated or deleted (a plan in use cannot be del
 (name and modules) and one for each of Remote management, Antivirus, EDR and Self management; a tab is greyed out until its
 module is ticked.
 
+**USB drives and programs.** A plan can leave USB drives allowed, make them **read only** or **block** them, and list programs that
+may not run. Only drives are affected: keyboards, mice, printers and charging keep working, and a disk the PC runs from is never
+touched. On a PC's **USB and programs** page you see the drives that are plugged in, approve a single drive for that PC or for every
+PC, or allow all drives for 1 or 24 hours. Approve USB disks used for backups before you switch blocking on. Helm closes a blocked
+program as soon as it opens, also when its file was renamed on Windows. One that is open when you add the rule stays until it is
+closed. The person at the PC gets a message with your support contact, and the page lists what was blocked. The rules stay on the
+PC, so they also hold when the server cannot be reached. Phones connected as a camera or media player are not USB drives and are not
+blocked. On a Mac, a drive appears for up to a few seconds before Helm closes it.
+
 **Self management** is a built-in plan where the agent looks after the PC on its own: it installs updates inside the
 window and restarts, applies the safe one-click fixes when a check fails, removes active malware and quarantines what
 scans find (an EDR red flag cuts the PC off the network for 2 hours and notifies you), and keeps apps and services

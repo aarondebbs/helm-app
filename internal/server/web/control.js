@@ -6,7 +6,7 @@ function tabControl(body, dev, id) {
   const host = h('div', { class: 'stack' }, h('span', { class: 'spinner' }));
   body.append(host);
   const my = routeToken, admin = S.role !== 'viewer';
-  const STATE = { allow: ['ok', 'Works'], read: ['warn', 'Read only'], block: ['bad', 'Blocked'] };
+  const STATE = { allow: ['ok', 'Works'], read: ['medium', 'Read only'], block: ['fail', 'Blocked'] };
   let ctl = null, log = [], drives = null, driveErr = '';
   const base = `/api/devices/${id}/control`;
 
