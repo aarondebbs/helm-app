@@ -301,6 +301,13 @@ func (s *macSession) handle(m InputMsg) {
 	case "refresh":
 		s.st.Refresh()
 		return
+	case "route":
+		s.st.Reroute(false)
+		return
+	case "reset":
+		s.st.Reroute(true)
+		s.mods.Reset()
+		return
 	case "mon":
 		return // one display for now
 	}

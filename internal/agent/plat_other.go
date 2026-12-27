@@ -333,6 +333,10 @@ func fakeScroll(ctx context.Context, c *ws.Conn) {
 				st.Tune(m)
 			case "refresh":
 				st.Refresh()
+			case "route":
+				st.Reroute(false)
+			case "reset":
+				st.Reroute(true)
 			}
 		case <-tick.C:
 			if st.Ready() && st.Frame(FakeScreen(n), FakeW, FakeH, false) == nil && n < FakeFrames {

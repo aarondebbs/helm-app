@@ -175,6 +175,12 @@ func (d *dbData) closeInterrupted() bool {
 			}
 		}
 	}
+	for _, a := range d.Alerts {
+		if a.Repair != nil && a.Repair.State == "running" {
+			changed = true
+			a.setRepair("failed", "the Helm server restarted before the script finished", time.Time{})
+		}
+	}
 	for _, x := range d.Sessions {
 		if x.Result == "active" { // when it ended is not known, so no end time is shown
 			changed = true

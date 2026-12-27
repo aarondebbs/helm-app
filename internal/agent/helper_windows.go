@@ -778,6 +778,13 @@ func (cp *capturer) handle(m InputMsg, viewOnly bool) {
 	case "refresh":
 		cp.st.Refresh()
 		return
+	case "route":
+		cp.st.Reroute(false)
+		return
+	case "reset": // the release of a key may be among what was lost
+		cp.st.Reroute(true)
+		cp.releaseHeld()
+		return
 	}
 	if viewOnly {
 		return

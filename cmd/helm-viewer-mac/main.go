@@ -54,7 +54,7 @@ func (a *app) connect() {
 		Clip:   func(t string, ok bool) { a.clip.fromPC(t, ok) },
 		Status: func(m string, bad bool) { a.setMsg(m, bad) },
 		Stats: func(st viewer.Stats) {
-			a.title.Store(fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net))
+			a.title.Store(route(st.Direct) + fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net))
 		},
 	})
 	if err != nil {
@@ -233,4 +233,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// route names the way the picture takes, for the title bar.
+func route(direct bool) string {
+	if direct {
+		return "direct · "
+	}
+	return ""
 }

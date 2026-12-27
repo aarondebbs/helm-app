@@ -29,7 +29,9 @@ type Admin struct {
 	Created    time.Time `json:"created,omitempty"`
 	FullName   string    `json:"fullName,omitempty"`
 	Email      string    `json:"email,omitempty"`
-	Title      string    `json:"title,omitempty"` // job title, shown on the account page
+	Title      string    `json:"title,omitempty"`    // job title, shown on the account page
+	Handle     string    `json:"handle,omitempty"`   // names the user inside their passkeys; does not change when they are renamed
+	Passkeys   []Passkey `json:"passkeys,omitempty"` // replaced as a whole, never changed in place
 }
 
 // Device is a managed PC.
@@ -496,6 +498,15 @@ func (d *data) findUser(user string) *Admin {
 		}
 	}
 	return nil
+}
+
+// everyone returns the owner and all other console users.
+func (d *data) everyone() []*Admin {
+	out := append([]*Admin{}, d.Users...)
+	if d.Admin != nil {
+		out = append(out, d.Admin)
+	}
+	return out
 }
 
 // mutAccount changes one console user under the write lock and saves.

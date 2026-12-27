@@ -84,7 +84,7 @@ function suggestedFixes(dev, id) {
   const out = [], has = t => { try { return sectionsFor(dev).some(([, items]) => items.some(([k]) => k === t)); } catch (e) { return false; } };
   const go = (label, tab) => has(tab) ? h('a', { class: 'btn small', href: `#/d/${id}/${tab}` }, label) : null;
   const sec = dev.security, st = dev.stats;
-  if (dev.approved && !dev.online) out.push({ tone: 'bad', title: 'Offline since ' + (dev.lastSeen ? fmtAgo(dev.lastSeen) : 'it was enrolled'), why: 'Check that the PC is switched on and connected to the network. Commands run as soon as it reconnects.', acts: [] });
+  if (dev.approved && !dev.online) out.push({ tone: 'bad', title: 'Offline since ' + (dev.lastSeen ? fmtAgo(dev.lastSeen) : 'it was enrolled'), why: (dev.away && dev.away.now ? dev.away.now + ' ' : 'Check that the PC is switched on and connected to the network. ') + 'Commands run as soon as it reconnects.', acts: [] });
   if (sec && sec.exploited) out.push({ tone: 'bad', title: plural(sec.exploited, 'finding') + ' being actively exploited', why: 'Attackers are using these right now. Update or remove the affected programs first.', acts: [go('Review findings', 'security')] });
   else if (sec && sec.hasData && sec.counts && (sec.counts.critical || 0) + (sec.counts.high || 0)) out.push({ tone: 'warn', title: plural(sec.counts.critical + sec.counts.high, 'serious finding'), why: 'Most are fixed by updating the program. One-click fixes are on the Security page.', acts: [go('Review findings', 'security')] });
   if (sec && !sec.hasData && dev.online) out.push({ tone: 'info', title: 'Not scanned yet', why: 'A scan checks software, settings, open ports and updates.', acts: [actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }, 'small primary')] });
@@ -403,12 +403,19 @@ function tabTools(body, dev, id) {
 }
 
 // ---------- terminal ----------
+const agentAtLeast = (dev, want) => { const a = /^v?(\d+)\.(\d+)\.(\d+)/.exec((dev.hello && dev.hello.version) || ''); if (!a) return true; const w = want.split('.').map(Number); for (let i = 0; i < 3; i++) if (+a[i + 1] !== w[i]) return +a[i + 1] > w[i]; return true; };
 function tabTerminal(body, dev, id) {
   if (!needOnline(dev, body)) return;
-  if (dev.hello && dev.hello.os === 'linux') return tabTerminalPty(body, dev, id); // a real terminal; Windows and macOS keep the line-based one
+  if (dev.hello && dev.hello.os === 'linux' || agentAtLeast(dev, '2.1.0')) return tabTerminalPty(body, dev, id);
+  return tabTerminalLine(body, dev, id);
+}
+// The line-based terminal, for agents before 2.1.0 and systems without a pseudo-terminal (Windows before 10 version 1809).
+function tabTerminalLine(body, dev, id, shell) {
   const out = h('pre', { class: 'out term' });
   const input = h('input', { type: 'text', style: { flex: 1, fontFamily: 'var(--mono)' }, placeholder: 'Type a command and press Enter', autocomplete: 'off', spellcheck: false, disabled: true });
   const shellSel = h('select', null, h('option', { value: 'powershell' }, 'PowerShell'), h('option', { value: 'cmd' }, 'Command Prompt'));
+  if (shell) shellSel.value = shell;
+  if (isLinux(dev)) shellSel.classList.add('hidden');
   const status = h('span', { class: 'muted' }, 'Not connected');
   const hist = []; let hi = 0, ws = null;
   const add = (txt, cls) => { const s = h('span', { class: cls || '' }, txt); out.append(s); if (out.childNodes.length > 4000) out.removeChild(out.firstChild); out.scrollTop = out.scrollHeight; };
@@ -419,7 +426,7 @@ function tabTerminal(body, dev, id) {
     await ensureStepUp();
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=term&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}&shell=${shellSel.value}`;
     ws = new WebSocket(url);
-    ws.onopen = () => { status.textContent = 'Connected (runs as SYSTEM)'; input.disabled = false; input.focus(); };
+    ws.onopen = () => { status.textContent = 'Connected (runs as ' + (isLinux(dev) ? 'root' : 'SYSTEM') + ')'; input.disabled = false; input.focus(); };
     ws.onmessage = ev => {
       if (typeof ev.data !== 'string') return;
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -438,10 +445,11 @@ function tabTerminal(body, dev, id) {
   body.append(h('div', { class: 'panel stack' },
     h('div', { class: 'row' }, shellSel, connect, actionButton('Disconnect', async () => stop(), 'small'), status),
     out, h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, input),
-    h('p', { class: 'muted' }, 'Commands run as SYSTEM, without a prompt to the person at the PC. Interactive programs (editors, prompts that wait for input) are not supported.')));
+    h('p', { class: 'muted' }, 'Commands run as ' + (isLinux(dev) ? 'root' : 'SYSTEM') + ', without a prompt to the person at the PC. Interactive programs (editors, prompts that wait for input) are not supported.')));
+  if (shell) setTimeout(() => connect.click(), 1200); // the first attempt must have ended on the PC
 }
 
-// A real terminal for Linux PCs: a shell on a pseudo-terminal in the PC, shown with xterm.js. Editors, top, sudo prompts,
+// A real terminal: a shell on a pseudo-terminal in the PC, shown with xterm.js. Editors, top, sudo prompts,
 // tab completion, the arrow keys, Ctrl+C and window resizing all work the way they do over ssh.
 const loadedAssets = {};
 function loadAsset(src) {
@@ -456,7 +464,9 @@ function loadAsset(src) {
 function tabTerminalPty(body, dev, id) {
   const inSession = body.classList.contains('sessionbody');
   const host = h('div', { class: 'xterm-host', style: { height: inSession ? 'calc(100vh - 150px)' : '460px' } });
-  const status = h('span', { class: 'muted' }, 'Not connected');
+  const status = h('span', { class: 'muted' }, 'Not connected'), unix = isLinux(dev), who = unix ? 'root' : 'SYSTEM';
+  const shellSel = h('select', { 'aria-label': 'Shell' }, h('option', { value: 'powershell' }, 'PowerShell'), h('option', { value: 'cmd' }, 'Command Prompt'));
+  shellSel.addEventListener('change', () => connect());
   let ws = null, term = null, fit = null, ro = null;
   const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
   const stop = () => { if (ws) { ws.onclose = null; ws.close(); ws = null; } status.textContent = 'Disconnected'; };
@@ -469,7 +479,7 @@ function tabTerminalPty(body, dev, id) {
       await ensureStepUp();
     } catch (e) { status.textContent = e.message; return; }
     if (!term) {
-      term = new window.Terminal({ cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
+      term = new window.Terminal({ cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true, windowsPty: unix ? undefined : { backend: 'conpty', buildNumber: 19045 },
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
         theme: { background: '#0b0f14', foreground: '#d7e0e8', cursor: '#e3b04b', selectionBackground: '#3a5877' } });
       fit = new window.FitAddon.FitAddon(); term.loadAddon(fit);
@@ -478,22 +488,24 @@ function tabTerminalPty(body, dev, id) {
       term.onResize(({ cols, rows }) => send({ t: 'resize', cols, rows }));
       ro = new ResizeObserver(() => { try { fit.fit(); } catch (e) { /* hidden */ } }); ro.observe(host);
     } else term.reset();
-    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=term&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}`;
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=term&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}` + (unix ? '' : '&shell=' + shellSel.value);
     const sock = ws = new WebSocket(url);
-    sock.onopen = () => { status.textContent = 'Connected (runs as root)'; fit.fit(); send({ t: 'resize', cols: term.cols, rows: term.rows }); term.focus(); };
+    sock.onopen = () => { status.textContent = 'Connected (runs as ' + who + ')'; fit.fit(); send({ t: 'resize', cols: term.cols, rows: term.rows }); term.focus(); };
     sock.onmessage = ev => {
       if (typeof ev.data !== 'string') return;
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'out') term.write(m.d);
+      else if (m.t === 'mode') { if (!m.pty) { stop(); card.remove(); tabTerminalLine(body, dev, id, shellSel.value); } }
       else if (m.t === 'status' && m.msg !== 'connected') term.writeln('\x1b[90m[' + m.msg + ']\x1b[0m');
       else if (m.t === 'error') term.writeln('\x1b[31m[' + m.msg + ']\x1b[0m');
     };
     sock.onclose = () => { if (ws === sock) { ws = null; status.textContent = 'Disconnected. Press Reconnect to start a new shell.'; } };
     sock.onerror = () => { status.textContent = 'Connection failed (is another terminal open for this PC?)'; };
   };
-  body.append(h('div', { class: 'panel stack' },
-    h('div', { class: 'row' }, actionButton('Reconnect', connect), actionButton('Disconnect', async () => stop(), 'small'), status), host,
-    h('p', { class: 'muted', style: { margin: 0 } }, 'A real terminal on this PC, running as root with no prompt to the person at the PC. Copy and paste work with Ctrl+Shift+C and Ctrl+Shift+V.')));
+  const card = h('div', { class: 'panel stack' },
+    h('div', { class: 'row' }, unix ? null : shellSel, actionButton('Reconnect', connect), actionButton('Disconnect', async () => stop(), 'small'), status), host,
+    h('p', { class: 'muted', style: { margin: 0 } }, 'A real terminal on this PC, running as ' + who + ' with no prompt to the person at the PC. Copy and paste work with Ctrl+Shift+C and Ctrl+Shift+V.'));
+  body.append(card);
   connect();
 }
 
@@ -565,10 +577,11 @@ function tabScreen(body, dev, id) {
   // live numbers for the stats line: frames and bytes per second, and how long the picture takes to answer an action
   const st = { frames: 0, bytes: 0, since: performance.now(), fps: 0, kbps: 0, resp: 0, acted: 0 };
   const stats = h('span', { class: 'muted small-text screenstats' });
-  const tickStats = () => { const n = performance.now(), dt = (n - st.since) / 1000; if (dt < 1) return; st.fps = Math.round(st.frames / dt); st.kbps = Math.round(st.bytes * 8 / dt / 1000); st.frames = 0; st.bytes = 0; st.since = n; stats.textContent = live ? st.fps + ' fps · ' + (st.kbps >= 1000 ? (st.kbps / 1000).toFixed(1) + ' Mbit/s' : st.kbps + ' kbit/s') + (st.resp ? ' · responds in ' + Math.round(st.resp) + ' ms' : '') + (st.perf ? ' · PC: capture ' + st.perf.grab + ' ms, encode ' + st.perf.enc + ' ms · link ' + st.perf.net + ' ms · ' + st.perf.win + ' in flight · target ' + st.perf.target + ' fps' + (st.perf.cap ? ' · connection carries ' + (st.perf.cap / 128).toFixed(1) + ' Mbit/s' : '') : '') : ''; };
+  const tickStats = () => { const n = performance.now(), dt = (n - st.since) / 1000; if (dt < 1) return; st.fps = Math.round(st.frames / dt); st.kbps = Math.round(st.bytes * 8 / dt / 1000); st.frames = 0; st.bytes = 0; st.since = n; stats.textContent = live ? st.fps + ' fps · ' + (isDirect ? 'direct · ' : '') + (st.kbps >= 1000 ? (st.kbps / 1000).toFixed(1) + ' Mbit/s' : st.kbps + ' kbit/s') + (st.resp ? ' · responds in ' + Math.round(st.resp) + ' ms' : '') + (st.perf ? ' · PC: capture ' + st.perf.grab + ' ms, encode ' + st.perf.enc + ' ms · link ' + st.perf.net + ' ms · ' + st.perf.win + ' in flight · target ' + st.perf.target + ' fps' + (st.perf.cap ? ' · connection carries ' + (st.perf.cap / 128).toFixed(1) + ' Mbit/s' : '') : '') : ''; };
   every(1000, tickStats);
-  const send = o => { if (ws && ws.readyState === 1 && live) { if (o.t === 'md' || o.t === 'kd' || o.t === 'wh') st.acted = performance.now(); ws.send(JSON.stringify(o)); } };
-  const stop = () => { if (ws) { ws.close(); ws = null; } live = false; };
+  let route = null, isDirect = false;
+  const send = o => { if (ws && ws.readyState === 1 && live) { if (o.t === 'md' || o.t === 'kd' || o.t === 'wh') st.acted = performance.now(); const s = JSON.stringify(o); if (!route || !route.send(s)) ws.send(s); } };
+  const stop = () => { if (route) { route.close(); route = null; } if (ws) { ws.close(); ws = null; } live = false; };
   onLeave(() => { stop(); });
 
   const q = h('select', null, [[35, 'Low quality'], [55, 'Medium quality'], [75, 'High quality']].map(([v, l]) => h('option', { value: v, selected: v === 55 }, l)));
@@ -576,7 +589,7 @@ function tabScreen(body, dev, id) {
   const scale = h('select', null, [[1, 'Full size'], [2, 'Half size (faster)']].map(([v, l]) => h('option', { value: v, selected: v === 1 }, l)));
   const tune = () => send({ t: 'q', q: Number(q.value), fps: Number(fps.value), scale: Number(scale.value), cp: true }); // cp: this viewer can copy parts of its own picture
   [q, fps, scale].forEach(x => x.addEventListener('change', tune));
-  const vo = h('input', { type: 'checkbox' });
+  const vo = h('input', { type: 'checkbox' }), dr = h('input', { type: 'checkbox', checked: store.get('direct', true), onchange: () => store.set('direct', dr.checked) });
   const mon = h('select', { class: 'hidden', 'aria-label': 'Monitor' });
   mon.addEventListener('change', () => send({ t: 'mon', b: Number(mon.value) }));
   const showMonitors = m => {
@@ -615,10 +628,14 @@ function tabScreen(body, dev, id) {
     viewOnly = vo.checked;
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=screen&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}` + (viewOnly ? '&viewOnly=1' : '');
     ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
-    ws.onmessage = ev => {
-      if (typeof ev.data === 'string') {
-        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (m.t === 'screen') { canvas.width = m.w; canvas.height = m.h; live = true; status.className = 'notice'; status.textContent = 'Connected' + (viewOnly ? ' (view only)' : '') + '. Click the screen to send keyboard input.'; tune(); }
+    isDirect = false;
+    const rt = route = dr.checked ? directRoute(ws, { message: d => got(d), changed: on => { isDirect = on; tickStats(); } }) : null;
+    let looked = false;
+    const got = data => {
+      if (typeof data === 'string') {
+        let m; try { m = JSON.parse(data); } catch (e) { return; }
+        if (m.t === 'rtc') { if (rt) rt.handle(m); return; }
+        if (m.t === 'screen') { if (rt && !looked) { looked = true; rt.start(); } canvas.width = m.w; canvas.height = m.h; live = true; status.className = 'notice'; status.textContent = 'Connected' + (viewOnly ? ' (view only)' : '') + '. Click the screen to send keyboard input.'; tune(); }
         else if (m.t === 'perf') { st.perf = m; }
         else if (m.t === 'fr') { chain = chain.then(() => { st.frames++; if (st.acted) { const d = performance.now() - st.acted; st.resp = st.resp ? st.resp * .7 + d * .3 : d; st.acted = 0; } send({ t: 'ack', n: m.n }); }); }
         else if (m.t === 'monitors') { showMonitors(m); }
@@ -627,10 +644,11 @@ function tabScreen(body, dev, id) {
         else if (m.t === 'error' || (m.t === 'consent' && m.ok === false)) { status.className = 'notice bad'; status.textContent = m.msg || 'Refused'; }
         return;
       }
-      const buf = ev.data; st.bytes += buf.byteLength;
+      const buf = data; st.bytes += buf.byteLength;
       chain = chain.then(() => drawTiles(buf)).catch(() => { const n = performance.now(); if (n - lastRepair > 5000) { lastRepair = n; send({ t: 'refresh' }); } }); // a picture that did not decode: ask for a whole one
     };
-    ws.onclose = () => { live = false; ws = null; if (!status.classList.contains('bad')) status.textContent = 'Disconnected'; };
+    ws.onmessage = ev => got(ev.data);
+    ws.onclose = () => { if (rt) rt.close(); isDirect = false; live = false; ws = null; if (!status.classList.contains('bad')) status.textContent = 'Disconnected'; };
     ws.onerror = () => { status.className = 'notice bad'; status.textContent = 'Could not open a session (is one already open, or is the PC offline?)'; };
   });
   async function drawTiles(buf) {
@@ -684,7 +702,7 @@ function tabScreen(body, dev, id) {
   canvas.addEventListener('keydown', key('kd')); canvas.addEventListener('keyup', key('ku'));
 
   body.append(h('div', { class: 'panel stack' },
-    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => stop(), 'small'), openViewer, h('label', null, vo, ' View only'), q, fps, scale, mon,
+    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => stop(), 'small'), openViewer, h('label', null, vo, ' View only'), h('label', { title: 'When this computer and the PC can reach each other, the picture goes straight between them. Otherwise it goes over your Helm server as usual.' }, dr, ' Direct when possible'), q, fps, scale, mon,
       h('button', { class: 'small', onclick: () => send({ t: 'cad' }) }, 'Ctrl+Alt+Del'),
       h('button', { class: 'small', onclick: () => send({ t: 'refresh' }) }, 'Refresh'),
       h('button', { class: 'small', onclick: sendClip }, 'Send my clipboard'),

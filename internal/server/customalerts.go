@@ -40,6 +40,8 @@ type AlertRule struct {
 	Telegram bool      `json:"telegram"`          // also send to Telegram and e-mail when configured
 	Webhook  string    `json:"webhook,omitempty"` // POST a JSON message here
 	Created  time.Time `json:"created"`
+
+	Repair *RuleRepair `json:"repair,omitempty"` // a script that tries to solve it first
 }
 
 var metricNames = map[string]string{"cpu": "CPU use", "mem": "Memory use", "disk_free": "Free disk space", "uptime_days": "Days since restart"}
@@ -88,6 +90,20 @@ func validateRule(r *AlertRule) string {
 		}
 	default:
 		return "choose a kind of rule"
+	}
+	if r.Repair != nil && r.Repair.ScriptID == "" {
+		r.Repair = nil
+	}
+	if r.Repair != nil {
+		if r.Kind == "offline" {
+			return "a script cannot run on a PC that is offline"
+		}
+		if r.Repair.WaitMin == 0 {
+			r.Repair.WaitMin = repairWait
+		}
+		if r.Repair.WaitMin < 1 || r.Repair.WaitMin > repairMaxWait {
+			return "the time to clear must be 1 to 120 minutes"
+		}
 	}
 	r.Webhook = strings.TrimSpace(r.Webhook)
 	if r.Webhook != "" {
@@ -433,6 +449,15 @@ func (s *Server) handleAlertRuleSave(w http.ResponseWriter, r *http.Request, ses
 	if msg := validateRule(&req); msg != "" {
 		writeErr(w, 400, msg)
 		return
+	}
+	if req.Repair != nil {
+		if !s.needStepUp(w, sess) { // it lets a script run on PCs, like a schedule does
+			return
+		}
+		if _, ok := s.scriptByID(req.Repair.ScriptID); !ok {
+			writeErr(w, 400, "choose a repair script from the library")
+			return
+		}
 	}
 	if id == "" {
 		s.db.view(func(d *dbData) {

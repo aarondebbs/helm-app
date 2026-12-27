@@ -178,7 +178,8 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 	}
 }
 
-// viewOnlyAllowed permits only display-tuning messages in view-only mode.
+// viewOnlyAllowed permits only display-tuning messages in view-only mode, and the search for a direct route ("rtc"): on that
+// route the agent applies the same rule.
 func viewOnlyAllowed(msg []byte) bool {
 	var m struct {
 		T string `json:"t"`
@@ -186,7 +187,7 @@ func viewOnlyAllowed(msg []byte) bool {
 	if json.Unmarshal(msg, &m) != nil {
 		return false
 	}
-	return m.T == "q" || m.T == "refresh" || m.T == "mon" || m.T == "ack"
+	return m.T == "q" || m.T == "refresh" || m.T == "mon" || m.T == "ack" || m.T == "rtc"
 }
 
 // ---- file transfer ----

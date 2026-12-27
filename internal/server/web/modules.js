@@ -120,9 +120,10 @@ async function openDevicePane(id, tab) {
           ),
         h('div', { class: 'row tight', style: { flexWrap: 'nowrap' } },
           s.approved && s.online ? actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }, 'small') : null,
+          s.approved && S.role !== 'viewer' ? actionButton(s.maintenance ? 'End maintenance' : 'Maintenance', async () => { if (await maintenanceDialog(s)) { st.dev = await api('GET', '/api/devices/' + id); drawHead(); } }, 'small') : null,
           s.approved ? h('button', { class: 'small', onclick: async () => { if (await groupDialog([s])) { st.dev = await api('GET', '/api/devices/' + id); drawHead(); } } }, 'Group & tags') : null,
           h('button', { class: 'ghost icon', 'aria-label': 'Close', title: 'Close (Esc)', onclick: () => { location.hash = '#/devices'; } }, '✕'))),
-      !s.online && s.approved ? h('div', { class: 'notice warn', style: { marginTop: '10px' } }, 'Offline since ' + fmtAgo(s.lastSeen) + '. Commands work again when it reconnects.') : null);
+      awayNotice(s), maintenanceNotice(s.maintenance));
   };
   const drawNav = () => {
     clear(nav).append(sectionsFor(st.dev).map(([g, items]) => h('div', { class: 'dgroup' }, h('div', { class: 'dgname' }, g),
@@ -152,7 +153,7 @@ async function openDevicePane(id, tab) {
   const t = setInterval(async () => {
     try {
       const d = await api('GET', '/api/devices/' + id);
-      const flip = d.online !== st.dev.online || d.approved !== st.dev.approved || JSON.stringify(d.modules) !== JSON.stringify(st.dev.modules);
+      const flip = d.online !== st.dev.online || d.approved !== st.dev.approved || JSON.stringify([d.modules, d.maintenance, d.away]) !== JSON.stringify([st.dev.modules, st.dev.maintenance, st.dev.away]);
       st.dev = d; if (flip) { drawHead(); drawNav(); }
     } catch (e) { /* ignore */ }
   }, 6000);

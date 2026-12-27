@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"helm/internal/direct"
 	"helm/internal/proto"
 	"helm/internal/ws"
 )
@@ -135,6 +136,15 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 		return err
 	}
 	defer ch.Close(ws.CloseNormal, "")
+	// the picture may take a shorter way when the viewer proposes one and is within reach
+	mx := direct.New(ch, direct.Options{Prepare: a.allowDirect, Log: a.log.Printf,
+		Changed: func(on bool) {
+			if on {
+				_ = hc.WriteText(`{"t":"route"}`)
+			}
+		},
+		Lost: func() { _ = hc.WriteText(`{"t":"reset"}`) }})
+	defer mx.Close()
 	a.log.Printf("screen session started (viewOnly=%v)", args.ViewOnly)
 	defer a.log.Printf("screen session ended")
 	_ = hc.WriteText(`{"t":"start"}`)
@@ -148,7 +158,7 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 			if err != nil {
 				return
 			}
-			if ch.WriteMessage(op, d) != nil {
+			if mx.WriteMessage(op, d) != nil {
 				return
 			}
 		}
@@ -156,7 +166,7 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 	go func() { // server -> helper
 		defer func() { done <- struct{}{} }()
 		for {
-			op, d, err := ch.ReadMessage()
+			op, d, err := mx.ReadMessage()
 			if err != nil {
 				return
 			}
@@ -190,7 +200,7 @@ func viewOnlyMsg(d []byte) bool {
 	var m struct {
 		T string `json:"t"`
 	}
-	return json.Unmarshal(d, &m) == nil && (m.T == "q" || m.T == "refresh" || m.T == "mon" || m.T == "ack")
+	return json.Unmarshal(d, &m) == nil && (m.T == "q" || m.T == "refresh" || m.T == "mon" || m.T == "ack" || m.T == "route" || m.T == "reset")
 }
 
 func isCAD(d []byte) bool {

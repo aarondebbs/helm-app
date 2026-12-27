@@ -58,6 +58,7 @@ const (
 	RuleSupport   = "support_request"
 	RuleReboot    = "reboot_pending"
 	RuleChat      = "chat"
+	RuleWatch     = "watch_down"
 )
 
 var ruleInfo = []struct{ ID, Title, Desc string }{
@@ -67,6 +68,7 @@ var ruleInfo = []struct{ ID, Title, Desc string }{
 	{RuleSecurity, "Critical or high security findings", "A scan found critical/high vulnerabilities or configuration problems."},
 	{RulePatches, "Security updates missing", "A scan found missing critical or important system updates."},
 	{RuleReboot, "Restart pending", "A PC has had a restart waiting (to finish installing updates) at its last scan."},
+	{RuleWatch, "Watched device down", "A router, printer or other device you watch does not answer."},
 	{RuleChat, "New chat message", "The person at a PC wrote to you from the Helm tray."},
 	{RuleSupport, "Support requested", "The person at a PC pressed Request support in the Helm tray menu."},
 }
@@ -153,6 +155,9 @@ type Alert struct {
 	Opened     time.Time `json:"opened"`
 	Resolved   time.Time `json:"resolved,omitempty"`
 	Acked      bool      `json:"acked"`
+
+	Repair *AlertRepair `json:"repair,omitempty"` // the script that was run for it
+	Told   bool         `json:"told,omitempty"`   // with a repair: the owner was told that it did not help
 }
 
 // Package is a deployable piece of software.
@@ -213,6 +218,7 @@ type dbData struct {
 	SelfLog    map[string][]SelfRec                  `json:"selfLog,omitempty"`   // device id -> what self management did, newest last
 	Notices    []Notice                              `json:"notices,omitempty"`   // what the owner must know about the server itself
 	BadUpdate  string                                `json:"badUpdate,omitempty"` // a server version that was installed here and undone
+	Watches    []*Watch                              `json:"watches,omitempty"`   // routers, printers and other devices without an agent
 	Held       []HeldMsg                             `json:"held,omitempty"`      // alert messages waiting to be sent (quiet hours, grouping)
 	Maint      map[string]*Maintenance               `json:"maint,omitempty"`     // device id -> maintenance mode
 	Away       map[string]*AwayRec                   `json:"away,omitempty"`      // device id -> how it left and why it was away last time

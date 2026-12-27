@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"helm/internal/agent"
+	"helm/internal/direct"
 	"helm/internal/ws"
 )
 
@@ -78,6 +79,7 @@ type Stats struct {
 	Win    int     // pictures the PC allows in flight
 	Net    int     // the connection's own delay in ms
 	Cap    int     // what the connection can carry in KB per second, 0 until it has been measured
+	Direct bool    // the picture comes straight from the PC, not over the server
 	Dec    float64 // ms this computer spends decoding one picture
 }
 
@@ -94,6 +96,7 @@ type Events struct {
 // Session is one connected remote screen.
 type Session struct {
 	c  *ws.Conn
+	mx *direct.Mux // carries the messages, over the server or directly
 	ev Events
 
 	wmu sync.Mutex // serialises writes
@@ -112,6 +115,7 @@ type Session struct {
 		cap              int
 	}
 	live bool
+	once sync.Once
 }
 
 // Dial opens the viewer socket. The returned session does nothing until Run is called.
@@ -123,11 +127,11 @@ func Dial(ctx context.Context, wsURL string, ev Events) (*Session, error) {
 	c.SetReadLimit(64 << 20)
 	c.SetIdleTimeout(2 * time.Minute)
 	c.KeepAlive(25 * time.Second)
-	return &Session{c: c, ev: ev, since: time.Now()}, nil
+	return &Session{c: c, mx: direct.New(c, direct.Options{Offer: true}), ev: ev, since: time.Now()}, nil
 }
 
 // Close ends the session.
-func (s *Session) Close() { s.c.Close(ws.CloseNormal, "") }
+func (s *Session) Close() { s.mx.Close(); s.c.Close(ws.CloseNormal, "") }
 
 // Size is the PC screen size in pixels (0,0 until the PC announces it).
 func (s *Session) Size() (int, int) {
@@ -157,8 +161,9 @@ func (s *Session) status(msg string, bad bool) {
 
 // Run reads until the connection ends and returns why.
 func (s *Session) Run() error {
+	defer s.mx.Close()
 	for {
-		op, d, err := s.c.ReadMessage()
+		op, d, err := s.mx.ReadMessage()
 		if err != nil {
 			return err
 		}
@@ -192,6 +197,7 @@ func (s *Session) Run() error {
 		switch m.T {
 		case "screen":
 			s.resize(m.W, m.H)
+			s.once.Do(func() { go s.mx.Try() }) // the picture is there: now look for a shorter way
 		case "fr":
 			s.frames++
 			s.send(map[string]any{"t": "ack", "n": m.N})
@@ -251,7 +257,7 @@ func (s *Session) tick() {
 		if s.decN > 0 {
 			dec = float64(s.decNs) / 1e6 / float64(s.decN)
 		}
-		s.ev.Stats(Stats{Dec: dec, FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net, Cap: s.perf.cap})
+		s.ev.Stats(Stats{Direct: s.mx.Direct(), Dec: dec, FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net, Cap: s.perf.cap})
 	}
 	s.frames, s.bytes, s.since = 0, 0, time.Now()
 	s.decNs, s.decN = 0, 0
@@ -328,7 +334,7 @@ func swapRB(m *image.RGBA, r image.Rectangle) {
 func (s *Session) send(v map[string]any) {
 	b, _ := json.Marshal(v)
 	s.wmu.Lock()
-	_ = s.c.WriteMessage(ws.OpText, b)
+	_ = s.mx.WriteMessage(ws.OpText, b)
 	s.wmu.Unlock()
 }
 

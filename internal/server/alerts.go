@@ -226,6 +226,9 @@ func (s *Server) evalAlerts() {
 			active = append(active, c)
 		}
 	}
+	if set.Rules[RuleWatch] {
+		active = append(active, s.watchConditions(now)...)
+	}
 	active = append(active, s.customConditions(time.Now())...)
 	active = append(active, s.noticeConditions(time.Now())...)
 	active = append(active, s.alarmConditions(set, time.Now())...)
@@ -234,8 +237,15 @@ func (s *Server) evalAlerts() {
 	for _, c := range active {
 		keys[c.key] = true
 	}
-	var opened []*Alert
+	var opened []Alert
 	var cleared []Alert
+	type fix struct {
+		a    Alert
+		sc   Script
+		wait int
+	}
+	var fixes []fix
+	quietly := false // an alert closed without anything to tell
 	texts := false
 	s.db.change(func(d *dbData) bool {
 		open := map[string]*Alert{}
@@ -256,26 +266,42 @@ func (s *Server) evalAlerts() {
 				continue
 			}
 			a := &Alert{ID: randHex(6), Rule: c.rule, Key: c.key, DeviceID: c.devID, DeviceName: c.devName, Severity: c.sev, Title: c.title, Detail: c.detail, Opened: now}
+			if sc, r := d.repairDue(c, now); sc != nil {
+				a.Repair = &AlertRepair{Script: sc.Name, State: "running", At: now}
+				fixes = append(fixes, fix{*a, *sc, r.WaitMin})
+			} else {
+				opened = append(opened, *a)
+			}
 			d.Alerts = append(d.Alerts, a)
-			opened = append(opened, a)
 		}
+		unknown := d.keepUnknown()
 		for k, a := range open {
-			if !keys[k] {
+			if !keys[k] && !unknown[k] {
 				a.Resolved = now
+				if a.Repair.pending() || a.Repair != nil && a.Repair.State == "failed" && !a.Told { // nobody was told of it
+					a.setRepair("helped", "", time.Time{})
+					quietly = true
+					continue
+				}
 				cleared = append(cleared, *a)
 			}
 		}
+		opened = append(opened, d.settleRepairs(now)...)
 		if len(d.Alerts) > maxAlerts {
 			d.Alerts = d.Alerts[len(d.Alerts)-maxAlerts:]
 		}
-		return len(opened)+len(cleared) > 0
+		return len(opened)+len(cleared)+len(fixes) > 0 || quietly
 	})
 	if texts && len(opened)+len(cleared) == 0 {
 		s.db.later(func(*dbData) {})
 	}
+	for _, f := range fixes {
+		s.wg.Add(1)
+		go s.runRepair(f.a, f.sc, f.wait)
+	}
 	for _, a := range opened {
 		if a.Rule == RuleCustom {
-			s.notifyCustom(*a, "opened")
+			s.notifyCustom(a, "opened")
 			continue
 		}
 		msg := sevEmoji[a.Severity] + " " + a.Title
@@ -284,7 +310,7 @@ func (s *Server) evalAlerts() {
 		}
 		switch a.Rule {
 		case RuleOffline:
-			s.holdOffline(*a, "Helm Cloud: "+msg)
+			s.holdOffline(a, "Helm Cloud: "+msg)
 		case RuleSupport:
 			s.notify("Helm Cloud: " + msg) // a person is waiting
 		default:
@@ -302,7 +328,7 @@ func (s *Server) evalAlerts() {
 		switch a.Rule {
 		case RuleOffline:
 			s.holdBack(a, "Helm Cloud: ✅ Resolved: "+a.Title)
-		case RuleDiskLow:
+		case RuleDiskLow, RuleWatch:
 			s.deliver(a.Severity, "Helm Cloud: ✅ Resolved: "+a.Title)
 		}
 	}

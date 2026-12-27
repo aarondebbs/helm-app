@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,6 +51,7 @@ var commands = map[string]cmdSpec{
 	"agent.update":    {false, 10 * time.Minute},
 	"agent.uninstall": {true, 60 * time.Second},
 	"wol":             {false, 30 * time.Second},
+	"net.check":       {false, time.Minute},
 	"net.scan":        {false, 5 * time.Minute},
 	"agent.push":      {true, 25 * time.Minute},
 	// scanning and deployment
@@ -82,7 +84,7 @@ func cmdModules(name string) []string {
 		return []string{"edr"}
 	case name == "process.list", name == "process.kill", name == "eventlog":
 		return []string{"rmm", "edr"}
-	case name == "module.install", strings.HasPrefix(name, "scan."), name == "inventory", name == "ping", name == "drives.list", name == "software.list":
+	case name == "module.install", strings.HasPrefix(name, "scan."), name == "net.check", name == "inventory", name == "ping", name == "drives.list", name == "software.list":
 		return nil
 	}
 	return []string{"rmm"}
@@ -346,6 +348,16 @@ func (h *Hub) wait(id string, d time.Duration) *Job {
 	case <-time.After(d):
 	}
 	return h.snapshot(id)
+}
+
+// forget drops a finished job of the server's own, so that small regular checks do not push what people did off the list.
+func (h *Hub) forget(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if j := h.jobs[id]; j != nil && j.Status != "running" {
+		delete(h.jobs, id)
+		h.order = slices.DeleteFunc(h.order, func(x string) bool { return x == id })
+	}
 }
 
 func (h *Hub) jobsFor(deviceID string, limit int) []*Job {

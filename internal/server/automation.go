@@ -280,6 +280,11 @@ func (s *Server) handleScriptDelete(w http.ResponseWriter, r *http.Request, sess
 				delete(d.Schedules, sid)
 			}
 		}
+		for _, r := range d.AlertRules { // the rule stays and alerts without a repair
+			if r.Repair != nil && r.Repair.ScriptID == id {
+				r.Repair = nil
+			}
+		}
 	})
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

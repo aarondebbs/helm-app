@@ -61,6 +61,8 @@ type Server struct {
 	log       *log.Logger
 	handler   http.Handler
 	alarm     alarmState
+	chal      *challenges  // for passkeys
+	watchMu   sync.Mutex   // one round of checks of watched devices at a time
 	copyMu    sync.Mutex   // one round of backup copies at a time
 	upSince   atomic.Value // time.Time the background work started; PCs need a moment to reconnect after that
 }
@@ -97,6 +99,7 @@ func New(cfg Config) (*Server, error) {
 		hist:      newHistStore(),
 		stop:      make(chan struct{}),
 		sess:      newSessions(),
+		chal:      newChallenges(),
 		hub:       newHub(),
 		loginIP:   newLimiter(5, 15*time.Minute, 15*time.Minute),
 		loginAcct: newLimiter(30, time.Hour, 15*time.Minute),
@@ -132,10 +135,11 @@ func (s *Server) Store() *Store { return s.st }
 func (s *Server) StartBackground() {
 	s.upSince.Store(time.Now())
 	s.cve.start()
-	s.wg.Add(16)
+	s.wg.Add(17)
 	go s.loop(time.Hour, s.autoBackup)
 	go s.loop(10*time.Minute, func() { s.copyBackups(false) })
 	go s.loop(time.Minute, s.alarmTick)
+	go s.loop(30*time.Second, s.runWatches)
 	go s.loop(time.Hour, s.autoUpdateCheck)
 	go s.loop(5*time.Minute, s.autoServerUpdate)
 	go s.loop(10*time.Minute, s.autoInventory)
@@ -270,6 +274,13 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/account/profile", s.authed(s.handleProfileSet, true))
 	mux.HandleFunc("POST /api/account/password", s.authed(s.handleChangePassword, true))
 	mux.HandleFunc("POST /api/account/username", s.authed(s.handleChangeUsername, true))
+	mux.HandleFunc("POST /api/passkey/challenge", s.handlePasskeyChallenge)
+	mux.HandleFunc("POST /api/passkey/login", s.handlePasskeyLogin)
+	mux.HandleFunc("GET /api/account/passkeys", s.authed(s.handlePasskeys, false))
+	mux.HandleFunc("POST /api/account/passkeys/begin", s.authed(s.handlePasskeyBegin, true))
+	mux.HandleFunc("POST /api/account/passkeys", s.authed(s.handlePasskeyAdd, true))
+	mux.HandleFunc("DELETE /api/account/passkeys/{id}", s.authed(s.handlePasskeyDelete, true))
+	mux.HandleFunc("POST /api/account/passkeys/stepup", s.authed(s.handlePasskeyStepUp, true))
 	mux.HandleFunc("POST /api/stepup", s.authed(s.handleStepUp, true))
 	mux.HandleFunc("GET /api/info", s.authed(s.handleInfo, false))
 	mux.HandleFunc("GET /api/devices", s.authed(s.handleDevices, false))
@@ -311,6 +322,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/prefs", s.authed(s.handlePrefsGet, false))
 	mux.HandleFunc("GET /api/uptime", s.authed(s.handleUptime, false))
 	mux.HandleFunc("PUT /api/prefs", s.authed(s.handlePrefsPut, true))
+	mux.HandleFunc("GET /api/watches", s.authed(s.handleWatches, false))
+	mux.HandleFunc("POST /api/watches", s.authed(s.handleWatchSave, true))
+	mux.HandleFunc("PUT /api/watches/{id}", s.authed(s.handleWatchSave, true))
+	mux.HandleFunc("DELETE /api/watches/{id}", s.authed(s.handleWatchDelete, true))
+	mux.HandleFunc("POST /api/watches/{id}/check", s.authed(s.handleWatchCheck, true))
 	mux.HandleFunc("GET /api/alert-rules", s.authed(s.handleAlertRules, false))
 	mux.HandleFunc("POST /api/alert-rules", s.authed(s.handleAlertRuleSave, true))
 	mux.HandleFunc("PUT /api/alert-rules/{id}", s.authed(s.handleAlertRuleSave, true))

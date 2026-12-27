@@ -160,7 +160,7 @@ func (s *Server) handleUserReset(w http.ResponseWriter, r *http.Request, sess *s
 		writeErr(w, 500, err.Error())
 		return
 	}
-	_ = s.st.mutAccount(req.User, func(a *Admin) { a.TOTPSecret, a.LastStep = secret, 0 })
+	_ = s.st.mutAccount(req.User, func(a *Admin) { a.TOTPSecret, a.LastStep, a.Passkeys = secret, 0, nil })
 	s.sess.destroyUser(req.User)
 	s.record(r, "user_reset", "", req.User)
 	uri := OtpauthURI(req.User, secret)

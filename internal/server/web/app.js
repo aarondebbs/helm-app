@@ -147,7 +147,13 @@ function askStepUp() {
       const body = h('div', { class: 'stack' },
         h('p', { class: 'muted', style: { margin: 0 } }, usePw ? 'Two-step verification is off. Confirm with your password.' : 'This action needs a fresh code from your authenticator app. If you just signed in, wait for the next code to appear.'), code);
       code.addEventListener('keydown', e => { if (e.key === 'Enter') $('#modal-root button.primary').click(); });
+      const viaKey = h('button', { type: 'button', class: 'hidden' }, 'Use a passkey');
+      let keyed = false;
+      viaKey.addEventListener('click', action(viaKey, async () => { if (await passkeyStepUp()) { keyed = true; $('#modal-root button.primary').click(); } else toast('You have no passkey for this address yet. Add one under My account.', 'bad'); }));
+      if (passkeysWork()) rawFetch('GET', '/api/account/passkeys').then(({ data }) => { if (data && data.passkeys && data.passkeys.some(p => p.rp === data.address)) viaKey.classList.remove('hidden'); }).catch(() => { /* the code still works */ });
+      body.append(h('div', null, viaKey));
       const ok = await modal(usePw ? 'Confirm with your password' : 'Confirm with your authenticator', body, [{ label: 'Cancel', value: false }, { label: 'Confirm', value: true, cls: 'primary' }]);
+      if (keyed) return true;
       if (!ok) throw new Error('cancelled');
       const { res, data } = await rawFetch('POST', '/api/stepup', usePw ? { password: code.value } : { code: code.value });
       if (res.ok) return true;
@@ -683,6 +689,18 @@ function showLogin(msg) {
       h('b', null, 'Welcome back' + (who ? ', ' + who : '')), h('span', { class: 'muted small-text' }, 'Opening your console'), h('div', { class: 'loadbar' }, h('i'))));
     return new Promise(r => setTimeout(() => { if (page) page.classList.add('leaving'); setTimeout(r, 260); }, 900));
   };
+  const enter = async data => {
+    S.csrf = data.csrf; S.user = data.user; S.role = data.role || 'admin'; document.documentElement.dataset.role = S.role;
+    const m = await rawFetch('GET', '/api/me').then(x => x.data).catch(() => null); if (m) { S.fullName = m.fullName || ''; S.email = m.email || ''; S.title = m.title || ''; }
+    await welcome(S.fullName ? S.fullName.split(' ')[0] : S.user);
+    if (fx) fx.stop();
+    boot2();
+  };
+  const pkBtn = h('button', { type: 'button', class: 'pkbtn', style: { justifyContent: 'center', padding: '10px', width: '100%' } }, icon('lock'), 'Sign in with a passkey');
+  pkBtn.addEventListener('click', async () => {
+    pkBtn.disabled = true; err.classList.add('hidden');
+    try { await enter(await passkeySignIn()); } catch (ex) { if (ex.message !== 'cancelled') fail(ex.message); pkBtn.disabled = false; }
+  });
   const form = h('form', { class: 'stack', onsubmit: async e => {
     e.preventDefault(); btn.disabled = true; btn.classList.add('busy'); btnText.textContent = 'Signing in…'; err.classList.add('hidden');
     let ok = false;
@@ -690,12 +708,7 @@ function showLogin(msg) {
       const { res, data } = await rawFetch('POST', '/api/login', { user: user.value, password: pw.value, code: code.value });
       if (!res.ok) throw new Error((data && data.error) || 'Sign-in failed');
       ok = true;
-      S.csrf = data.csrf; S.user = data.user; S.role = data.role || 'admin'; document.documentElement.dataset.role = S.role;
-      const me = rawFetch('GET', '/api/me').then(x => x.data).catch(() => null);
-      const m = await me; if (m) { S.fullName = m.fullName || ''; S.email = m.email || ''; S.title = m.title || ''; }
-      await welcome(S.fullName ? S.fullName.split(' ')[0] : S.user);
-      if (fx) fx.stop();
-      boot2();
+      await enter(data);
     } catch (ex) { fail(ex.message); }
     finally { if (!ok) { btn.disabled = false; btn.classList.remove('busy'); btnText.textContent = 'Sign in'; } }
   } },
@@ -703,7 +716,7 @@ function showLogin(msg) {
     h('label', { class: 'field' }, h('span', null, 'Password'), h('span', { class: 'pwwrap' }, pw, eye), caps),
     codeField,
     err, btn);
-  card.append(gbox, orline, form);
+  card.append(gbox, orline, form, passkeysWork() ? pkBtn : null);
   const canvas = h('canvas', { class: 'fleetcanvas', 'aria-hidden': 'true' });
   const ticker = h('ul', { class: 'hidden', 'aria-hidden': 'true' });
   clear($('#app')).append(h('div', { class: 'loginpage split' },
@@ -1212,7 +1225,7 @@ async function viewActivity() {
         case 'login': return T(r.user || 'Someone', det === 'google' ? 'signed in with Google' : 'signed in', '', 'access', 'in', 'ok');
         case 'login_failed': return T('', 'A sign-in failed' + (det ? ' (' + det + ')' : ''), '', 'access', 'warn', 'bad');
         case 'logout': return T(r.user || 'Someone', 'signed out', '', 'access', 'out');
-        case 'stepup': return T('', 'Authenticator code confirmed for a sensitive action', '', 'access', 'key');
+        case 'stepup': return T('', 'Confirmed a sensitive action', '', 'access', 'key');
         case 'stepup_failed': return T('', 'A wrong authenticator code was entered', '', 'access', 'warn', 'bad');
         case 'enroll': return T('', 'A new PC connected: ' + det, '', 'pc', 'plus', 'ok');
         case 'enroll_rejected': return T('', 'A PC tried to connect with an invalid or used installer: ' + det, '', 'pc', 'warn', 'bad');
@@ -1254,6 +1267,14 @@ async function viewActivity() {
         case 'server_updated': return T('', 'Updated the Helm Cloud server', '', 'admin', 'zap', 'ok');
         case 'server_update_undone': return T('', 'A server update did not work and was undone: ' + det, '', 'admin', 'warn', 'bad');
         case 'server_update_failed': return T('', 'A server update failed: ' + det, '', 'admin', 'warn', 'bad');
+        case 'backup_copied': return T('', 'Copied the newest backup to the other place', '', 'admin', 'file');
+        case 'passkey_added': return T('', 'Added the passkey ' + det, '', 'access', 'key');
+        case 'passkey_removed': return T('', 'Removed the passkey ' + det, '', 'access', 'key');
+        case 'maintenance_on': return T('', 'Started maintenance for', dev, 'pc', 'gear');
+        case 'maintenance_off': return T('', 'Ended maintenance for', dev, 'pc', 'gear');
+        case 'repair_started': return T('', 'Ran a repair script (' + det + ') on', dev, 'pc', 'zap');
+        case 'watch_saved': return T('', 'Saved the watched device ' + det, '', 'admin', 'net');
+        case 'watch_deleted': return T('', 'Stopped watching ' + det, '', 'admin', 'net');
         case 'data_repaired': return T('', 'Repaired a damaged data file', '', 'admin', 'warn', 'bad');
         case 'agents_updated': return T('', 'Updated agents on the PCs', '', 'admin', 'zap', 'ok');
         case 'script_run': return T('', 'Ran a saved script', dev, 'pc', 'zap');

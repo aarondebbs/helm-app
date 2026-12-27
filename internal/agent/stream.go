@@ -108,6 +108,14 @@ func (s *Streamer) Tune(m InputMsg) {
 // Refresh sends the whole picture again.
 func (s *Streamer) Refresh() { s.force = true }
 
+// Reroute is called when the pictures take another way to the viewer. With lost, some never arrived: start afresh.
+func (s *Streamer) Reroute(lost bool) {
+	s.pacer.Reroute(lost)
+	if lost {
+		s.force = true
+	}
+}
+
 // Interval is the shortest time between two pictures.
 func (s *Streamer) Interval() time.Duration { return time.Second / time.Duration(max(1, s.fps)) }
 

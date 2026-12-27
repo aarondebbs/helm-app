@@ -347,7 +347,7 @@ func connect() {
 			pPostMessage.Call(hwnd, msgClip, 0, 0)
 		},
 		Stats: func(st viewer.Stats) {
-			line := fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms · window %d · target %d", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net, st.Win, st.Target)
+			line := route(st.Direct) + fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms · window %d · target %d", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net, st.Win, st.Target)
 			if st.Cap > 0 {
 				line += fmt.Sprintf(" · carries %d KB/s", st.Cap)
 			}
@@ -950,4 +950,12 @@ func logStats(line string) {
 		statsLog.f = f
 	}
 	_, _ = fmt.Fprintf(statsLog.f, "%s  %s\n", time.Now().Format("15:04:05"), line)
+}
+
+// route names the way the picture takes, for the title bar.
+func route(direct bool) string {
+	if direct {
+		return "direct · "
+	}
+	return ""
 }

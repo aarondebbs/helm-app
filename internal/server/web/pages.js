@@ -138,16 +138,12 @@ function backupPanel() {
     let hl, bl;
     try { [hl, bl] = await Promise.all([api('GET', '/api/health'), api('GET', '/api/backups')]); } catch (e) { clear(box).append(h('div', { class: 'notice bad' }, e.message)); return; }
     const kv = rows => h('dl', { class: 'kv' }, rows.map(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
-    const file = h('input', { type: 'file', accept: '.zip', class: 'hidden' });
+    const file = h('input', { type: 'file', accept: '.zip,.helmbackup', class: 'hidden' });
     file.addEventListener('change', async () => {
       const f = file.files[0]; if (!f) return;
       try {
-        await ensureStepUp();
-        const res = await fetch('/api/backups/upload', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': S.csrf, 'Content-Type': 'application/zip' }, body: f });
-        const d = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(d.error || 'upload failed');
-        toast('Backup added. Restore it from the list.', 'ok'); draw();
-      } catch (e) { toast(e.message, 'bad'); }
+        if (await uploadBackup(f)) { toast('Backup added. Restore it from the list.', 'ok'); draw(); }
+      } catch (e) { if (e.message !== 'cancelled') toast(e.message, 'bad'); }
       file.value = '';
     });
     clear(box).append(
@@ -323,7 +319,7 @@ const RULE_TEMPLATES = [
 async function ruleDialog(rule) {
   const isNew = !rule.id;
   const r = Object.assign({ name: '', enabled: true, kind: 'metric', metric: 'cpu', op: '>', value: 90, forMin: 10, minutes: 30, software: '', present: false, service: '', target: { all: true }, severity: 'warning', telegram: true, webhook: '' }, rule);
-  const devs = await getDevices().catch(() => []);
+  const devs = await getDevices().catch(() => []), scripts = await api('GET', '/api/scripts').catch(() => []);
   const groups = [...new Set(devs.map(d => d.group).filter(Boolean))], tags = [...new Set(devs.flatMap(d => d.tags || []))];
   const sel = (opts, val) => h('select', null, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(val) }, l)));
   const name = h('input', { type: 'text', maxLength: 80, value: r.name, placeholder: 'e.g. Reception CPU stuck high' });
@@ -343,6 +339,10 @@ async function ruleDialog(rule) {
   const sev = sel([['info', 'Information'], ['warning', 'Warning'], ['critical', 'Critical']], r.severity);
   const tg = h('input', { type: 'checkbox', checked: !!r.telegram });
   const hook = h('input', { type: 'url', maxLength: 500, value: r.webhook || '', placeholder: 'https://hooks.slack.com/… (optional)' });
+  const rep = r.repair || {}, repScript = sel([['', 'Only tell me']].concat(scripts.map(x => [x.id, 'First run: ' + x.name])), rep.scriptId || '');
+  const repWait = h('input', { type: 'number', min: 1, max: 120, value: rep.waitMin || 5, style: { width: '6em' } });
+  const repRow = h('div', { class: 'row' }, h('span', { class: 'muted' }, 'and tell me when it is not solved within'), repWait, h('span', { class: 'muted' }, 'minutes'));
+  const repBox = h('div', { class: 'field' }, h('span', null, 'When it happens'), repScript, repRow, h('span', { class: 'hint' }, scripts.length ? 'The script comes from Automation. If it solves the problem you get no message, only a note in the list of alerts. After three repairs in a day on one PC, Helm tells you anyway.' : 'Save a script under Automation, and it can try to solve the problem before you are told.'));
   const secs = { metric: h('div', { class: 'row' }, metric, op, value, h('span', { class: 'muted' }, 'for'), forMin, h('span', { class: 'muted' }, 'min (0 = at once)')),
     offline: h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Not seen for'), minutes, h('span', { class: 'muted' }, 'minutes')),
     software: h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Alert when'), soft, present, h('span', { class: 'muted' }, '(from the last software scan)')),
@@ -350,9 +350,10 @@ async function ruleDialog(rule) {
   const sync = () => {
     for (const k in secs) secs[k].classList.toggle('hidden', k !== kind.value);
     scopeVal.classList.toggle('hidden', scope.value === 'all');
+    repBox.classList.toggle('hidden', kind.value === 'offline'); repRow.classList.toggle('hidden', !repScript.value);
     scopeList.replaceChildren(...(scope.value === 'group' ? groups : tags).map(x => h('option', { value: x })));
   };
-  kind.addEventListener('change', sync); scope.addEventListener('change', sync);
+  kind.addEventListener('change', sync); scope.addEventListener('change', sync); repScript.addEventListener('change', sync);
   const fill = t => {
     const x = Object.assign({}, r, t.r); name.value = x.name; kind.value = x.kind; metric.value = x.metric || 'cpu'; op.value = x.op || '>'; value.value = x.value ?? 90; forMin.value = x.forMin ?? 0;
     minutes.value = x.minutes || 30; soft.value = x.software || ''; present.value = String(!!x.present); service.value = x.service || ''; sev.value = x.severity; sync();
@@ -362,7 +363,7 @@ async function ruleDialog(rule) {
     h('label', { class: 'field' }, h('span', null, 'Name'), name),
     h('label', { class: 'field' }, h('span', null, 'Alert when'), kind), secs.metric, secs.offline, secs.software, secs.service,
     h('div', { class: 'field' }, h('span', null, 'Applies to'), h('div', { class: 'row' }, scope, scopeVal, scopeList)),
-    h('label', { class: 'field' }, h('span', null, 'How serious'), sev),
+    h('label', { class: 'field' }, h('span', null, 'How serious'), sev), repBox,
     h('label', { class: 'row tight' }, tg, ' Also send to Telegram and e-mail (when they are set up in Settings)'),
     h('label', { class: 'field' }, h('span', null, 'Webhook (Slack, Teams, Discord or any address that accepts a JSON post)'), hook),
     h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Every rule shows in the Alerts list. The alert closes by itself when the condition clears.'));
@@ -371,6 +372,7 @@ async function ruleDialog(rule) {
   if (!ok) return false;
   const target = scope.value === 'group' ? { group: scopeVal.value.trim() } : scope.value === 'tag' ? { tag: scopeVal.value.trim().toLowerCase() } : { all: true };
   const out = { name: name.value, enabled: r.enabled, kind: kind.value, target, severity: sev.value, telegram: tg.checked, webhook: hook.value.trim() };
+  if (out.kind !== 'offline' && repScript.value) out.repair = { scriptId: repScript.value, waitMin: Number(repWait.value) || 5 };
   if (out.kind === 'metric') Object.assign(out, { metric: metric.value, op: op.value, value: Number(value.value), forMin: Number(forMin.value) || 0 });
   if (out.kind === 'offline') out.minutes = Number(minutes.value);
   if (out.kind === 'software') Object.assign(out, { software: soft.value, present: present.value === 'true' });
@@ -386,7 +388,7 @@ function customRulesPanel(onChange) {
     try { rules = (await api('GET', '/api/alert-rules')).rules; } catch (e) { clear(host).append('Could not load rules: ' + e.message); return; }
     const row = x => h('div', { class: 'finding', style: { gridTemplateColumns: '1fr auto' } },
       h('div', null, h('div', { class: 'ft' }, x.name, ' ', sevBadge(x.severity), x.open ? h('span', { class: 'muted' }, '  · ' + x.open + ' open') : null),
-        h('div', { class: 'fd' }, x.summary + ' · ' + (x.target.group ? 'group ' + x.target.group : x.target.tag ? 'tag ' + x.target.tag : 'all PCs') + (x.webhook ? ' · webhook' : '') + (x.telegram ? ' · Telegram/e-mail' : '')),
+        h('div', { class: 'fd' }, x.summary + ' · ' + (x.target.group ? 'group ' + x.target.group : x.target.tag ? 'tag ' + x.target.tag : 'all PCs') + (x.repair ? ' · tries a repair script first' : '') + (x.webhook ? ' · webhook' : '') + (x.telegram ? ' · Telegram/e-mail' : '')),
         x.enabled ? null : h('div', { class: 'muted small-text' }, 'Switched off')),
       h('div', { class: 'row tight' },
         actionButton(x.enabled ? 'Switch off' : 'Switch on', async () => { const { open, summary, created, ...body } = x; await api('PUT', '/api/alert-rules/' + x.id, Object.assign(body, { enabled: !x.enabled })); load(); onChange && onChange(); }, 'small'),
@@ -408,7 +410,7 @@ async function viewAlerts() {
   shell('alerts', [pageHead('Alerts', 'Problems that need your attention', [h('a', { class: 'btn', href: '#/settings' }, 'Alert settings'),
     actionButton('Clear resolved', async () => { await api('POST', '/api/alerts/clear', {}); load(); })]), host]);
   const my = routeToken;
-  const rulesPanel = customRulesPanel(() => load());
+  const rulesPanel = customRulesPanel(() => load()), watchesPanel = watchPanel();
   const f = { sev: 'all' };
   const tone = s => s === 'critical' ? 'bad' : s === 'warning' ? 'warn' : 'info';
   const load = async () => {
@@ -422,7 +424,7 @@ async function viewAlerts() {
     const shown = f.sev === 'all' ? open : open.filter(a => a.severity === f.sev);
     const row = a => h('div', { class: 'wrow ' + tone(a.severity) },
       h('span', { class: 'edge' }),
-      h('div', { class: 'wmain' }, h('b', null, a.title), a.detail ? h('span', { class: 'muted small-text' }, a.detail) : null,
+      h('div', { class: 'wmain' }, h('b', null, a.title), a.detail ? h('span', { class: 'muted small-text' }, a.detail) : null, repairLine(a),
         h('span', { class: 'muted small-text' }, [sevName(a.severity), 'opened ' + fmtAgo(a.opened), isZero(a.resolved) ? null : 'resolved ' + fmtAgo(a.resolved), a.acked && isZero(a.resolved) ? 'acknowledged' : null].filter(Boolean).join(' · '))),
       h('div', { class: 'astrip' }, a.deviceId && a.rule !== 'new_device' ? ustrip(a.deviceId) : null),
       h('div', { class: 'wacts' }, a.deviceId && a.rule !== 'new_device' ? h('a', { class: 'btn small', href: '#/d/' + a.deviceId + (a.rule === 'security' || a.rule === 'patches' ? '/security' : '') }, 'View PC') : a.rule === 'new_device' ? h('a', { class: 'btn small', href: '#/devices' }, 'Review') : null,
@@ -437,9 +439,15 @@ async function viewAlerts() {
         unseen.length > 1 ? actionButton('Acknowledge all', async () => { for (const a of unseen) await api('POST', `/api/alerts/${a.id}/ack`, {}); toast('Acknowledged ' + unseen.length + ' alerts', 'ok'); load(); }, 'small') : null)),
         shown.length ? h('div', { class: 'work apage' }, shown.map(row)) : emptyState('🎉', open.length ? 'Nothing at this level' : 'All clear', open.length ? 'Pick another level above to see the rest.' : 'No open alerts. Helm checks continuously and can message you on Telegram when something breaks.')),
       done.length ? h('details', { class: 'panel flush fold', style: { marginTop: '16px' } }, h('summary', null, 'Resolved (' + done.length + ')'), h('div', { class: 'work apage' }, done.slice(0, 100).map(row))) : null,
-      rulesPanel);
+      rulesPanel, watchesPanel);
   };
   load(); every(10000, load);
+}
+// How the repair of an alert is going.
+function repairLine(a) {
+  const r = a.repair; if (!r) return null;
+  return h('span', { class: 'small-text' }, { running: '🔧 Running the script "' + r.script + '"…', waiting: '🔧 The script "' + r.script + '" ran. Checking until ' + fmtShort(r.until) + ' that it helped.',
+    helped: '🔧 Solved by the script "' + r.script + '".', failed: '🔧 The script "' + r.script + '" did not solve it: ' + (r.detail || 'unknown reason') + '.' }[r.state] || '');
 }
 const sevName = s => ({ critical: 'Critical', warning: 'Warning', info: 'Information' }[s] || s);
 
@@ -683,12 +691,13 @@ async function viewSettings() {
     if (S.role !== 'viewer') { by['Brand colour'] = brandPanel(); by['Maker logos'] = makerLogosPanel(); }
     by['Patch window'] = patchWindowPanel();
     by['Phone notifications'] = pushPanel();
+    by['Quiet hours'] = quietPanel(); by['Outside alarm'] = outsideAlarmPanel(); by['Backup copies'] = backupCopyPanel();
     const groups = [['look', 'Look', 'Theme, density, brand colour', ['Theme', 'Brand colour', 'Maker logos']],
       ['updates', 'Updates', 'Versions and patching', ['Updates', 'Patch window']],
-      ['alerts', 'Alerts', 'Rules, thresholds, phone, Telegram, e-mail', ['Alert rules', 'Thresholds', 'Phone notifications', 'Telegram notifications', 'E-mail notifications']],
+      ['alerts', 'Alerts', 'Rules, quiet hours, phone, Telegram, e-mail', ['Alert rules', 'Thresholds', 'Quiet hours', 'Phone notifications', 'Telegram notifications', 'E-mail notifications']],
       ['scanning', 'Scanning', 'Vulnerability database', ['Vulnerability scanning']],
       ['signin', 'Sign-in', 'Google', ['Google sign-in']],
-      ['backups', 'Backups and health', 'Restore points, self-check', ['Backups and health']]];
+      ['backups', 'Backups and health', 'Restore points, copies, outside alarm', ['Backups and health', 'Backup copies', 'Outside alarm']]];
     let cur = store.get('settab', 'look'); if (!groups.some(g => g[0] === cur)) cur = 'look';
     const saveRow = host.lastChild, panes = {}, links = {};
     const q = h('input', { type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', class: 'setsearch' });
@@ -749,6 +758,7 @@ async function viewAccount() {
         }, 'primary'))))),
     h('div', { class: 'stack' },
       panel('Two-step verification', 'Authenticator app', null, h('div', { class: 'stack' }, h('div', { id: 'totp-box' }, h('span', { class: 'spinner' })))),
+      passkeyPanel(),
       S.role !== 'viewer' && S.user ? usersPanel() : null,
       panel('Session', null, null, h('div', { class: 'row spread' }, h('span', null, 'Signed in as ', h('b', null, S.user)), h('button', { onclick: logout }, 'Sign out')))));
 }

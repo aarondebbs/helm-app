@@ -204,5 +204,16 @@ func (p *Pacer) Ack(now time.Time, n int) {
 }
 
 // InFlight is how many pictures are travelling, and Floor the link's own delay in milliseconds (0 until measured).
+// Reroute forgets what was learned about the link, because the pictures now take another way. With lost, the pictures that
+// were travelling will never be acknowledged.
+func (p *Pacer) Reroute(lost bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.floor, p.floorAt, p.peak, p.samples, p.guess, p.cut = 0, time.Time{}, 0, nil, 0, time.Time{}
+	if lost {
+		p.acked, p.inflight, p.sent = p.seq, 0, map[int]sentFrame{}
+	}
+}
+
 func (p *Pacer) InFlight() int  { p.mu.Lock(); defer p.mu.Unlock(); return p.seq - p.acked }
 func (p *Pacer) Floor() float64 { p.mu.Lock(); defer p.mu.Unlock(); return p.floor * 1000 }
