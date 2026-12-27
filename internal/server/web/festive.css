@@ -1,0 +1,28 @@
+/* The Christmas look: html[data-festive] is set by theme.js from 1 December to 6 January, unless it is switched off in
+   Settings > Look. It decorates and never touches status colours, so red still means trouble and green still means fine. */
+.xhat, .xsnow, .xlights, .xgreet { display: none; }
+html[data-festive] .xgreet { display: block; margin: 0 0 6px; color: var(--accent); font-weight: 600; }
+html[data-festive] .xhat { display: inline; }
+html[data-festive] .brand svg, html[data-festive] .loginbrand svg { overflow: visible; }
+
+html[data-festive]:not([data-nav="paper"]):not([data-nav="tint"]) { --nav: #0c2b23; --nav-text: #b9d0c6; --nav-mute: #86a698; }
+html[data-festive] .loginart, html[data-festive] #splash { background: linear-gradient(180deg, #0b1b2b, #0c2b23); }
+
+html[data-festive] .xsnow { display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+html[data-festive] .sidebar > :not(.xsnow) { position: relative; }
+.xsnow i { position: absolute; left: 0; right: 0; top: -260px; bottom: 0; background-size: 200px 260px; animation: xfall 26s linear infinite; background-image: radial-gradient(circle at 64px 81px, rgba(255,255,255,0.40) 1.1px, transparent 2.1px), radial-gradient(circle at 43px 27px, rgba(255,255,255,0.38) 1.1px, transparent 2.1px), radial-gradient(circle at 78px 208px, rgba(255,255,255,0.85) 0.9px, transparent 2.1px), radial-gradient(circle at 137px 141px, rgba(255,255,255,0.53) 1.4px, transparent 2.1px), radial-gradient(circle at 31px 71px, rgba(255,255,255,0.46) 1.5px, transparent 2.1px), radial-gradient(circle at 168px 210px, rgba(255,255,255,0.48) 1.1px, transparent 2.1px); }
+.xsnow i + i { top: -340px; background-size: 240px 340px; animation: xfall2 17s linear infinite; background-image: radial-gradient(circle at 46px 162px, rgba(255,255,255,0.49) 2.1px, transparent 2.8px), radial-gradient(circle at 222px 194px, rgba(255,255,255,0.39) 1.9px, transparent 2.8px), radial-gradient(circle at 175px 202px, rgba(255,255,255,0.60) 1.5px, transparent 2.8px), radial-gradient(circle at 125px 147px, rgba(255,255,255,0.39) 2.1px, transparent 2.8px); opacity: .7; }
+@keyframes xfall { to { transform: translateY(260px); } }
+@keyframes xfall2 { to { transform: translateY(340px); } }
+html[data-nav="paper"] .sidebar .xsnow, html[data-nav="tint"] .sidebar .xsnow { display: none !important; }
+
+html[data-festive] .xlights { display: block; position: absolute; left: 0; right: 0; top: 100%; height: 22px; pointer-events: none; }
+.loginart .xlights { top: 0 !important; }
+.xlights i { position: absolute; inset: 0; background-repeat: repeat-x; background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2222%22 viewBox=%220 0 160 22%22%3E%3Cpath d=%22M0 1 Q20 13 40 1 Q60 13 80 1 Q100 13 120 1 Q140 13 160 1%22 fill=%22none%22 stroke=%22%235f7a6c%22 stroke-width=%221.4%22/%3E%3Ccircle cx=%2220%22 cy=%2213%22 r=%227%22 fill=%22%23e5484d%22 opacity=%22.22%22/%3E%3Crect x=%2218.4%22 y=%226%22 width=%223.2%22 height=%223%22 rx=%221%22 fill=%22%235f7a6c%22/%3E%3Cpath d=%22M20 18.5c-2.6 0-3.6-2.4-3.6-4.6 0-2.4 1.6-5.2 3.6-5.2s3.6 2.8 3.6 5.2c0 2.2-1 4.6-3.6 4.6z%22 fill=%22%23e5484d%22/%3E%3Ccircle cx=%22100%22 cy=%2213%22 r=%227%22 fill=%22%233fb27f%22 opacity=%22.22%22/%3E%3Crect x=%2298.4%22 y=%226%22 width=%223.2%22 height=%223%22 rx=%221%22 fill=%22%235f7a6c%22/%3E%3Cpath d=%22M100 18.5c-2.6 0-3.6-2.4-3.6-4.6 0-2.4 1.6-5.2 3.6-5.2s3.6 2.8 3.6 5.2c0 2.2-1 4.6-3.6 4.6z%22 fill=%22%233fb27f%22/%3E%3C/svg%3E"); animation: xtwinkle 3.2s ease-in-out infinite; }
+.xlights i + i { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2222%22 viewBox=%220 0 160 22%22%3E%3Ccircle cx=%2260%22 cy=%2213%22 r=%227%22 fill=%22%23f2b84b%22 opacity=%22.22%22/%3E%3Crect x=%2258.4%22 y=%226%22 width=%223.2%22 height=%223%22 rx=%221%22 fill=%22%235f7a6c%22/%3E%3Cpath d=%22M60 18.5c-2.6 0-3.6-2.4-3.6-4.6 0-2.4 1.6-5.2 3.6-5.2s3.6 2.8 3.6 5.2c0 2.2-1 4.6-3.6 4.6z%22 fill=%22%23f2b84b%22/%3E%3Ccircle cx=%22140%22 cy=%2213%22 r=%227%22 fill=%22%235aa9f0%22 opacity=%22.22%22/%3E%3Crect x=%22138.4%22 y=%226%22 width=%223.2%22 height=%223%22 rx=%221%22 fill=%22%235f7a6c%22/%3E%3Cpath d=%22M140 18.5c-2.6 0-3.6-2.4-3.6-4.6 0-2.4 1.6-5.2 3.6-5.2s3.6 2.8 3.6 5.2c0 2.2-1 4.6-3.6 4.6z%22 fill=%22%235aa9f0%22/%3E%3C/svg%3E"); animation-delay: -1.6s; }
+@keyframes xtwinkle { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+@media (prefers-reduced-motion: reduce) { .xsnow i, .xlights i { animation: none !important; } }
+html[data-motion="reduced"] .xsnow i, html[data-motion="off"] .xsnow i, html[data-motion="reduced"] .xlights i, html[data-motion="off"] .xlights i { animation: none !important; }
+@media print { .xsnow, .xlights, .xhat { display: none !important; } }
+html[data-festive] .sidebar .brand { flex: none; overflow: visible; }

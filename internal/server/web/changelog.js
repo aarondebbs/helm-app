@@ -11,6 +11,7 @@ const CHANGELOG = [
     'Repair script on an alert: a custom rule can run one of your scripts and tells you whether it helped.',
     'An offline PC says why: shut down from the console, stopped in an orderly way, or connection lost. When it is back, it reports what was wrong, for example a DNS problem.',
     'Quiet hours, one message when several PCs drop together, and a maintenance mode for a PC you are working on.',
+    'A Christmas look for the console and the agent from 1 December to 6 January. It goes away by itself, and you can switch it off for your account in Settings > Look.',
   ], better: [
     'Pages with several panels and a PC\u2019s page fit small phones better.',
   ] },

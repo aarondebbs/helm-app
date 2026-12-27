@@ -216,7 +216,9 @@ async function viewDashboard() {
       acts: [a.deviceId ? h('a', { class: 'btn small', href: '#/d/' + a.deviceId }, 'Open PC') : null, actionButton('Dismiss', async () => { await api('POST', `/api/alerts/${a.id}/ack`, {}); draw(); refreshAlertCount(); }, 'small ghost')] });
     work.sort((x, y) => y.rank - x.rank || new Date(y.when || 0) - new Date(x.when || 0));
     const urgent = work.filter(w => w.tone === 'bad').length;
+    const now = new Date(), greet = now.getMonth() === 11 && now.getDate() <= 26 ? 'Merry Christmas' : 'Happy New Year';
     clear(lead).append(
+      h('p', { class: 'xgreet' }, greet + (S.user ? ', ' + S.user : '')),
       d.total === 0 ? h('h1', null, 'Add your first PC.') : work.length ? h('h1', null, h('span', { class: 'sdot ' + (urgent ? 'bad' : 'warn') }), work.length === 1 ? 'One thing needs you.' : work.length + ' things need you.') : h('h1', null, h('span', { class: 'sdot ok' }), 'Nothing needs you.'),
       h('p', { class: 'leadsub' }, d.total ? [plural(d.total, 'PC'), d.online + ' online', d.scored ? 'average security score ' + d.avgScore : 'not scanned yet'].join(' · ') + (urgent ? '. ' + urgent + ' urgent.' : '.') : 'Create an enrollment token, install the agent on a PC, and this page shows how the fleet is doing.'),
       h('div', { class: 'row', style: { marginTop: '14px' } }, d.total ? actionButton('Scan all PCs', async () => { const r = await api('POST', '/api/run/scan', { target: { all: true } }); toast('Scanning ' + plural(r.results.length, 'PC'), 'ok'); }) : h('a', { class: 'btn primary', href: '#/enroll' }, icon('download'), 'Download agent'),

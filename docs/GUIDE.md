@@ -294,6 +294,12 @@ Run Helm Cloud behind Tailscale ACLs or an allow-list where you can, and keep ad
 
 See [ANTIVIRUS.md](ANTIVIRUS.md).
 
+## Christmas look
+
+From 1 December to 6 January the console shows lights and snow, and the agent's taskbar icon, status card, panel and chat page dress
+up too (a Mac shows a snowflake in the menu bar). Status colours keep their meaning. It goes away by itself on 7 January. Each
+console user can switch it off under *Settings → Look*.
+
 ## Appearance and brand colour
 
 Settings, Appearance: mode (system, light, dark; the top-bar button toggles it), accent colour (six palettes checked for contrast) and density are saved in the browser, so each person sees their own. The brand colour (Settings, Look, Brand colour) is shared by everyone and is also the colour of the agent on each PC; viewers cannot change it. The console is always Helm Cloud: it has no custom name or logo.

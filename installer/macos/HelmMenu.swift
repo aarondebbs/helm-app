@@ -45,7 +45,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         let state = fresh ? (status.state ?? "offline") : "stopped"
         let symbol: String
         switch state {
-        case "connected": symbol = "checkmark.shield"
+        case "connected": symbol = festive() ? "snowflake" : "checkmark.shield"
         case "pending", "connecting", "starting": symbol = "clock"
         default: symbol = "exclamationmark.triangle"
         }
@@ -59,6 +59,12 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
             }
             b.toolTip = headline()
         }
+    }
+
+    // The Christmas look: 1 December to 6 January, the same dates as the agent (festive.go) and the console.
+    func festive() -> Bool {
+        let c = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: Date())
+        return c.month == 12 || (c.month == 1 && (c.day ?? 31) <= 6)
     }
 
     func headline() -> String {

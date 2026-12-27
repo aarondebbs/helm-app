@@ -95,7 +95,7 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; font-src 'self'")
 		w.Header().Set("X-Frame-Options", "DENY")
-		_, _ = w.Write([]byte(panelPage))
+		_, _ = w.Write([]byte(festivePage(panelPage)))
 	}, false))
 	mux.HandleFunc("GET /panel/{tok}/logo", guard(func(w http.ResponseWriter, r *http.Request) {
 		a.stMu.Lock()
@@ -145,7 +145,7 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'")
 		w.Header().Set("X-Frame-Options", "DENY")
-		_, _ = w.Write([]byte(chatPage))
+		_, _ = w.Write([]byte(festivePage(chatPage)))
 	}, false))
 	mux.HandleFunc("GET /chat/{tok}/logo", guard(func(w http.ResponseWriter, r *http.Request) {
 		a.stMu.Lock()

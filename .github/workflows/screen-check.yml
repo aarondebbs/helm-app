@@ -11,7 +11,7 @@ concurrency:
   group: screen-check-${{ github.ref }}
   cancel-in-progress: true
 env:
-  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share|DirectFirewall|NetCheck'
+  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share|DirectFirewall|NetCheck|Festive'
 jobs:
   windows:
     runs-on: windows-latest
@@ -23,6 +23,11 @@ jobs:
       - name: Stream tests
         shell: bash
         run: go test ./internal/viewer ./internal/direct ./internal/netscan && go test ./internal/agent -run "$TESTS"
+      - name: The status card above the taskbar
+        shell: bash
+        run: HELM_SHOT="$RUNNER_TEMP/card.png" go test ./internal/agent -run TestFestiveTray -v -count=1
+      - uses: actions/upload-artifact@v4
+        with: { name: card, path: '${{ runner.temp }}/card.png', if-no-files-found: ignore, retention-days: 3 }
       - name: Build both programs
         run: go build ./cmd/helm-agent ./cmd/helm-viewer
       - name: Open a network share with a name and password

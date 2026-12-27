@@ -414,6 +414,13 @@ func (f *flyoutState) paint(hwnd uintptr) {
 	)
 
 	fill(fRect{0, 0, W, H}, col.bg)
+	if festive(time.Now()) { // a string of lights along the top edge
+		fill(box(0, 0, flWidth, 2), col.line)
+		for i := 0; i < 15; i++ {
+			c := festiveLights[i%len(festiveLights)]
+			round(box(8+float64(i)*24, 2, 6, 9), 3, rgb(c[0], c[1], c[2]), rgb(c[0], c[1], c[2]))
+		}
+	}
 
 	// header
 	title := "Helm Agent"

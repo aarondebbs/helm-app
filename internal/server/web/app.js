@@ -420,7 +420,7 @@ function applyWholeLook(l) { store.set('theme', l.mode); store.set('look', Objec
 function adoptSavedLook(p) {
   const l = p && p.look; if (!l || typeof l !== 'object') return;
   if (['dark', 'light', 'system'].includes(l.mode)) store.set('theme', l.mode);
-  store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav, motion: l.motion, status: l.status, text: l.text }); helmApplyLook();
+  store.set('look', { accent: l.accent, density: l.density, shape: l.shape, nav: l.nav, motion: l.motion, status: l.status, text: l.text, festive: l.festive }); helmApplyLook();
 }
 function themeButton() {
   const b = h('button', { class: 'iconbtn', type: 'button' });
@@ -436,6 +436,16 @@ function brandMark() {
 function paintBrand() { S.brandRev = Date.now(); document.querySelectorAll('.sidebar .brand').forEach(n => { clear(n).append(...brandMark()); }); }
 
 // ---------- layout ----------
+// The Christmas look (theme.js decides when). These parts are always there and festive.css shows them only in season.
+const santaHat = () => {
+  const g = svg('g', { class: 'xhat', transform: 'translate(3 -20) rotate(14)' });
+  g.append(svg('path', { d: 'M-17 0 C-15 -15 -4 -23 9 -19 C17 -17 21 -10 23 -3 C18 -8 15 -8 14 0 Z', fill: '#d8323c' }),
+    svg('rect', { x: -20, y: -3, width: 37, height: 9, rx: 4.5, fill: '#fff' }), svg('circle', { cx: 23, cy: -1, r: 5, fill: '#fff' }));
+  return g;
+};
+const snow = () => h('div', { class: 'xsnow', 'aria-hidden': 'true' }, h('i'), h('i'));
+const garland = () => h('div', { class: 'xlights', 'aria-hidden': 'true' }, h('i'), h('i'));
+
 const LOGO = () => {
   // The Helm Cloud mark: a hub, eight spokes and eight PC tiles; one tile is hollow (offline).
   const s = svg('svg', { viewBox: '-35 -35 70 70' });
@@ -447,6 +457,7 @@ const LOGO = () => {
         : svg('rect', { x: 24.5, y: -4, width: 8, height: 8, rx: 2.2, fill: 'currentColor', style: '--k:' + k }));
     s.append(g);
   }
+  s.append(santaHat());
   return s;
 };
 
@@ -521,6 +532,7 @@ function shell(active, content) {
   const badge = key => { const b = h('span', { class: 'count hidden' }); badges[key].push(b); return b; };
   const side = h('aside', { class: 'sidebar', id: 'sidebar' },
     h('div', { class: 'brand' }, ...brandMark()),
+    snow(),
     NAV.map(([group, links]) => [h('div', { class: 'navgroup' }, group), links.map(([href, label, ic, key]) => {
       const a = h('a', { href, class: 'navlink' + (active === key ? ' active' : ''), onclick: () => side.classList.remove('open') }, icon(ic), label);
       if (key === 'alerts' || key === 'inbox') a.append(badge(key === 'alerts' ? 'alerts' : 'chat'));
@@ -533,7 +545,7 @@ function shell(active, content) {
     h('button', { class: 'tab', 'aria-label': 'More', onclick: () => side.classList.toggle('open') }, h('span', { class: 'tico' }, icon('more')), h('span', null, 'More')));
   const scrim = h('div', { class: 'scrim', onclick: () => side.classList.remove('open') });
   app.append(h('div', { class: 'app' }, side, scrim, h('div', { class: 'main' },
-    h('div', { class: 'topbar' }, h('button', { class: 'ghost icon menu-btn', 'aria-label': 'Menu', onclick: () => side.classList.toggle('open') }, icon('menu')), globalSearch(), h('div', { class: 'spacer' }), h('a', { class: 'btn primary', href: '#/enroll' }, icon('download'), 'Download agent'), themeButton(), userMenu()),
+    h('div', { class: 'topbar' }, h('button', { class: 'ghost icon menu-btn', 'aria-label': 'Menu', onclick: () => side.classList.toggle('open') }, icon('menu')), globalSearch(), h('div', { class: 'spacer' }), h('a', { class: 'btn primary', href: '#/enroll' }, icon('download'), 'Download agent'), themeButton(), userMenu(), garland()),
     bodyEl), tabbar));
   paintBadges(); refreshAlertCount();
   return bodyEl;
@@ -554,7 +566,7 @@ function tileStrip(n, cls) {
 }
 // Shown while the console finds out whether you are already signed in. Never longer than it has to be, never shorter than a blink.
 function showSplash() {
-  const el = h('div', { id: 'splash', role: 'status', 'aria-label': 'Loading Helm' },
+  const el = h('div', { id: 'splash', role: 'status', 'aria-label': 'Loading Helm' }, snow(),
     h('div', { class: 'splashin' }, h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm Cloud')), tileStrip(20, 'strip-splash')));
   document.body.append(el);
   const t0 = performance.now();
@@ -696,7 +708,7 @@ function showLogin(msg) {
     if (fx) fx.stop();
     boot2();
   };
-  const pkBtn = h('button', { type: 'button', class: 'pkbtn', style: { justifyContent: 'center', padding: '10px', width: '100%' } }, icon('lock'), 'Sign in with a passkey');
+  const pkBtn = h('button', { type: 'button', class: 'pkbtn', style: { marginTop: '12px', justifyContent: 'center', padding: '10px', width: '100%' } }, icon('lock'), 'Sign in with a passkey');
   pkBtn.addEventListener('click', async () => {
     pkBtn.disabled = true; err.classList.add('hidden');
     try { await enter(await passkeySignIn()); } catch (ex) { if (ex.message !== 'cancelled') fail(ex.message); pkBtn.disabled = false; }
@@ -722,6 +734,7 @@ function showLogin(msg) {
   clear($('#app')).append(h('div', { class: 'loginpage split' },
     h('aside', { class: 'loginart' },
       h('div', { class: 'loginbg', 'aria-hidden': 'true' }, canvas),
+      snow(), garland(),
       h('div', { class: 'loginbrand' }, LOGO(), h('span', null, 'Helm Cloud')),
       h('div', { class: 'loginpitch' },
         h('h2', null, 'Every PC, one calm screen.'),

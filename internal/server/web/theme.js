@@ -25,8 +25,10 @@ var HELM_LOOKS = {
   uptime:   { name: 'Uptime',      note: 'Light with a paper menu and a blue accent. Status strips stand out.', mode: 'light', accent: 'blue',     density: 'comfortable', shape: 'round', nav: 'paper' },
   watch:    { name: 'Night watch', note: 'Low glare, amber signals, small type for a second screen.', mode: 'dark',  accent: 'amber',    density: 'compact',     shape: 'sharp', nav: 'ink' },
 };
+/* The Christmas look runs from 1 December to 6 January by this device's clock and goes away by itself. */
+function helmChristmas(d) { var m = d.getMonth(), day = d.getDate(); return m === 11 || (m === 0 && day <= 6); }
 function helmLook() {
-  var look = { mode: 'dark', accent: (window.HELM_BRAND_ACCENT && HELM_ACCENTS[window.HELM_BRAND_ACCENT]) ? window.HELM_BRAND_ACCENT : 'brass', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default', text: 'default' };
+  var look = { mode: 'dark', accent: (window.HELM_BRAND_ACCENT && HELM_ACCENTS[window.HELM_BRAND_ACCENT]) ? window.HELM_BRAND_ACCENT : 'brass', density: 'comfortable', shape: 'round', nav: 'ink', motion: 'full', status: 'default', text: 'default', festive: 'on' };
   try {
     var t = JSON.parse(localStorage.getItem('helm.theme')); if (t === 'dark' || t === 'light' || t === 'system') look.mode = t;
     var l = JSON.parse(localStorage.getItem('helm.look')) || {};
@@ -35,6 +37,7 @@ function helmLook() {
     if (l.shape === 'round' || l.shape === 'sharp' || l.shape === 'soft') look.shape = l.shape;
     if (l.nav === 'ink' || l.nav === 'paper' || l.nav === 'tint') look.nav = l.nav;
     if (l.motion === 'full' || l.motion === 'reduced' || l.motion === 'off') look.motion = l.motion;
+    if (l.festive === 'on' || l.festive === 'off') look.festive = l.festive;
     if (l.status === 'default' || l.status === 'safe') look.status = l.status;
     if (l.text === 'small' || l.text === 'default' || l.text === 'large' || l.text === 'larger') look.text = l.text;
   } catch (e) { /* no storage */ }
@@ -50,6 +53,7 @@ function helmApplyLook() {
   root.setAttribute('data-motion', look.motion);
   root.setAttribute('data-status', look.status);
   root.setAttribute('data-text', look.text);
+  if (look.festive === 'on' && helmChristmas(new Date())) root.setAttribute('data-festive', 'christmas'); else root.removeAttribute('data-festive');
   var v = HELM_ACCENTS[look.accent][dark ? 'd' : 'l'], names = ['--accent', '--accent-hover', '--accent-soft', '--accent-text', '--accent-line'];
   // The side pane is always ink-dark, so it takes the light variant of the accent in both modes.
   root.style.setProperty('--side-accent', HELM_ACCENTS[look.accent].d[0]);
@@ -60,3 +64,4 @@ function helmApplyLook() {
 }
 helmApplyLook();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', helmApplyLook); } catch (e) { /* old browser */ }
+setInterval(helmApplyLook, 600000); // a console that stays open follows the calendar too

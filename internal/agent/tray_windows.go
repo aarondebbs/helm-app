@@ -29,6 +29,15 @@ var iconWarn []byte
 //go:embed trayicons/off.png
 var iconOff []byte
 
+//go:embed trayicons/ok-xmas.png
+var iconOKXmas []byte
+
+//go:embed trayicons/warn-xmas.png
+var iconWarnXmas []byte
+
+//go:embed trayicons/off-xmas.png
+var iconOffXmas []byte
+
 const (
 	wmApp          = 0x8000 + 1
 	wmLButtonUp    = 0x0202
@@ -115,8 +124,8 @@ type msg struct {
 
 type trayApp struct {
 	wnd      uintptr
-	icons    [3]uintptr
-	created  uint32 // TaskbarCreated message id
+	icons    [6]uintptr // connected, waiting, offline; the same three with a hat for Christmas
+	created  uint32     // TaskbarCreated message id
 	shown    bool
 	lastIcon int
 	mu       sync.Mutex
@@ -194,6 +203,9 @@ func (t *trayApp) sync() {
 	show := t.st.ShowTray || t.stale || t.st.Updated.IsZero()
 	t.mu.Unlock()
 	_, _, ic := t.view()
+	if festive(time.Now()) && t.icons[ic+3] != 0 {
+		ic += 3
+	}
 	nid := t.nid()
 	copy(nid.Tip[:], syscall.StringToUTF16(t.tooltip()))
 	nid.Icon = t.icons[ic]
@@ -380,7 +392,7 @@ func RunTray(args []string) int {
 		return 1
 	}
 	tray.wnd = w
-	for i, b := range [][]byte{iconOK, iconWarn, iconOff} {
+	for i, b := range [][]byte{iconOK, iconWarn, iconOff, iconOKXmas, iconWarnXmas, iconOffXmas} {
 		tray.icons[i] = loadIcon(b)
 	}
 	tray.sync()
