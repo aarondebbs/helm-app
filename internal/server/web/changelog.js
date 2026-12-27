@@ -1,6 +1,19 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.0', date: '2026-12-27', title: 'Nine new features', new: [
+    'Passkeys: sign in and confirm sensitive changes with your fingerprint, face or device PIN. Add one in My account.',
+    'Backup copies: every daily backup can also be stored on one of your PCs, in a synced folder or on a shared drive (NAS), encrypted with your own passphrase.',
+    'Outside alarm: a free monitoring service can tell you when the Helm server itself is down.',
+    'A real terminal on Windows and Macs, as on Linux: colours, arrow keys, tab completion and full-screen programs.',
+    'Direct route for the remote screen: when your computer and the PC can reach each other, the picture no longer travels through the server.',
+    'Watched devices: a PC checks routers, printers, cameras and NAS boxes on its network and you get an alert when one stops answering.',
+    'Repair script on an alert: a custom rule can run one of your scripts and tells you whether it helped.',
+    'An offline PC says why: shut down from the console, stopped in an orderly way, or connection lost. When it is back, it reports what was wrong, for example a DNS problem.',
+    'Quiet hours, one message when several PCs drop together, and a maintenance mode for a PC you are working on.',
+  ], better: [
+    'Pages with several panels and a PC\u2019s page fit small phones better.',
+  ] },
   { v: '2.0.7', date: '2026-12-27', title: 'Safer and steadier', new: [
     'The activity log and the list of remote sessions show which console user did what, also in the CSV exports.',
     'Scripts can be written in Bash for Macs and Linux machines, with ready-made examples. A script skips PCs it is not written for. Scripts you saved earlier keep running as before until you edit them.',

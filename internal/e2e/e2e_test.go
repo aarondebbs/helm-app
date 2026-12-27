@@ -898,6 +898,11 @@ func TestViewerScrolling(t *testing.T) {
 	if wrong != 0 {
 		t.Fatalf("the viewer's picture differs in %d places", wrong)
 	}
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && !s.Direct(); time.Sleep(20 * time.Millisecond) {
+	}
+	if !s.Direct() {
+		t.Error("viewer and PC are on one computer, but found no direct route")
+	}
 	if kb.Load() > 1000 { // about 40 KB a picture without copying, 120 pictures
 		t.Errorf("scrolling took about %d KB", kb.Load())
 	}

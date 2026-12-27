@@ -11,7 +11,7 @@ concurrency:
   group: screen-check-${{ github.ref }}
   cancel-in-progress: true
 env:
-  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share'
+  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share|DirectFirewall|NetCheck'
 jobs:
   windows:
     runs-on: windows-latest
@@ -22,7 +22,7 @@ jobs:
         with: { go-version-file: go.mod, check-latest: true, cache: false } # the newest patch of that Go version
       - name: Stream tests
         shell: bash
-        run: go test ./internal/viewer && go test ./internal/agent -run "$TESTS"
+        run: go test ./internal/viewer ./internal/direct ./internal/netscan && go test ./internal/agent -run "$TESTS"
       - name: Build both programs
         run: go build ./cmd/helm-agent ./cmd/helm-viewer
       - name: Open a network share with a name and password
@@ -60,7 +60,7 @@ jobs:
           go test -c -o /tmp/agent.test ./internal/agent
           sudo env HELM_TEST_SHARE='localhost/helm test' HELM_TEST_SHARE_USER=helmshare HELM_TEST_SHARE_PASS="$pw" /tmp/agent.test -test.run TestShareForReal -test.v
       - name: Terminal
-        run: go test ./internal/agent -run "$TESTS"
+        run: go test ./internal/direct ./internal/netscan && go test ./internal/agent -run "$TESTS"
   mac:
     runs-on: macos-15
     timeout-minutes: 20
@@ -73,7 +73,7 @@ jobs:
           mkdir -p bin
           for a in arm64 amd64; do installer/build-helmio.sh $a bin/HelmIO-$a; file bin/HelmIO-$a; otool -l bin/HelmIO-$a | grep -A3 -E 'LC_BUILD_VERSION|LC_LOAD_WEAK' ; done
       - name: Stream tests
-        run: go test ./internal/viewer && go test ./internal/agent -run "$TESTS"
+        run: go test ./internal/viewer ./internal/direct ./internal/netscan && go test ./internal/agent -run "$TESTS"
       - name: Open a network share with a name and password
         continue-on-error: true # file sharing cannot always be switched on without a click on these machines
         run: |

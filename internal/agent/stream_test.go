@@ -463,3 +463,26 @@ func TestStreamRefreshAndResize(t *testing.T) {
 		t.Fatalf("after a resize the picture differs by %d", d)
 	}
 }
+
+// After the direct way broke, pictures that never arrived must not hold up the next ones.
+func TestPacerAfterALostRoute(t *testing.T) {
+	p, now := NewPacer(), time.Now()
+	for i := 0; i < 3; i++ {
+		p.Ack(now, p.Sent(now, 60<<10, 0))
+		now = now.Add(50 * time.Millisecond)
+	}
+	for i := 0; i < 40 && p.CanSend(now); i++ {
+		p.Sent(now, 200<<10, 0)
+	}
+	if p.CanSend(now) {
+		t.Fatal("the link should be full")
+	}
+	p.Reroute(true)
+	if !p.CanSend(now) || p.InFlight() != 0 {
+		t.Fatal("still waiting for lost pictures")
+	}
+	p.Ack(now, 5) // late news about the old ones
+	if n := p.Sent(now, 1000, 0); p.InFlight() != 1 {
+		t.Fatalf("picture %d, %d in flight", n, p.InFlight())
+	}
+}

@@ -62,6 +62,14 @@ The first administrator is the **owner**. In *My account* the owner can add more
 
 When you turn on two-step verification, Helm Cloud shows the QR code, the **key** and a **setup link**. To keep the code in 1Password, Bitwarden, Proton Pass or Apple Passwords, copy the key (or the link) into the one-time-password field of a Helm login item.
 
+## Passkeys
+
+*My account → Passkeys → Add a passkey* lets you sign in with a fingerprint, a face or the PIN of your phone or PC, with no
+password or code to type. A passkey also answers the question for the authenticator code before a critical action. Your
+password and authenticator keep working, so losing a device never locks you out. A passkey belongs to the address of the
+console: add it at the address you normally use (it needs `https`, or `localhost` on the server itself). Remove a passkey on
+the same page when a device is lost or sold.
+
 ## When the authenticator code is asked for
 
 Routine actions (installing updates, one-click fixes, restarts, service and process control, approving a PC, settings,
@@ -78,6 +86,31 @@ cannot be read at start-up, the server puts back the copy from the newest good b
 (`*.damaged-<date>`) and raises an alert. `GET /healthz` answers `{"status":"ok"}` without signing in and returns 503 when
 the data folder cannot be written, so an uptime monitor can watch the Pi.
 
+### A second copy, away from the server
+
+Backups on the server are lost when its disk fails. *Settings → Backups and health → Backup copies* also stores every daily
+backup somewhere else, encrypted (AES-256) with a passphrase that you choose. Pick where:
+
+- **On a PC:** up to three managed PCs each keep the copies in a folder that only administrators can open.
+- **Synced or own folder:** a folder on a PC that OneDrive, Google Drive, Dropbox or iCloud keeps in sync, or one on another
+  drive or a USB disk.
+- **Shared drive (NAS):** an address such as `\\nas\backups\helm` with a user name and password. The chosen PCs must be on the
+  same network; the first one that is online does the work. A Linux machine needs the `cifs-utils` package for this.
+
+Helm Cloud reads every copy back to check it, keeps the newest 14, and raises an alert when no copy has worked. The PC and the
+share only ever see the encrypted file.
+
+**Write the passphrase down away from the server.** Nobody can recover it, and without it a copy cannot be opened. To restore on
+a new server: install Helm Cloud, sign in, choose *Upload a backup*, pick the `.helmbackup` file, type the passphrase and
+restore it.
+
+### Outside alarm
+
+Helm Cloud cannot tell you that Helm Cloud itself is down. *Settings → Backups and health → Outside alarm* takes a check-in link
+from a monitoring service outside your network, for example healthchecks.io or Uptime Kuma. The server opens the link while all
+is well. When it stops, because of a power cut, a broken router or a failed SD card, that service messages you. Nothing about
+your PCs is sent.
+
 ## Patch window
 
 Settings, Updates, Patch window installs pending updates by itself on online PCs: pick the days, start time and length,
@@ -92,6 +125,41 @@ e-mail*. Passwords are only sent over an encrypted connection. A new **Restart p
 waiting for a restart, and the PC's Overview shows a banner with a *Restart in 1 minute* button.
 
 On the Remote screen tab you can drag a file onto the picture to send it to the PC (default: the shared Public Desktop).
+
+### Quiet hours, grouped messages and maintenance
+
+- **Quiet hours** (*Settings → Alerts*): between the times you choose only critical alerts reach your phone, e-mail and Telegram.
+  The others arrive together in one message when the quiet hours end. Times use the server's local time.
+- When several PCs drop off at the same moment you get one message for all of them, not one each.
+- **Maintenance** (a button on a PC's page) stops new alerts about that PC for the time you choose, for example while you
+  repair it. A maintained PC carries a badge, and alerts start again by themselves.
+
+### Repair script on an alert
+
+A custom alert rule can run a script from your library on the PC when the rule raises an alert, for example to empty the
+temporary folders when a drive is almost full. Choose how long the problem may take to clear. The alert then says whether the
+script helped, and it closes by itself when the problem is gone. A script runs at most three times a day for the same PC and
+rule. Saving such a rule asks for the authenticator code.
+
+### Watched devices
+
+Routers, printers, cameras and NAS boxes cannot run the agent. On the Alerts page, *Watched devices* lets a PC on the same
+network check them: does it answer at all, is a port open, or does a web page load. After two failed checks in a row you get an
+alert, and another when the device is back. While the checking PC is off, the device shows as unknown and raises no alert, so
+choose a PC that is always on.
+
+## Why a PC is offline
+
+The page of an offline PC says what Helm Cloud knows: it was shut down or restarted from the console, it was stopped in an orderly
+way, or the connection was lost, and whether other PCs behind the same connection dropped at the same moment. When the PC is
+back, its agent reports what it ran into: no network, no internet, a name (DNS) problem, a wrong clock, or a server it could not
+reach.
+
+## Terminal
+
+The terminal is a real one on Windows (10 version 1809 or later), Mac and Linux: colours, arrow keys, tab completion, Ctrl+C and
+full-screen programs work, and it follows the size of the window. On Windows choose PowerShell or Command Prompt. Older Windows
+versions, and PCs whose agent is older than 2.1.0, get the simpler line-by-line terminal.
 
 ## Chat with the person at a PC
 
@@ -142,6 +210,18 @@ press. Full-screen video is limited by the connection and the PC's processor.
 
 On a Mac with macOS 12.3 or later the system delivers the picture already scaled, and only when something changed. This part
 belongs to the Mac package, not to the agent's automatic update: open the new `.pkg` once on each Mac to get it.
+
+### Direct route
+
+When the PC and the viewing computer can reach each other, for example in the same office or through a VPN, the picture and the
+mouse and keyboard travel straight between them instead of through the server. Nothing needs to be set up or installed: Helm
+Cloud tries it at the start of a session, shows *direct* in the status line when it works, and stays on the way through the server
+when it does not. If the direct way breaks during a session, the session carries on through the server. The connection is
+encrypted, and the server introduces the two sides, so nobody else can join.
+
+The browser may ask to allow access to devices on your local network; the direct route needs that permission. The PC uses UDP ports
+47810 to 47829 and opens its Windows firewall for the agent only while a session runs. No outside service is contacted.
+Clear *Direct when possible* on the Remote screen tab to always use the server.
 
 ## RDP tunnel
 

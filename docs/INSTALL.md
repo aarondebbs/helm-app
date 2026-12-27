@@ -103,7 +103,7 @@ Alternatively install `helm-agent-linux-<arch>.deb` (from `/dl/`) and run
 `sudo helm-agent configure --server https://<your-helm> --token <token> && sudo systemctl enable --now helm-agent`.
 The agent runs as a systemd service (root), self-updates (signed) and appears under Devices for approval.
 Supported: inventory, processes, systemd services, journal logs, apt updates, terminal, files, power, messages (`wall`),
-script runs (bash), security scan (dpkg software vs CVEs, listening ports, ~10 hardening checks, pending apt updates),
+script runs (bash), backup copies (to a network share only with the `cifs-utils` package), security scan (dpkg software vs CVEs, listening ports, ~10 hardening checks, pending apt updates),
 and software deployment (apt package names or uploaded `.deb`). Not available on Linux: remote screen, RDP tunnel, winget.
 CVE matching uses upstream versions of Debian packages; distributions backport fixes, so results are "potentially affected"
 and noisier than on Windows. Uninstall from the console (*Tools → Uninstall agent*) or `sudo apt purge helm-agent`.

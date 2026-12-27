@@ -797,3 +797,13 @@ html[data-motion="off"] .stbar { animation: none; }
 .splashin .loginbrand svg rect { transform-box: fill-box; transform-origin: center; animation: hlbeat 1.2s ease-in-out infinite; animation-delay: calc(var(--k, 0) * .15s); }
 .splashin .loginbrand svg { width: 44px; height: 44px; }
 @media (prefers-reduced-motion: reduce) { .spinner::before { animation: none; } .splashin .loginbrand svg circle, .splashin .loginbrand svg rect { animation: none; } }
+
+/* a PC's page on a phone: the name gets the full width and the buttons go below it */
+@media (max-width: 560px) {
+  .dhead > .row.spread { flex-wrap: wrap !important; }
+  .dhead > .row.spread > .row:first-child { flex: 1 1 100%; padding-right: 44px; }
+  .dhead > .row.spread > .row.tight:last-child { flex: 1 1 100%; }
+  .dhead { position: relative; }
+  .dhead button[aria-label="Close"] { position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top)); }
+  .dhead button.small { white-space: nowrap; }
+}

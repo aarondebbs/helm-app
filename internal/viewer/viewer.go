@@ -133,6 +133,9 @@ func Dial(ctx context.Context, wsURL string, ev Events) (*Session, error) {
 // Close ends the session.
 func (s *Session) Close() { s.mx.Close(); s.c.Close(ws.CloseNormal, "") }
 
+// Direct reports whether the picture comes straight from the PC.
+func (s *Session) Direct() bool { return s.mx.Direct() }
+
 // Size is the PC screen size in pixels (0,0 until the PC announces it).
 func (s *Session) Size() (int, int) {
 	s.mu.Lock()

@@ -153,19 +153,20 @@ function backupCopyPanel() {
       folder: h('label', { class: 'field' }, h('span', null, 'Folder on the chosen PC'), folder, h('span', { class: 'hint' }, 'Choose a folder that OneDrive, Google Drive, Dropbox or iCloud keeps in sync, and the copy goes to the cloud by itself. A folder on another drive or a USB disk works too.')),
       share: h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', null, 'Address of the shared drive'), addr, h('span', { class: 'hint' }, 'Like \\\\nas\\backups\\helm or smb://nas/backups/helm. The chosen PCs must be on the same network; Helm uses the first one that is online.')),
         h('div', { class: 'grid two' }, h('label', { class: 'field' }, h('span', null, 'User name'), user), h('label', { class: 'field' }, h('span', null, 'Password'), pass))) };
-    const opts = h('div', { class: 'seg' });
+    const opts = h('div', { class: 'seg' }), who = h('span');
     const sync = () => {
-      clear(opts).append([['pc', 'On a PC'], ['folder', 'In a folder I choose (OneDrive, Google Drive…)'], ['share', 'On a shared drive (NAS)']].map(([k, l]) => h('button', { type: 'button', class: where === k ? 'on' : '', 'aria-pressed': String(where === k), onclick: () => { where = k; sync(); } }, l)));
+      clear(opts).append([['pc', 'On a PC'], ['folder', 'Synced or own folder'], ['share', 'Shared drive (NAS)']].map(([k, l]) => h('button', { type: 'button', class: where === k ? 'on' : '', 'aria-pressed': String(where === k), onclick: () => { where = k; sync(); } }, l)));
       for (const k in secs) secs[k].classList.toggle('hidden', k !== where);
+      who.textContent = where === 'share' ? 'PCs that bring the copy there (up to ' + v.maxPcs + ')' : 'PCs that keep a copy (up to ' + v.maxPcs + ')';
     };
     sync();
     const name = id => id === 'share' ? 'Shared drive' : (devs.find(d => d.id === id) || {}).name || 'Removed PC';
     const states = Object.entries(v.state || {}).filter(([k]) => v.share ? k === 'share' : (v.devices || []).includes(k));
     clear(box).append(
-      h('p', { class: 'muted', style: { margin: 0 } }, 'Backups stay on the Helm server, so they are lost together with its disk. Switch this on and every daily backup is also stored somewhere else, locked with a passphrase only you know.'),
+      h('p', { class: 'muted', style: { margin: 0 } }, 'Backups stay on the Helm server, so they are lost when its disk fails. Switch this on and every daily backup is also stored somewhere else, locked with a passphrase only you know.'),
       h('div', { class: 'row spread' }, h('span', null, 'Keep a copy somewhere else'), on),
       h('div', { class: 'field' }, h('span', null, 'Where'), opts), secs.pc, secs.folder, secs.share,
-      h('div', { class: 'field' }, h('span', null, where === 'share' ? 'PCs that may bring it there' : 'PCs (up to ' + v.maxPcs + ')'), devs.length ? pick : h('span', { class: 'muted' }, 'Add a PC first.')),
+      h('div', { class: 'field' }, who, devs.length ? pick : h('span', { class: 'muted' }, 'Add a PC first.')),
       h('div', { class: 'grid two' }, h('label', { class: 'field' }, h('span', null, 'Passphrase'), p1), h('label', { class: 'field' }, h('span', null, 'Repeat it'), p2)),
       h('div', { class: 'notice warn' }, h('b', null, 'Write the passphrase down somewhere safe, not only on this server. '), 'Nobody can open the copies without it, and it cannot be recovered.'),
       v.enabled ? states.map(([k, s]) => h('div', { class: 'notice ' + (s.err ? 'bad' : isZero(s.at) ? '' : 'ok') }, h('b', null, name(k) + ': '), s.err ? s.err + (isZero(s.at) ? '' : ' Last good copy ' + fmtAgo(s.at) + '.') : isZero(s.at) ? 'no copy yet' : 'copied ' + fmtAgo(s.at) + ', read back and compared.', s.path ? h('div', { class: 'mono small-text', style: { overflowWrap: 'anywhere' } }, s.path) : null)) : null,

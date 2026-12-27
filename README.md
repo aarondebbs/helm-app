@@ -44,8 +44,8 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 
 ## What you can do
 
-* **RMM:** live CPU, memory and disk, inventory (with one-click program removal), Windows Update and winget, power actions, a real terminal on Linux, files, processes,
-  services, event logs, chat with the person at the PC, remote screen in the browser (Windows and Mac), RDP tunnel,
+* **RMM:** live CPU, memory and disk, inventory (with one-click program removal), Windows Update and winget, power actions, a real terminal on Windows, Mac and Linux, files, processes,
+  services, event logs, chat with the person at the PC, remote screen in the browser (Windows and Mac, with a direct route when both computers can reach each other), RDP tunnel,
   Wake-on-LAN, scripts, schedules and patch windows, an app store (install or remove common apps now or on a schedule),
   network scan and remote install.
 * **Plans:** five default plans plus your own, each with settings per module (RMM, Antivirus, EDR, Self management) and
@@ -55,7 +55,8 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 * **EDR:** process, network and start-up telemetry with flags for suspicious programs, and network isolation that
   releases itself after a time you choose.
 * **Console:** vulnerability scanner with CVE matching, one-click fixes, alerts by push, e-mail and Telegram, reports,
-  users with roles, daily backups, a brand colour, installable on a phone.
+  quiet hours, repair scripts that run on an alert, watched routers and printers, sign-in with a passkey, users with roles,
+  daily backups with an encrypted copy elsewhere, an outside alarm, a brand colour, installable on a phone.
 
 ## Install
 
