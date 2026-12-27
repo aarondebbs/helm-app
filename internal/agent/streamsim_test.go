@@ -101,7 +101,7 @@ func shapedDial(t *testing.T, target string, l simLink) string {
 type scene func(pix []byte, t time.Duration)
 
 func loadBGRA(t *testing.T, name string) (pix []byte, w, h int) {
-	f, err := os.Open("../../docs/img/" + name)
+	f, err := os.Open("testdata/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
