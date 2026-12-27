@@ -83,6 +83,8 @@ func (a *Agent) baseHandlers() map[string]handlerFn {
 		"service.control": a.cmdServiceControl,
 		"eventlog":        a.cmdEventLog,
 		"file.list":       a.cmdFileList,
+		"share.open":      a.cmdShareOpen,
+		"share.close":     a.cmdShareClose,
 		"file.mkdir":      a.cmdFileMkdir,
 		"file.delete":     a.cmdFileDelete,
 		"file.rename":     a.cmdFileRename,

@@ -442,9 +442,14 @@ func (f *flyoutState) paint(hwnd uintptr) {
 	fSelect.Call(mdc, op)
 	fDelObj.Call(db)
 	fDelObj.Call(dp)
-	_, sub := panelHeadline(state)
+	_, sub := panelHeadline(state, l.st.Problem)
 	if state == "stopped" {
 		head, sub = "The Helm agent is not running", "It starts by itself with this computer."
+	}
+	if len(sub) > 42 { // two lines
+		text(head, box(flPad+42, l.statusY+8, flWidth-2*flPad-54, 22), fBold, col.text, dtLeft|dtVCenter|dtSingle|dtEllipsis)
+		text(sub, box(flPad+42, l.statusY+30, flWidth-2*flPad-54, 38), fSmall, col.muted, dtLeft|dtWord|dtEllipsis)
+		head, sub = "", ""
 	}
 	text(head, box(flPad+42, l.statusY+14, flWidth-2*flPad-54, 24), fBold, col.text, dtLeft|dtVCenter|dtSingle|dtEllipsis)
 	text(sub, box(flPad+42, l.statusY+38, flWidth-2*flPad-54, 20), fSmall, col.muted, dtLeft|dtVCenter|dtSingle|dtEllipsis)

@@ -18,8 +18,32 @@ const (
 	TChat     = "chat"     // both ways: a chat message (Msg); server -> agent carries the message ID in ID
 	TOpenFail = "openfail" // agent -> server: refused a TOpen (SID, Err)
 	TPolicy   = "policy"   // server -> agent: the self-management rules of the PC's plan (Data is a SelfPolicy)
+	TAway     = "away"     // agent -> server: why it was away (Data is an AwayReport)
 	TSelf     = "self"     // agent -> server: what self management did (Data is a []SelfEvent)
 )
+
+// Causes in an AwayReport.
+const (
+	AwayDNS       = "dns"
+	AwayNoNet     = "no_internet"
+	AwayNoLink    = "no_network"
+	AwayServer    = "unreachable"
+	AwayServerErr = "server_error"
+	AwayTLS       = "tls"
+	AwayClock     = "clock"
+	AwayIdentity  = "identity"
+	AwayAsleep    = "asleep"
+	AwayRestart   = "restart"
+	AwayLost      = "lost"
+)
+
+// AwayReport tells the server why the agent could not be connected. Times are unix seconds of the PC's clock.
+type AwayReport struct {
+	From   int64  `json:"from"`
+	To     int64  `json:"to"`
+	Reason string `json:"reason"`
+	Detail string `json:"detail,omitempty"`
+}
 
 // Channel kinds opened with TOpen.
 const (
@@ -111,6 +135,15 @@ type PowerArgs struct {
 	Delay   int    `json:"delay"`  // seconds, for shutdown/restart
 	Message string `json:"message"`
 	Force   bool   `json:"force"`
+}
+
+// ShareArgs name a network share. A PC opens it for as long as one backup copy takes.
+type ShareArgs struct {
+	Host  string `json:"host"`
+	Share string `json:"share"`
+	Sub   string `json:"sub"` // folder inside the share, with / between parts; may be empty
+	User  string `json:"user"`
+	Pass  string `json:"pass"`
 }
 
 type ExecArgs struct {

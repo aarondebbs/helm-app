@@ -11,7 +11,7 @@ concurrency:
   group: screen-check-${{ github.ref }}
   cancel-in-progress: true
 env:
-  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers'
+  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share'
 jobs:
   windows:
     runs-on: windows-latest
@@ -25,6 +25,16 @@ jobs:
         run: go test ./internal/viewer && go test ./internal/agent -run "$TESTS"
       - name: Build both programs
         run: go build ./cmd/helm-agent ./cmd/helm-viewer
+      - name: Open a network share with a name and password
+        shell: pwsh
+        run: |
+          $pw = 'Hx7,' + [guid]::NewGuid().ToString('N').Substring(0,12) + '!'
+          New-LocalUser helmshare -Password (ConvertTo-SecureString $pw -AsPlainText -Force) | Out-Null
+          New-Item -ItemType Directory C:\helmshare | Out-Null
+          icacls C:\helmshare /grant 'helmshare:(OI)(CI)F' | Out-Null
+          New-SmbShare -Name 'helm test' -Path C:\helmshare -FullAccess helmshare | Out-Null
+          $env:HELM_TEST_SHARE = "$env:COMPUTERNAME/helm test"; $env:HELM_TEST_SHARE_USER = "$env:COMPUTERNAME\helmshare"; $env:HELM_TEST_SHARE_PASS = $pw
+          go test ./internal/agent -run TestShareForReal -v -count=1
       - name: Capture this PC's screen
         shell: pwsh
         env: { HELM_REAL_SCREEN: '1' }
@@ -32,6 +42,25 @@ jobs:
           Set-Content $env:TEMP\scroll.ps1 '1..100000 | % { "$_ The quick brown fox jumps over the lazy dog"; Start-Sleep -Milliseconds 20 }'
           Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$env:TEMP\scroll.ps1"
           go test ./internal/agent -run TestRealScreen -v -count=1
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - name: Open a network share with a name and password
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq samba cifs-utils >/dev/null
+          pw="Hx7,$(openssl rand -hex 6)!"
+          sudo useradd -M helmshare; printf '%s\n%s\n' "$pw" "$pw" | sudo smbpasswd -a -s helmshare
+          sudo mkdir /srv/helmshare; sudo chown helmshare /srv/helmshare
+          printf '[helm test]\npath = /srv/helmshare\nread only = no\nvalid users = helmshare\n' | sudo tee -a /etc/samba/smb.conf >/dev/null
+          sudo systemctl restart smbd
+          go test -c -o /tmp/agent.test ./internal/agent
+          sudo env HELM_TEST_SHARE='localhost/helm test' HELM_TEST_SHARE_USER=helmshare HELM_TEST_SHARE_PASS="$pw" /tmp/agent.test -test.run TestShareForReal -test.v
+      - name: Terminal
+        run: go test ./internal/agent -run "$TESTS"
   mac:
     runs-on: macos-15
     timeout-minutes: 20
@@ -45,6 +74,18 @@ jobs:
           for a in arm64 amd64; do installer/build-helmio.sh $a bin/HelmIO-$a; file bin/HelmIO-$a; otool -l bin/HelmIO-$a | grep -A3 -E 'LC_BUILD_VERSION|LC_LOAD_WEAK' ; done
       - name: Stream tests
         run: go test ./internal/viewer && go test ./internal/agent -run "$TESTS"
+      - name: Open a network share with a name and password
+        continue-on-error: true # file sharing cannot always be switched on without a click on these machines
+        run: |
+          pw="Hx7,$(openssl rand -hex 6)!"
+          sudo sysadminctl -addUser helmshare -password "$pw" 2>&1 | tail -1
+          sudo mkdir -p /Users/Shared/helmshare; sudo chown helmshare /Users/Shared/helmshare
+          sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.smbd.plist || true
+          sudo sharing -a /Users/Shared/helmshare -S 'helm test' -s 001 -g 000
+          sudo pwpolicy -u helmshare -sethashtypes SMB-NT on || true
+          sudo dscl . -passwd /Users/helmshare "$pw"
+          go test -c -o /tmp/agent.test ./internal/agent
+          sudo env HELM_TEST_SHARE='localhost/helm test' HELM_TEST_SHARE_USER=helmshare HELM_TEST_SHARE_PASS="$pw" /tmp/agent.test -test.run TestShareForReal -test.v
       - name: Capture this Mac's screen
         run: |
           printf '#!/bin/bash\nfor i in $(seq 1 200000); do echo "$i The quick brown fox jumps over the lazy dog"; sleep 0.02; done\n' > /tmp/scroll.command

@@ -56,6 +56,9 @@ func TestTelegramSend(t *testing.T) {
 }
 
 func TestAlertLifecycleAndNotify(t *testing.T) {
+	oldWait := groupWait
+	groupWait = 0
+	defer func() { groupWait = oldWait }()
 	var mu sync.Mutex
 	var msgs []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

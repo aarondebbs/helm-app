@@ -20,7 +20,8 @@ type TrayStatus struct {
 	proto.Config
 	Computer string `json:"computer"`
 	Version  string `json:"version"`
-	State    string `json:"state"` // starting | connecting | pending | connected | offline
+	State    string `json:"state"`             // starting | connecting | pending | connected | offline
+	Problem  string `json:"problem,omitempty"` // why it is offline: one of the proto.Away causes
 	Server   string `json:"server"`
 	Control  string `json:"control,omitempty"` // loopback address of the support-request endpoint
 	// Chat with support: the tray opens http://<Control>/chat/<ChatToken>/ in a small window and watches ChatSeq.
@@ -44,6 +45,9 @@ func statusPath() string { return filepath.Join(PublicDir(), "status.json") }
 func (a *Agent) setState(state string) {
 	a.stMu.Lock()
 	a.tray.State = state
+	if state == "connected" || state == "pending" {
+		a.tray.Problem = ""
+	}
 	a.stMu.Unlock()
 	a.writeStatus()
 }

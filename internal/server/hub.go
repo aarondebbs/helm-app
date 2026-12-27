@@ -40,6 +40,8 @@ var commands = map[string]cmdSpec{
 	"service.control": {false, 2 * time.Minute},
 	"updates.install": {false, 4 * time.Hour},
 	"winget.upgrade":  {false, 2 * time.Hour},
+	"share.open":      {true, 90 * time.Second},
+	"share.close":     {true, 60 * time.Second},
 	"file.mkdir":      {false, 30 * time.Second},
 	"file.delete":     {true, 2 * time.Minute},
 	"file.rename":     {false, 30 * time.Second},

@@ -107,7 +107,7 @@ func (s *Server) alertConditions(set Settings) []cond {
 		if a == nil {
 			if set.OfflineMinutes > 0 && s.offlineFor(d, now, set.OfflineMinutes, "offline:"+d.ID) {
 				out = append(out, cond{RuleOffline, "offline:" + d.ID, d.ID, d.Name, "warning", d.Name + " is offline",
-					"Last seen " + humanAgo(now.Sub(d.LastSeen)) + " ago."})
+					"Last seen " + humanAgo(now.Sub(d.LastSeen)) + " ago. " + s.whyAway(d, online).Now})
 			}
 		} else if st, _ := a.stats(); st != nil && set.DiskFreePct > 0 {
 			for _, dk := range st.Disks {
@@ -218,6 +218,8 @@ func (s *Server) markSeen() {
 // evalAlerts opens alerts for new conditions and resolves the ones that cleared.
 func (s *Server) evalAlerts() {
 	set := s.db.settings()
+	now := time.Now().UTC()
+	maint := s.inMaintenance(now)
 	var active []cond
 	for _, c := range s.alertConditions(set) {
 		if set.Rules[c.rule] {
@@ -226,13 +228,14 @@ func (s *Server) evalAlerts() {
 	}
 	active = append(active, s.customConditions(time.Now())...)
 	active = append(active, s.noticeConditions(time.Now())...)
+	active = append(active, s.alarmConditions(set, time.Now())...)
+	active = append(active, s.copyConditions(set, s.st.devices(), now)...)
 	keys := map[string]bool{}
 	for _, c := range active {
 		keys[c.key] = true
 	}
 	var opened []*Alert
 	var cleared []Alert
-	now := time.Now().UTC()
 	texts := false
 	s.db.change(func(d *dbData) bool {
 		open := map[string]*Alert{}
@@ -247,6 +250,9 @@ func (s *Server) evalAlerts() {
 					a.Detail, a.Title, a.Severity = c.detail, c.title, c.sev
 					texts = true // "last seen 12 min ago" changes all the time: not worth a save of its own
 				}
+				continue
+			}
+			if silenced(maint, c.rule, c.devID) {
 				continue
 			}
 			a := &Alert{ID: randHex(6), Rule: c.rule, Key: c.key, DeviceID: c.devID, DeviceName: c.devName, Severity: c.sev, Title: c.title, Detail: c.detail, Opened: now}
@@ -276,17 +282,31 @@ func (s *Server) evalAlerts() {
 		if a.Detail != "" {
 			msg += "\n" + a.Detail
 		}
-		s.notify("Helm Cloud: " + msg)
+		switch a.Rule {
+		case RuleOffline:
+			s.holdOffline(*a, "Helm Cloud: "+msg)
+		case RuleSupport:
+			s.notify("Helm Cloud: " + msg) // a person is waiting
+		default:
+			s.deliver(a.Severity, "Helm Cloud: "+msg)
+		}
 	}
 	for _, a := range cleared {
+		if silenced(maint, a.Rule, a.DeviceID) {
+			continue
+		}
 		if a.Rule == RuleCustom {
 			s.notifyCustom(a, "resolved")
 			continue
 		}
-		if a.Rule == RuleOffline || a.Rule == RuleDiskLow {
-			s.notify("Helm Cloud: ✅ Resolved: " + a.Title)
+		switch a.Rule {
+		case RuleOffline:
+			s.holdBack(a, "Helm Cloud: ✅ Resolved: "+a.Title)
+		case RuleDiskLow:
+			s.deliver(a.Severity, "Helm Cloud: ✅ Resolved: "+a.Title)
 		}
 	}
+	s.flushHeld(time.Now())
 }
 
 // ---- API ----

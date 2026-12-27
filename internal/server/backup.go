@@ -312,10 +312,21 @@ func (s *Server) handleBackupUpload(w http.ResponseWriter, r *http.Request, sess
 	if !s.needStepUp(w, sess) {
 		return
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, backupMaxZip))
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, backupMaxZip+1024))
 	if err != nil {
 		writeErr(w, 413, "archive too large (limit 64 MB)")
 		return
+	}
+	if isCopy(b) { // an encrypted copy from a PC
+		pass := uploadedPass(r)
+		if pass == "" {
+			writeErr(w, 422, "passphrase_required")
+			return
+		}
+		if b, err = openCopy(b, pass); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
 	}
 	if _, _, err := readBackup(b); err != nil {
 		writeErr(w, 400, err.Error())

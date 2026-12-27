@@ -234,6 +234,11 @@ func (t *trayApp) menu() {
 	add(mfString|mfGrayed, 0, title)
 	add(mfSeparator, 0, "")
 	add(mfString|mfGrayed, 0, head)
+	if t := awayText(s.Problem); t != "" && state != "connected" && state != "stopped" {
+		for _, ln := range strings.Split(wrapText(t, 44), "\n") {
+			add(mfString|mfGrayed, 0, ln)
+		}
+	}
 	if s.Computer != "" {
 		add(mfString|mfGrayed, 0, "This PC: "+s.Computer)
 	}

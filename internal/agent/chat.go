@@ -113,7 +113,7 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 		a.stMu.Lock()
 		t := a.tray
 		a.stMu.Unlock()
-		head, sub := panelHeadline(t.State)
+		head, sub := panelHeadline(t.State, t.Problem)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"state": t.State, "headline": head, "sub": sub, "org": t.Org, "computer": t.Computer,
 			"server": t.Server, "version": t.Version, "supportText": t.SupportText, "allowSupport": t.AllowSupport, "accent": t.Accent,
@@ -212,14 +212,17 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 }
 
 // panelHeadline is the one-line state shown in the status window, in plain words.
-func panelHeadline(state string) (string, string) {
+func panelHeadline(state, problem string) (string, string) {
 	switch state {
 	case "connected":
 		return "Connected and protected", "Your administrator can see this computer."
 	case "pending":
 		return "Waiting for approval", "Your administrator needs to approve this computer in Helm."
 	case "connecting", "starting":
-		return "Connecting…", ""
+		return "Connecting…", awayText(problem)
+	}
+	if t := awayText(problem); t != "" {
+		return "Offline", t
 	}
 	return "Offline", "It will reconnect by itself."
 }

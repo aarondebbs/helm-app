@@ -264,6 +264,8 @@ type deviceView struct {
 	Hello     *proto.Hello `json:"hello,omitempty"`
 	Stats     *proto.Stats `json:"stats,omitempty"`
 	StatsAt   time.Time    `json:"statsAt,omitempty"`
+	Maint     *Maintenance `json:"maintenance,omitempty"`
+	Away      *awayView    `json:"away,omitempty"` // only when one PC is asked for
 }
 
 func (s *Server) view(d Device, online map[string]*Agent) deviceView {
@@ -292,6 +294,12 @@ func (s *Server) view(d Device, online map[string]*Agent) deviceView {
 	if d.Approved {
 		v.Security = s.secSummaryFor(d.ID)
 	}
+	s.db.view(func(x *dbData) {
+		if m := x.Maint[d.ID]; m.active(time.Now()) {
+			c := *m
+			v.Maint = &c
+		}
+	})
 	return v
 }
 
@@ -310,7 +318,10 @@ func (s *Server) handleDevice(w http.ResponseWriter, r *http.Request, sess *sess
 		writeErr(w, 404, "no such device")
 		return
 	}
-	writeJSON(w, 200, s.view(d, s.hub.onlineIDs()))
+	online := s.hub.onlineIDs()
+	v := s.view(d, online)
+	v.Away = s.whyAway(d, online)
+	writeJSON(w, 200, v)
 }
 
 func (s *Server) handleApprove(w http.ResponseWriter, r *http.Request, sess *session) {
@@ -509,7 +520,11 @@ func (s *Server) handleDeleteDevice(w http.ResponseWriter, r *http.Request, sess
 		a.conn.Close(ws.ClosePolicy, "revoked")
 	}
 	s.hist.drop(id)
-	s.db.update(func(x *dbData) { delete(x.Scans, id) })
+	s.db.update(func(x *dbData) {
+		delete(x.Scans, id)
+		delete(x.Maint, id)
+		delete(x.Away, id)
+	})
 	s.record(r, "device_deleted", id, "")
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -731,6 +746,7 @@ func (s *Server) authAgent(w http.ResponseWriter, r *http.Request) (Device, bool
 	d, ok := s.st.AuthDevice(id, secret)
 	if !ok {
 		s.agentIP.fail(ip)
+		s.noteDenied(id, ip)
 		writeErr(w, http.StatusUnauthorized, "unknown device or bad credentials")
 		return Device{}, false
 	}
@@ -786,7 +802,11 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			x.LastSeen, x.LastIP = time.Now().UTC(), ip
 		}
 	})
+	var left error
 	defer func() {
+		if s.hub.online(a.ID) == a { // not when a newer connection of the same PC took over
+			s.noteLeft(a.ID, left)
+		}
 		s.hub.detach(a)
 		c.Close(ws.CloseNormal, "")
 		s.st.touch(func(d *data) {
@@ -803,6 +823,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	for {
 		op, msg, err := c.ReadMessage()
 		if err != nil {
+			left = err
 			return
 		}
 		if op != ws.OpText {
@@ -813,6 +834,8 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		switch f.T {
+		case proto.TAway:
+			s.storeAway(dev.ID, f.Data)
 		case proto.THello:
 			var h proto.Hello
 			if json.Unmarshal(f.Data, &h) == nil {

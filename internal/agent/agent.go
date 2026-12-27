@@ -18,6 +18,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"helm/internal/proto"
@@ -61,6 +62,7 @@ type Agent struct {
 
 	reached     chan struct{} // closed once this version has worked with the server for a while (see updateguard.go)
 	reachedOnce sync.Once
+	wasOnline   atomic.Bool // the last session got through to the server
 
 	stMu sync.Mutex
 	tray TrayStatus
@@ -72,6 +74,8 @@ type Agent struct {
 	supportLast time.Time // last support request from the status window, for rate limiting
 	logoPNG     []byte    // brand logo from the deploy profile (guarded by stMu)
 	chatQuiet   bool      // tests: do not touch the desktop
+
+	outage outageLog // why the agent is not connected (see away.go)
 
 	self *selfEngine // self management: what the plan lets the agent do on its own
 
@@ -165,6 +169,8 @@ func (a *Agent) Run(ctx context.Context) {
 	go a.serveControl(ctx)
 	go a.trayKeeper(ctx)
 	go a.selfLoop(ctx)
+	go a.sleepWatch(ctx)
+	a.outage.begin(time.Now(), true)
 	go a.watchUpdate(ctx, guardConnect, func() { os.Exit(1) })
 	backoff := 3 * time.Second
 	for ctx.Err() == nil {
@@ -172,6 +178,11 @@ func (a *Agent) Run(ctx context.Context) {
 		err := a.session(ctx)
 		if ctx.Err() != nil {
 			return
+		}
+		if a.wasOnline.Swap(false) {
+			a.outage.begin(time.Now(), false)
+		} else {
+			a.noteFailure(ctx, err)
 		}
 		a.setState("offline")
 		a.log.Printf("session ended: %v", err)
@@ -287,6 +298,10 @@ func (a *Agent) session(ctx context.Context) error {
 	}()
 	hello := a.collectHello()
 	a.sendFrame(proto.Frame{T: proto.THello, Data: mustJSON(hello)})
+	a.wasOnline.Store(true)
+	if r := a.outage.end(time.Now()); r != nil {
+		a.sendFrame(proto.Frame{T: proto.TAway, Data: mustJSON(r)})
+	}
 	go func() { // not at once: a version that connects and then crashes does not work either
 		select {
 		case <-sctx.Done():

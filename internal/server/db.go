@@ -36,6 +36,9 @@ type Settings struct {
 	Patch PatchSettings `json:"patch"`
 	// ServerUpdate: when this server installs a newer release of itself (only Days, StartHour and Hours are used).
 	ServerUpdate PatchSettings `json:"serverUpdate"`
+	OutsideAlarm OutsideAlarm  `json:"outsideAlarm"`
+	BackupCopy   BackupCopy    `json:"backupCopy"`
+	Quiet        QuietHours    `json:"quiet"`
 }
 
 // GoogleSettings holds the OAuth client of the Google Cloud project and the one address allowed to sign in.
@@ -210,6 +213,9 @@ type dbData struct {
 	SelfLog    map[string][]SelfRec                  `json:"selfLog,omitempty"`   // device id -> what self management did, newest last
 	Notices    []Notice                              `json:"notices,omitempty"`   // what the owner must know about the server itself
 	BadUpdate  string                                `json:"badUpdate,omitempty"` // a server version that was installed here and undone
+	Held       []HeldMsg                             `json:"held,omitempty"`      // alert messages waiting to be sent (quiet hours, grouping)
+	Maint      map[string]*Maintenance               `json:"maint,omitempty"`     // device id -> maintenance mode
+	Away       map[string]*AwayRec                   `json:"away,omitempty"`      // device id -> how it left and why it was away last time
 	AutoTry    map[string]time.Time                  `json:"autoTry,omitempty"`   // "deviceID|fixID" -> last automatic fix attempt
 }
 

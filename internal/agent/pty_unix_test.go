@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package agent
 
@@ -11,7 +11,7 @@ import (
 
 // A shell on the pseudo-terminal must see a real terminal: tty reports a device, stty reports the size we set, and
 // output comes back with the terminal's own echo.
-func TestPTYIsARealTerminal(t *testing.T) {
+func TestRealTerminalUnix(t *testing.T) {
 	if !ptyAvailable() {
 		t.Skip("no /dev/ptmx here")
 	}
@@ -46,7 +46,7 @@ func TestPTYIsARealTerminal(t *testing.T) {
 	}
 	_ = cmd.Wait()
 	s := out.String()
-	for _, want := range []string{"/dev/pts/", "30 100", "ready", "got:hello"} {
+	for _, want := range []string{"/dev/", "30 100", "ready", "got:hello"} {
 		if !bytes.Contains([]byte(s), []byte(want)) {
 			t.Errorf("output missing %q:\n%s", want, s)
 		}

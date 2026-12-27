@@ -60,6 +60,8 @@ type Server struct {
 	tasks     *taskBook
 	log       *log.Logger
 	handler   http.Handler
+	alarm     alarmState
+	copyMu    sync.Mutex   // one round of backup copies at a time
 	upSince   atomic.Value // time.Time the background work started; PCs need a moment to reconnect after that
 }
 
@@ -112,7 +114,7 @@ func New(cfg Config) (*Server, error) {
 	s.cve = newCVEEngine(cfg.DataDir, func() string { return s.db.settings().NVDKey })
 	s.tunnels = newTunnelMgr(s)
 	s.tasks = newTaskBook()
-	s.hub.onFinish = func(j Job) { s.storeInventory(j); s.storeAV(j) }
+	s.hub.onFinish = func(j Job) { s.storeInventory(j); s.storeAV(j); s.notePower(j) }
 	s.hookTasks()
 	s.upd = newUpdater(cfg)
 	s.upd.exit = func() { s.Close(); os.Exit(0) }
@@ -130,8 +132,10 @@ func (s *Server) Store() *Store { return s.st }
 func (s *Server) StartBackground() {
 	s.upSince.Store(time.Now())
 	s.cve.start()
-	s.wg.Add(14)
+	s.wg.Add(16)
 	go s.loop(time.Hour, s.autoBackup)
+	go s.loop(10*time.Minute, func() { s.copyBackups(false) })
+	go s.loop(time.Minute, s.alarmTick)
 	go s.loop(time.Hour, s.autoUpdateCheck)
 	go s.loop(5*time.Minute, s.autoServerUpdate)
 	go s.loop(10*time.Minute, s.autoInventory)
@@ -316,6 +320,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/settings", s.authed(s.handleSettingsGet, false))
 	mux.HandleFunc("PUT /api/settings", s.authed(s.handleSettingsPut, true))
 	mux.HandleFunc("POST /api/settings/telegram-test", s.authed(s.handleTelegramTest, true))
+	mux.HandleFunc("GET /api/settings/outside-alarm", s.authed(s.handleAlarmGet, false))
+	mux.HandleFunc("PUT /api/settings/outside-alarm", s.authed(s.handleAlarmPut, true))
+	mux.HandleFunc("GET /api/settings/quiet", s.authed(s.handleQuietGet, false))
+	mux.HandleFunc("PUT /api/settings/quiet", s.authed(s.handleQuietPut, true))
+	mux.HandleFunc("GET /api/settings/backup-copy", s.authed(s.handleCopyGet, false))
+	mux.HandleFunc("PUT /api/settings/backup-copy", s.authed(s.handleCopyPut, true))
+	mux.HandleFunc("POST /api/settings/backup-copy/now", s.authed(s.handleCopyNow, true))
+	mux.HandleFunc("POST /api/devices/{id}/maintenance", s.authed(s.handleMaintenance, true))
 	mux.HandleFunc("GET /api/chat", s.authed(s.handleChatInbox, false))
 	mux.HandleFunc("GET /api/devices/{id}/chat", s.authed(s.handleChatGet, false))
 	mux.HandleFunc("POST /api/devices/{id}/chat", s.authed(s.handleChatSend, true))

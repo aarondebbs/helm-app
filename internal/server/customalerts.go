@@ -338,7 +338,7 @@ func (s *Server) notifyCustom(a Alert, event string) {
 		text += "\n" + a.Detail
 	}
 	if rule.Telegram {
-		s.notify("Helm Cloud: " + text)
+		s.deliver(a.Severity, "Helm Cloud: "+text)
 	}
 	if rule.Webhook != "" {
 		s.wg.Add(1)
@@ -365,16 +365,23 @@ func webhookBody(r *AlertRule, device, event, sev, text, detail string) []byte {
 // webhookAllowLoopback lets tests post to a server on this machine. Real use never reaches loopback or link-local addresses.
 var webhookAllowLoopback = false
 
-func postWebhook(ctx context.Context, target string, body []byte) error {
+// outsideClient reaches addresses the owner typed in. It never connects to this machine itself or to link-local addresses,
+// and does not follow redirects.
+func outsideClient() *http.Client {
 	dialer := &net.Dialer{Timeout: 8 * time.Second, Control: func(network, address string, _ syscall.RawConn) error {
 		host, _, _ := net.SplitHostPort(address)
 		ip := net.ParseIP(host)
 		if ip != nil && !webhookAllowLoopback && (ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()) {
-			return fmt.Errorf("webhook address %s is not allowed", host)
+			return fmt.Errorf("address %s is not allowed", host)
 		}
 		return nil
 	}}
-	cl := &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{DialContext: dialer.DialContext}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{DialContext: dialer.DialContext}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+func postWebhook(ctx context.Context, target string, body []byte) error {
+	cl := outsideClient()
+	defer cl.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, "POST", target, bytes.NewReader(body))
 	if err != nil {
 		return err

@@ -30,6 +30,7 @@ Usage:
         -server URL  -token TOKEN  -data DIR  -consent MODE  -insecure
   helm-agent configure --server URL --token TOKEN [--consent MODE]   (Linux: write /etc/helm-agent/agent.conf)
   helm-agent chat                                                    (open the chat with support)
+  helm-agent check                                                   (find out why this computer is offline in Helm)
   helm-agent version
 `
 
@@ -43,6 +44,9 @@ func main() {
 		fmt.Println(version)
 	case "configure":
 		os.Exit(configureLinux(os.Args[2:]))
+	case "check":
+		server, _, consent, insecure := agent.LoadInstalledConfig()
+		os.Exit(agent.Check(context.Background(), os.Stdout, agent.Config{Server: server, ConsentMode: consent, DataDir: agent.DefaultDataDir(), Version: version, AllowInsecure: insecure}))
 	case "helper":
 		os.Exit(agent.RunHelper(os.Args[2:]))
 	case "chat":
