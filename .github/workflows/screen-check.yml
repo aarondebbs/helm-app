@@ -60,9 +60,6 @@ jobs:
             file bin/x-$a/Payload/Library/Application\ Support/Helm/HelmMenu.app/Contents/MacOS/*
             [ "$(ls bin/x-$a/Payload/Library/Application\ Support/Helm/HelmMenu.app/Contents/MacOS | wc -l)" -eq 2 ]
           done
-      - name: TEMP old capture
-        if: always()
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/aarondebbs/helm-app/88858e1/installer/macos/HelmIO.swift -o /tmp/HelmIO.swift
-          swiftc -O -o bin/HelmIO-old /tmp/HelmIO.swift
-          HELM_REAL_SCREEN="$PWD/bin/HelmIO-old" go test ./internal/agent -run TestRealScreen -v -count=1
+      - name: Build Helm Viewer for Mac
+        working-directory: cmd/helm-viewer-mac
+        run: go mod tidy && go build -o ../../bin/helm-viewer .
