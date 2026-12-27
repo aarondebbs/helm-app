@@ -421,7 +421,7 @@ func (s *Server) handlePlans(w http.ResponseWriter, r *http.Request, sess *sessi
 	if out == nil {
 		out = []planView{}
 	}
-	writeJSON(w, 200, map[string]any{"plans": out, "fixes": proto.Fixes})
+	writeJSON(w, 200, map[string]any{"plans": out, "fixes": proto.AutoFixes()})
 }
 
 type planReq struct {
@@ -722,7 +722,7 @@ func (s *Server) autoFix() {
 		applied := 0
 		for _, f := range v.Findings {
 			id := strings.TrimPrefix(f.Key, "cfg:")
-			if f.Kind != "config" || id == f.Key || f.Accepted || !proto.FixOn(d.Hello.OS, id) {
+			if f.Kind != "config" || id == f.Key || f.Accepted || !proto.AutoFixOn(d.Hello.OS, id) {
 				continue
 			}
 			if len(e.Settings.Fixes.IDs) > 0 && !inList(e.Settings.Fixes.IDs, id) {

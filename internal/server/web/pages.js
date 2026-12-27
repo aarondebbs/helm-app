@@ -177,21 +177,23 @@ async function viewSecurity(tab) {
   const host = h('div', null, h('span', { class: 'spinner' }));
   shell('security', [pageHead('Security', 'Vulnerabilities, missing patches, risky settings and exposed ports', [
     h('a', { class: 'btn', href: '/api/reports/vulnerabilities', download: '' }, 'Export CSV'),
-    actionButton('Scan all PCs', async () => { const r = await api('POST', '/api/run/scan', { target: { all: true } }); toast('Scanning ' + plural(r.results.length, 'PC'), 'ok'); }, 'primary')]),
+    actionButton('Scan all PCs', async () => { const r = await api('POST', '/api/run/scan', { target: { all: true } }); toast('Scanning ' + plural(r.results.length, 'PC'), 'ok'); }),
+    actionButton('Apply recommended fixes', () => applyFleetFixes(data ? data.devices : []), 'primary')]),
   h('div', { class: 'tabs' }, [['findings', 'Findings'], ['pcs', 'By PC']].map(([k, l]) => h('a', { href: '#/security/' + k, class: tab === k ? 'active' : '' }, l))), host]);
   const my = routeToken;
   const f = Object.assign({ sev: 'all', kind: 'all', q: '' }, store.get('secfilter', {}));
   let data = null, last = '';
+  const open = new Set();
   const draw = () => {
     if (!data) return;
-    const sig = JSON.stringify(data) + JSON.stringify(f) + tab;
+    const sig = JSON.stringify([data, f, tab, [...fleetRuns]]);
     if (sig === last) return; last = sig;
     clear(host);
     const sev = { critical: 0, high: 0, medium: 0, low: 0 }; let expl = 0;
     data.findings.forEach(x => { if (sev[x.severity] != null) sev[x.severity] += x.devices.length; if (x.exploited) expl++; });
     const scores = data.devices.filter(x => x.security && x.security.hasData).map(x => x.security.score);
     const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
-    host.append(cveNotice(data.cve) ? h('div', { style: { marginBottom: '16px' } }, cveNotice(data.cve)) : null,
+    host.append(fleetRunsPanel(() => { last = ''; draw(); }), cveNotice(data.cve) ? h('div', { style: { marginBottom: '16px' } }, cveNotice(data.cve)) : null,
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi ' + (avg == null ? '' : avg >= 80 ? 'ok' : avg >= 50 ? 'warn' : 'bad') }, h('div', { class: 'lbl' }, 'Average score'), h('div', { class: 'val' }, avg == null ? '–' : avg), h('div', { class: 'note' }, `${data.scanned} of ${data.total} PCs scanned`)),
         h('div', { class: 'kpi ' + (sev.critical ? 'bad' : '') }, h('div', { class: 'lbl' }, 'Critical'), h('div', { class: 'val' }, String(sev.critical)), h('div', { class: 'note' }, 'across the fleet')),
@@ -215,8 +217,8 @@ async function viewSecurity(tab) {
   };
   const drawFindings = () => {
     const q = f.q.trim().toLowerCase();
-    let list = data.findings.filter(x => (f.sev === 'all' || x.severity === f.sev) && (f.kind === 'all' || x.kind === f.kind) &&
-      (!q || (x.title + ' ' + x.detail + ' ' + (x.cve || '') + ' ' + (x.software || '') + ' ' + x.devices.map(d => d.name).join(' ')).toLowerCase().includes(q)));
+    const list = groupFindings(data.findings.filter(x => (f.sev === 'all' || x.severity === f.sev) && (f.kind === 'all' || x.kind === f.kind) &&
+      (!q || (x.title + ' ' + x.detail + ' ' + (x.cve || '') + ' ' + (x.software || '') + ' ' + x.devices.map(d => d.name).join(' ')).toLowerCase().includes(q))));
     const search = h('input', { type: 'search', placeholder: 'Search CVE, software, PC…', value: f.q, 'aria-label': 'Search findings' });
     search.addEventListener('input', () => { f.q = search.value; store.set('secfilter', f); last = ''; const pos = search.selectionStart; draw(); const n = $('input[aria-label="Search findings"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     const pill = (key, val, label) => h('button', { class: 'pill' + (f[key] === val ? ' on' : ''), onclick: () => { f[key] = val; store.set('secfilter', f); last = ''; draw(); } }, label);
@@ -226,49 +228,20 @@ async function viewSecurity(tab) {
     if (!data.scanned) { host.append(h('div', { class: 'panel' }, emptyState('🛡️', 'No scans yet', 'Scans run automatically on online PCs. You can also start one now.', actionButton('Scan all PCs', async () => { await api('POST', '/api/run/scan', { target: { all: true } }); toast('Scans started', 'ok'); }, 'primary')))); return; }
     if (!list.length) { host.append(h('div', { class: 'panel' }, emptyState('✅', 'Nothing to show', data.findings.length ? 'No findings match these filters.' : 'No findings across your scanned PCs.'))); return; }
     host.append(h('div', { class: 'panel flush' }, list.slice(0, 200).map(x => h('div', { class: 'finding' },
-      h('div', null, sevBadge(x.severity)),
-      h('div', null, h('div', { class: 'ft' }, x.title, x.cve ? h('a', { href: 'https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(x.cve), target: '_blank', rel: 'noopener noreferrer', style: { marginLeft: '8px', fontWeight: 400 } }, 'NVD ↗') : null,
-        x.score ? h('span', { class: 'muted', style: { fontWeight: 400 } }, '  CVSS ' + x.score.toFixed(1)) : null, x.accepted ? h('span', { class: 'badge', style: { marginLeft: '8px' } }, 'accepted risk') : null, x.noFix ? h('span', { class: 'badge', style: { marginLeft: '8px' } }, 'no update published') : null, x.exploited ? h('span', { class: 'badge kev', style: { marginLeft: '8px' } }, 'actively exploited') : null),
-        x.detail ? h('div', { class: 'fd' }, x.detail) : null, x.fix ? h('div', { class: 'ff' }, '→ ' + x.fix) : null,
-        h('div', { class: 'muted small-text', style: { marginTop: '4px' } }, x.kind === 'cve' ? 'Potentially affected: the version matches the vulnerable range; fixes backported by the operating system vendor are not detected, so confirm with the update check.' : '')),
-      h('div', { class: 'right' }, h('button', { class: 'small', onclick: () => affectedDialog(x) }, plural(x.devices.length, 'PC')), x.accepted ? null : fixButton(x), acceptButton(x))))),
+      h('div', null, sevBadge(x.severity)), findingText(x, open, acceptButton),
+      h('div', { class: 'acts' }, x.accepted ? null : fixButton(x), h('button', { class: 'small', onclick: () => affectedDialog(x) }, plural(x.devices.length, 'PC')), x.group ? null : acceptButton(x))))),
+      h('p', { class: 'muted small-text', style: { marginTop: '10px' } }, 'Vulnerability matches compare the installed version with the published range. Fixes that a Linux system adds without changing the version are not detected.'),
       list.length > 200 ? h('p', { class: 'muted', style: { marginTop: '10px' } }, 'Showing the first 200 of ' + list.length + '. Export the CSV for everything.') : null);
   };
   const load = async () => { try { data = await api('GET', '/api/security'); if (my === routeToken) draw(); } catch (e) { clear(host).append('Could not load: ' + e.message); } };
   const onRefresh = () => { last = ''; load(); };
   window.addEventListener('helm-sec-refresh', onRefresh); cleanups.push(() => window.removeEventListener('helm-sec-refresh', onRefresh));
-  load(); every(12000, load);
+  load(); every(12000, load); every(3000, async () => { if (!fleetRuns.size) return; const ended = await pollFleetRuns(); if (my !== routeToken) return; if (ended) load(); else draw(); });
 }
 
-// One-click fixes for configuration findings. The console only ever sends a check id; the agent decides what that id
-// means on its own platform and refuses anything it does not know.
-const FIXABLE = new Set(['firewall', 'av_realtime', 'av_signatures', 'smb1', 'rdp', 'uac', 'guest', 'gatekeeper', 'autoupdate', 'auto_updates', 'ntp']);
-function fixButton(x) {
-  if (x.kind === 'cve' && x.software) return softwareButton(x);
-  const id = x.kind === 'config' && (x.key || '').startsWith('cfg:') ? x.key.slice(4) : '';
-  if (!FIXABLE.has(id)) return null;
-  const b = h('button', { class: 'small primary', style: { marginTop: '6px' } }, 'Fix on ' + plural(x.devices.length, 'PC'));
-  b.addEventListener('click', action(b, async () => {
-    if (!confirm('Apply the fix on ' + plural(x.devices.length, 'PC') + '?\n\n' + x.title + (x.fix ? '\n' + x.fix : ''))) return;
-    let ok = 0; const bad = [];
-    for (const d of x.devices) {
-      try {
-        const job = await api('POST', '/api/devices/' + d.id + '/cmd', { name: 'fix.apply', args: { id }, wait: 600 });
-        if (job && job.status === 'error') bad.push(d.name + ': ' + job.err); else ok++;
-      } catch (e) { bad.push(d.name + ': ' + e.message); }
-      try { await api('POST', '/api/devices/' + d.id + '/scan', {}); } catch (e) { /* rescan is best effort */ }
-    }
-    if (ok) toast('Fixed on ' + plural(ok, 'PC') + '. Rescanning.', 'ok');
-    if (bad.length) toast(bad.slice(0, 3).join('; '), 'bad');
-  }));
-  return b;
-}
-
-// A vulnerable program is fixed by updating it. The server finds the update through winget or the package manager and
-// says plainly when the vendor has not published one.
 function acceptButton(x) {
   if (x.severity === 'info') return null;
-  const b = h('button', { class: 'small', style: { marginTop: '6px' } }, x.accepted ? 'Stop accepting' : 'Accept risk');
+  const b = h('button', { class: 'small' }, x.accepted ? 'Stop accepting' : 'Accept risk');
   b.addEventListener('click', action(b, async () => {
     if (x.accepted) { await api('POST', '/api/security/unaccept', { key: x.key }); toast('Counted again', 'ok'); }
     else {
@@ -278,24 +251,6 @@ function acceptButton(x) {
       toast('Risk accepted', 'ok');
     }
     window.dispatchEvent(new CustomEvent('helm-sec-refresh'));
-  }));
-  return b;
-}
-
-function softwareButton(x) {
-  const b = h('button', { class: 'small primary', style: { marginTop: '6px' } }, 'Update on ' + plural(x.devices.length, 'PC'));
-  b.addEventListener('click', action(b, async () => {
-    if (!confirm('Update ' + x.software + ' on ' + plural(x.devices.length, 'PC') + '?')) return;
-    let ok = 0; const bad = [], left = [];
-    for (const d of x.devices) {
-      try {
-        const r = await api('POST', '/api/devices/' + d.id + '/update-software', { software: x.software });
-        if (r && r.rescanned && r.remaining > 0) left.push(d.name + ' (' + r.remaining + ' left)'); else ok++;
-      } catch (e) { bad.push(d.name + ': ' + e.message); }
-    }
-    if (ok) toast(x.software + ' updated and checked on ' + plural(ok, 'PC') + '. The vulnerabilities are gone.', 'ok');
-    if (left.length) toast('Updated, but the rescan still finds vulnerabilities on ' + left.join(', ') + '. A newer version may be needed.', 'bad');
-    if (bad.length) toast(bad.slice(0, 2).join('; '), 'bad');
   }));
   return b;
 }

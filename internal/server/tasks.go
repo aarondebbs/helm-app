@@ -119,6 +119,12 @@ func plural(n int, w string) string {
 	if n == 1 {
 		return "1 " + w
 	}
+	switch {
+	case strings.HasSuffix(w, "y") && !strings.HasSuffix(w, "ay"):
+		w = w[:len(w)-1] + "ie"
+	case strings.HasSuffix(w, "x"):
+		w += "e"
+	}
 	return itoa(n) + " " + w + "s"
 }
 

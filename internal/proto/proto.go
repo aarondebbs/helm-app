@@ -262,20 +262,59 @@ type Fix struct {
 	ID    string   `json:"id"`
 	Title string   `json:"title"`
 	OS    []string `json:"os"` // windows | linux | darwin
+	// Click means the fix only runs when someone asks for it in the console, never on its own: it changes a policy
+	// people at the PC may notice.
+	Click bool `json:"click,omitempty"`
+	// Restart means the change is complete only after the next restart.
+	Restart bool `json:"restart,omitempty"`
 }
 
 var Fixes = []Fix{
-	{"firewall", "Turn the firewall on", []string{"windows", "darwin"}},
-	{"av_realtime", "Turn Defender real-time protection on", []string{"windows"}},
-	{"av_signatures", "Update Defender definitions", []string{"windows"}},
-	{"smb1", "Remove the obsolete SMBv1 protocol", []string{"windows"}},
-	{"rdp", "Require Network Level Authentication for Remote Desktop", []string{"windows"}},
-	{"uac", "Turn User Account Control on", []string{"windows"}},
-	{"guest", "Disable the Guest account", []string{"windows", "darwin"}},
-	{"gatekeeper", "Turn Gatekeeper on", []string{"darwin"}},
-	{"autoupdate", "Turn on automatic update checks", []string{"darwin"}},
-	{"auto_updates", "Install unattended security updates", []string{"linux"}},
-	{"ntp", "Turn on network time synchronisation", []string{"linux"}},
+	{ID: "firewall", Title: "Turn the firewall on", OS: []string{"windows", "darwin"}},
+	{ID: "av_realtime", Title: "Turn Defender real-time protection on", OS: []string{"windows"}},
+	{ID: "av_signatures", Title: "Update Defender definitions", OS: []string{"windows"}},
+	{ID: "smb1", Title: "Remove the obsolete SMBv1 protocol", OS: []string{"windows"}, Restart: true},
+	{ID: "rdp", Title: "Require Network Level Authentication for Remote Desktop", OS: []string{"windows"}},
+	{ID: "uac", Title: "Turn User Account Control on", OS: []string{"windows"}, Restart: true},
+	{ID: "guest", Title: "Disable the Guest account", OS: []string{"windows", "darwin"}},
+	{ID: "gatekeeper", Title: "Turn Gatekeeper on", OS: []string{"darwin"}},
+	{ID: "autoupdate", Title: "Turn on automatic update checks", OS: []string{"darwin"}},
+	{ID: "auto_updates", Title: "Install unattended security updates", OS: []string{"linux"}},
+	{ID: "ntp", Title: "Turn on network time synchronisation", OS: []string{"linux"}},
+	{ID: "aslr", Title: "Turn address-space randomisation on", OS: []string{"linux"}, Click: true},
+	{ID: "pw_length", Title: "Require passwords of at least 8 characters", OS: []string{"windows"}, Click: true},
+	{ID: "pw_lockout", Title: "Lock an account for 10 minutes after 10 wrong passwords", OS: []string{"windows"}, Click: true},
+	{ID: "wu_enabled", Title: "Turn Windows Update back on", OS: []string{"windows"}, Click: true},
+	{ID: "ps2", Title: "Remove the old PowerShell 2.0", OS: []string{"windows"}, Click: true, Restart: true},
+	{ID: "lsa", Title: "Turn LSA protection on", OS: []string{"windows"}, Click: true, Restart: true},
+	{ID: "autologon", Title: "Turn automatic sign-in off and delete the stored password", OS: []string{"windows"}, Click: true},
+}
+
+// AutoFixes are the fixes that automation (a plan or Self management) may run on its own.
+func AutoFixes() []Fix {
+	out := make([]Fix, 0, len(Fixes))
+	for _, f := range Fixes {
+		if !f.Click {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// FixByID returns a fix from the list.
+func FixByID(id string) (Fix, bool) {
+	for _, f := range Fixes {
+		if f.ID == id {
+			return f, true
+		}
+	}
+	return Fix{}, false
+}
+
+// AutoFixOn is FixOn for automation: it leaves out the fixes that need a click.
+func AutoFixOn(goos, id string) bool {
+	f, ok := FixByID(id)
+	return ok && !f.Click && FixOn(goos, id)
 }
 
 // KnownFix reports whether id is a fix Helm offers on any system.

@@ -104,3 +104,31 @@ func TestSelfDoesNothingWhenOffOrDisconnected(t *testing.T) {
 		t.Fatalf("connected mode acted while offline: %+v", a.selfState())
 	}
 }
+
+// Changes people at the PC may notice wait for a click, also on plans that allow every fix.
+func TestClickOnlyFixes(t *testing.T) {
+	for _, id := range []string{"pw_length", "pw_lockout", "autologon", "lsa", "ps2", "wu_enabled"} {
+		if !proto.FixOn("windows", id) || proto.AutoFixOn("windows", id) {
+			t.Errorf("%s must be offered in the console and never run on its own", id)
+		}
+	}
+	if !proto.AutoFixOn("windows", "firewall") {
+		t.Error("the firewall fix is part of automation")
+	}
+}
+
+func TestWingetTables(t *testing.T) {
+	out := "Name                  Id              Version  Available Source\r\n" +
+		"---------------------------------------------------------------\r\n" +
+		"Microsoft Visual Stu… Microsoft.VSCod 1.80     1.99      winget\r\n" +
+		"AnyDesk               AnyDesk.AnyDesk ad 9.0.4 9.8.5     winget\r\n" +
+		"2 upgrades available.\r\n\r\n" +
+		"The following packages have an upgrade available, but require explicit targeting for upgrade:\r\n" +
+		"Name    Id              Version Available Source\r\n" +
+		"------------------------------------------------\r\n" +
+		"Discord Discord.Discord 1.0.1   1.0.9     winget\r\n"
+	p := parseWingetUpgrade(out)
+	if len(p) != 3 || p[0].ID != "Microsoft.VSCod" || p[0].Available != "1.99" || p[1].Version != "ad 9.0.4" || p[1].Available != "9.8.5" || p[2].ID != "Discord.Discord" {
+		t.Fatalf("%+v", p)
+	}
+}

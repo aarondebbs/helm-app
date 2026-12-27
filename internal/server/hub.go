@@ -63,6 +63,7 @@ var commands = map[string]cmdSpec{
 	"software.uninstall": {false, 30 * time.Minute},
 	"pkg.install":        {false, 3 * time.Hour},
 	"fix.apply":          {false, 10 * time.Minute},
+	"port.block":         {false, 3 * time.Minute},
 	// antivirus and EDR modules
 	"av.status":      {false, 90 * time.Second},
 	"av.scan":        {false, 4*time.Hour + time.Minute},

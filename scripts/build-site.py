@@ -143,7 +143,7 @@ home = f'''<section class="hero">
 
 <section class="white">
   <div class="wrap">
-    <header class="sechead rv"><h2>See the risk<br>before it bites.</h2><p>Installed software is checked against known vulnerabilities, and the ones used in real attacks come first. Many fixes are one click.</p></header>
+    <header class="sechead rv"><h2>See the risk<br>before it bites.</h2><p>Installed software is checked against known vulnerabilities, and the ones used in real attacks come first. Helm Cloud applies the recommended fixes for you and scans again to make sure they worked.</p></header>
     <figure class="display rv">{pic('security', 'The Security page: findings across the fleet, worst first, with an average score of 92.')}</figure>
     <ul class="facts rv"><li><b>0</b><span>ports to open on a client&rsquo;s network</span></li><li><b>3</b><span>systems: Windows, macOS and Linux</span></li><li><b>1</b><span>program to run, on a PC or a Raspberry Pi</span></li><li><b>14</b><span>daily backups kept, ready to restore</span></li></ul>
   </div>
@@ -195,7 +195,7 @@ features = '<section class="pagehead black"><div class="wrap"><h1>Everything it 
 STORY = [
     ('Your whole fleet at a glance.', 'Every machine with its live load, group and a security score from 0 to 100. Search, filter, and act on many PCs at once. A PC that is offline is hatched, so quiet never looks like broken.', 'pcs', 'The PCs list: each machine with live CPU and memory, its group and a security score.'),
     ('Open any PC and fix it.', 'Vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, a real terminal, files, processes, services, event logs, and a chat with the person at the PC.', 'pc-detail', 'One PC open in a side pane: processor, memory and drive, 30 days of reachability, and a menu of tools.'),
-    ('See what is risky first.', 'Known vulnerabilities, missing updates and risky settings, worst first. Matches are marked as potentially affected; Helm Cloud never tries to exploit anything to prove it.', 'security', 'The Security page listing findings across the fleet, worst first.'),
+    ('See what is risky first.', 'Known vulnerabilities, missing updates and risky settings, worst first. Tick the fixes you want, and Helm Cloud applies them and checks the PC again. Matches are marked as potentially affected; Helm Cloud never tries to exploit anything to prove it.', 'security', 'The Security page listing findings across the fleet, worst first.'),
 ]
 steps = ''.join('<article class="step%s" data-step="%d"><h2>%s</h2><p>%s</p><div class="inlineshot">%s</div></article>' % (' on' if i == 0 else '', i, html.escape(t), html.escape(d), pic(src, alt)) for i, (t, d, src, alt) in enumerate(STORY))
 layers = ''.join('<img class="layer%s" data-step="%d" src="img/%s.webp" width="2880" height="1800" alt=""%s>' % (' on' if i == 0 else '', i, src, '' if i == 0 else ' loading="lazy"') for i, (t, d, src, alt) in enumerate(STORY))
@@ -305,7 +305,7 @@ sudo tailscale funnel --bg 8787</code></pre>
 
 # ---------------------------------------------------------------- docs
 def sec(i, t, body): return f'<section id="{i}"><h2>{t}</h2>{body}</section>\n'
-toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('security','Security')]
+toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('fixes','Fixing security findings'),('security','Security')]
 docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm Cloud. The full text is in the <a href="' + REPO + '#readme">README</a>.')
 docs += '<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in toc) + '</ul></nav><div class="prose">\n'
 docs += sec('overview', 'How it fits together', '''<p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
@@ -344,6 +344,11 @@ docs += sec('alerts', 'Alerts', '''<p>Alerts arrive as phone notifications, by e
 <p>On the <b>Alerts</b> page you can add rules of your own, and let a rule run a script from your library when it raises an alert. A script runs at most three times a day for the same PC and rule.</p>
 <p><b>Watched devices</b>, on the same page, are routers, printers, cameras and NAS boxes that one of your PCs checks: whether it answers, whether a port is open or whether a web page loads. Choose a PC that is always on.</p>
 <p>The page of an offline PC says what is known about the reason, and the PC adds what went wrong when it is back.</p>''')
+docs += sec('fixes', 'Fixing security findings', '''<p>Open a PC, choose <b>Findings</b> and press <b>Apply recommended fixes</b>. Helm Cloud lists what it can do: update programs with known vulnerabilities, install missing updates and correct risky settings. These are ticked for you.</p>
+<p>Steps that change how the PC works, such as removing a program, blocking a port or restarting, are listed apart and wait for your tick. What needs a person at the PC, such as BitLocker, is listed as well.</p>
+<p>The work goes on when you close the page. At the end the PC is scanned again, so <b>Done</b> means the finding is gone. If something needs a restart or has no update, the line says so.</p>
+<p>The same button on the <b>Security</b> page applies the recommended steps on several PCs at once.</p>
+''' + dshot('fixes.png', 'Apply fixes on a PC: recommended steps are ticked, the others wait for a decision.', 'Choose the fixes for a PC. Nothing disruptive is ticked for you.') + '''''')
 docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs authenticate with a per-device secret that the server stores hashed.</li>
 <li>Passwords are at least 12 characters. Sign-in uses an authenticator code with replay protection, lockouts, and sessions that end after 30 minutes idle or 12 hours.</li>
 <li>Everything an agent reports is treated as untrusted text by the console.</li>

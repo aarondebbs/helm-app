@@ -72,6 +72,9 @@ were compiled and statically checked, but never run on Windows during developmen
 
 - [ ] Security page: Fix on the firewall finding turns the firewall on; the finding is gone after the rescan.
 - [ ] Update vulnerable software: a program with a newer winget version updates and the rescan shows the CVEs gone; a program winget does not know gives the "no newer version" message and the "no update published" badge.
+- [ ] Findings page of a PC: *Apply recommended fixes* shows the ticked and unticked steps; after it runs, the results match the PC and the list of findings is shorter.
+- [ ] Replace an old Python: the current one is installed, the old one is gone, `py --version` answers.
+- [ ] Block port 445: another PC can no longer open a shared folder on it; *Unblock* brings it back.
 - [ ] Patch window: set a window a few minutes ahead, watch the PC install updates, then check the activity log.
 
 ## Remote screen: smoothness

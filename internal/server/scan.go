@@ -37,6 +37,7 @@ type PortItem struct {
 	Port    int    `json:"port"`
 	PID     int    `json:"pid"`
 	Process string `json:"process"`
+	Blocked bool   `json:"blocked,omitempty"` // a Helm firewall rule keeps other computers out
 }
 
 type Patch struct {
@@ -89,6 +90,7 @@ type Finding struct {
 	Cat       string  `json:"category,omitempty"`
 	Accepted  bool    `json:"accepted,omitempty"` // risk accepted by the admin: shown, but not counted or scored
 	NoFix     bool    `json:"noFix,omitempty"`    // an update was tried and the vendor has not published a fix
+	Step      *Step   `json:"step,omitempty"`     // what the console can do about it; nil = only by hand
 }
 
 // ScanView is what the API returns for a device.
@@ -143,6 +145,7 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 	if s.db != nil {
 		s.db.view(func(x *dbData) { accepted, noFix = x.Accepted, x.NoFix })
 	}
+	goos := s.deviceOS(sc.DeviceID)
 	isAccepted := func(key string) bool { _, ok := accepted[key]; return ok }
 	// JSON null breaks list rendering in the UI; always send arrays.
 	if sc.Software == nil {
@@ -187,7 +190,7 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 	// ports
 	for _, p := range sc.Ports {
 		info, ok := riskyPorts[p.Port]
-		if !ok || isLoopback(p.Address) {
+		if !ok || p.Blocked || isLoopback(p.Address) {
 			continue
 		}
 		out = append(out, Finding{Key: fmt.Sprintf("port:%d", p.Port), Kind: "port", Severity: info.Sev,
@@ -222,7 +225,7 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 			continue
 		}
 		out = append(out, Finding{Key: "patch:" + p.Title, Kind: "patch", Severity: sev, Title: "Missing update: " + p.Title,
-			Detail: "A Windows update is available but not installed.", Fix: "Install it from the Updates tab.", Cat: "Patching"})
+			Detail: "A Windows update is available but not installed.", Fix: "Install the update.", Cat: "Patching"})
 	}
 	if n := len(pkgNames); n > 0 {
 		sort.Strings(pkgNames)
@@ -236,7 +239,7 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 			title = "1 package update is waiting"
 		}
 		out = append(out, Finding{Key: "patch:packages", Kind: "patch", Severity: pkgSev, Title: title,
-			Detail: strings.Join(shown, ", ") + more + ".", Fix: "Install them from the Updates tab, or let the patch window do it.", Cat: "Patching"})
+			Detail: strings.Join(shown, ", ") + more + ".", Fix: "Install them now, or let the patch window do it.", Cat: "Patching"})
 	}
 	// CVEs
 	if s.cve != nil {
@@ -261,7 +264,7 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 				v.Unassessed++
 				continue
 			}
-			recs, cached := s.cve.matchCVEs(vendor, product, ver)
+			recs, cached := s.cve.matchCVEs(vendor, product, ver, goos)
 			if !cached {
 				if nvdDown {
 					v.Unavailable++
@@ -282,7 +285,7 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 				if r.KEV {
 					f.Title += " (actively exploited)"
 				}
-				f.NoFix = !noFix[sc.DeviceID+"|"+sw.Name].IsZero()
+				f.NoFix = time.Since(noFix[sc.DeviceID+"|"+sw.Name]) < noFixFor
 				f.Accepted = isAccepted(f.Key)
 				out = append(out, f)
 				if f.Accepted {
@@ -303,6 +306,7 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 			penalty += swPenalty
 		}
 	}
+	planSteps(sc, goos, out)
 	for i := range out {
 		f := &out[i]
 		if f.Kind != "cve" {

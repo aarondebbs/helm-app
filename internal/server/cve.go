@@ -20,16 +20,17 @@ import (
 // The CVE engine maps installed software to NVD products (vendor:product), downloads each
 // product's CVEs once (cached for a week) and evaluates the installed version against the version
 // ranges locally. It is deliberately conservative: software it cannot identify is reported as
-// "not assessed" instead of guessed. NVD "AND" configurations (software that is only vulnerable on a
-// given platform) are not evaluated, so matches are "potentially affected".
+// "not assessed" instead of guessed. A CVE that NVD limits to other operating systems is left out; other
+// "AND" configurations are not evaluated, so matches are "potentially affected".
 
 // CPERange is one vulnerable version constraint of a CVE for a product.
 type CPERange struct {
-	Ver string `json:"v,omitempty"` // exact version; "" = use the range fields; "*" = all versions
-	SI  string `json:"si,omitempty"`
-	SE  string `json:"se,omitempty"`
-	EI  string `json:"ei,omitempty"`
-	EE  string `json:"ee,omitempty"`
+	Ver string   `json:"v,omitempty"` // exact version; "" = use the range fields; "*" = all versions
+	SI  string   `json:"si,omitempty"`
+	SE  string   `json:"se,omitempty"`
+	EI  string   `json:"ei,omitempty"`
+	EE  string   `json:"ee,omitempty"`
+	OS  []string `json:"os,omitempty"` // only affected on these systems (windows, linux, darwin, other); empty = any
 }
 
 // CVERec is a cached vulnerability.
@@ -87,6 +88,7 @@ type cveEngine struct {
 type resolveReq struct{ Key, Name, Publisher string }
 
 const (
+	cveCacheVer    = 2 // raised when records gain a field, so the cached products are downloaded again
 	cveTTL         = 7 * 24 * time.Hour
 	cpeMapRetry    = 14 * 24 * time.Hour
 	maxCVEsProduct = 6000
@@ -104,12 +106,20 @@ func newCVEEngine(dir string, key func() string) *cveEngine {
 	}
 	if b, err := os.ReadFile(e.path); err == nil {
 		var f struct {
+			Ver      int                     `json:"ver"`
 			Products map[string]*cveProduct  `json:"products"`
 			Map      map[string]*cpeMapEntry `json:"map"`
 		}
 		if json.Unmarshal(b, &f) == nil {
 			if f.Products != nil {
 				e.products = f.Products
+				if f.Ver < cveCacheVer {
+					for _, p := range e.products { // still used until the new copy is here
+						if p != nil {
+							p.Fetched = time.Time{}
+						}
+					}
+				}
 			}
 			if f.Map != nil {
 				e.cpemap = f.Map
@@ -141,7 +151,7 @@ func (e *cveEngine) saveLocked() {
 	if !e.dirty || e.path == "" {
 		return
 	}
-	b, err := json.Marshal(map[string]any{"products": e.products, "map": e.cpemap})
+	b, err := json.Marshal(map[string]any{"ver": cveCacheVer, "products": e.products, "map": e.cpemap})
 	if err != nil {
 		return
 	}
@@ -241,7 +251,7 @@ func softwareKey(name string) string { return strings.Join(nameTokens(name), " "
 // resolveSoftware returns the NVD product for an installed program if known; otherwise it queues
 // a lookup and returns pending=true.
 func (e *cveEngine) resolveSoftware(sw SoftwareItem) (vendor, product, version string, pending bool) {
-	version = sw.Version
+	version = cleanVersion(sw.Version)
 	for _, a := range aliases {
 		if a.re.MatchString(sw.Name) {
 			if a.nameVer != nil {
@@ -284,9 +294,9 @@ func (e *cveEngine) nudge() {
 	}
 }
 
-// matchCVEs returns the CVEs affecting vendor:product at version. cached=false means the product's
+// matchCVEs returns the CVEs affecting vendor:product at version on an operating system ("" = unknown). cached=false means the product's
 // data has not been downloaded yet (a download has been queued).
-func (e *cveEngine) matchCVEs(vendor, product, version string) (recs []CVERec, cached bool) {
+func (e *cveEngine) matchCVEs(vendor, product, version, goos string) (recs []CVERec, cached bool) {
 	key := vendor + ":" + product
 	e.mu.Lock()
 	p := e.products[key]
@@ -305,7 +315,7 @@ func (e *cveEngine) matchCVEs(vendor, product, version string) (recs []CVERec, c
 	e.mu.Unlock()
 	for _, c := range cves {
 		for _, r := range c.R {
-			if versionInRange(version, r) {
+			if r.appliesTo(goos) && versionInRange(version, r) {
 				recs = append(recs, c)
 				break
 			}
@@ -320,7 +330,63 @@ func (e *cveEngine) matchCVEs(vendor, product, version string) (recs []CVERec, c
 	return recs, true
 }
 
+// ---- operating systems ----
+
+func (r CPERange) appliesTo(goos string) bool {
+	if goos == "" || len(r.OS) == 0 {
+		return true
+	}
+	for _, o := range r.OS {
+		if o == goos {
+			return true
+		}
+	}
+	return false
+}
+
+// targetOS reads the "target software" field of a CPE: AnyDesk for Android and AnyDesk for Windows have their own
+// version numbers. It returns "" when the field does not name an operating system.
+func targetOS(sw string) string {
+	switch strings.ToLower(sw) {
+	case "windows", "windows_10", "windows_11":
+		return "windows"
+	case "macos", "mac_os_x", "mac_os":
+		return "darwin"
+	case "linux", "linux_kernel":
+		return "linux"
+	case "android", "iphone_os", "ipados", "ios", "tvos", "freebsd", "openbsd", "netbsd", "solaris", "chrome_os":
+		return "other"
+	}
+	return ""
+}
+
+// platformOS maps an operating system CPE (vendor and product) to a system name.
+func platformOS(vendor, product string) string {
+	vendor, product = strings.ToLower(vendor), strings.ToLower(product)
+	switch {
+	case vendor == "microsoft" && strings.HasPrefix(product, "windows"):
+		return "windows"
+	case vendor == "apple" && (product == "macos" || product == "mac_os_x" || product == "mac_os"):
+		return "darwin"
+	case vendor == "linux", vendor == "debian", vendor == "canonical", vendor == "redhat", vendor == "fedoraproject", vendor == "opensuse", vendor == "suse", vendor == "centos":
+		return "linux"
+	}
+	return "other"
+}
+
 // ---- version comparison ----
+
+var reVerPrefix = regexp.MustCompile(`^[A-Za-z]+[\s._-]*(\d.*)$`)
+
+// cleanVersion drops a word in front of the number. AnyDesk registers itself as "ad 9.0.4" and some programs as
+// "v1.2"; compared as they are, those would sort below every number and match every CVE ever published.
+func cleanVersion(v string) string {
+	v = strings.TrimSpace(v)
+	if m := reVerPrefix.FindStringSubmatch(v); m != nil {
+		return m[1]
+	}
+	return v
+}
 
 var reSeg = regexp.MustCompile(`\d+|[a-zA-Z]+`)
 
@@ -414,7 +480,8 @@ type nvdCVEPage struct {
 				V2  []nvdMetric `json:"cvssMetricV2"`
 			} `json:"metrics"`
 			Configurations []struct {
-				Nodes []struct {
+				Operator string `json:"operator"`
+				Nodes    []struct {
 					CPEMatch []struct {
 						Vulnerable bool   `json:"vulnerable"`
 						Criteria   string `json:"criteria"`
@@ -481,6 +548,25 @@ func parseCVEPage(body []byte, vendor, product string) (recs []CVERec, total int
 		}
 		var rs []CPERange
 		for _, cfg := range c.Configurations {
+			// "AnyDesk before 5.5.3, running on Linux or FreeBSD": one node holds only operating systems.
+			var on []string
+			if strings.EqualFold(cfg.Operator, "AND") {
+				for _, n := range cfg.Nodes {
+					var oses []string
+					for _, m := range n.CPEMatch {
+						f := splitCPE(m.Criteria)
+						if m.Vulnerable || len(f) < 5 || f[2] != "o" {
+							oses = nil
+							break
+						}
+						oses = append(oses, platformOS(f[3], f[4]))
+					}
+					if len(oses) > 0 {
+						on = oses
+						break
+					}
+				}
+			}
 			for _, n := range cfg.Nodes {
 				for _, m := range n.CPEMatch {
 					if !m.Vulnerable {
@@ -490,7 +576,12 @@ func parseCVEPage(body []byte, vendor, product string) (recs []CVERec, total int
 					if len(f) < 6 || f[2] != "a" || !strings.EqualFold(f[3], vendor) || !strings.EqualFold(f[4], product) {
 						continue
 					}
-					r := CPERange{SI: m.SI, SE: m.SE, EI: m.EI, EE: m.EE}
+					r := CPERange{SI: m.SI, SE: m.SE, EI: m.EI, EE: m.EE, OS: on}
+					if len(f) > 10 {
+						if t := targetOS(f[10]); t != "" {
+							r.OS = []string{t}
+						}
+					}
 					switch ver := f[5]; {
 					case ver == "-":
 						continue

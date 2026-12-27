@@ -46,6 +46,10 @@ ConvertTo-Json -InputObject @($list | Sort-Object name) -Compress -Depth 3
 
 const scriptScanPorts = `# helm:scanports
 $ErrorActionPreference='SilentlyContinue'
+$blocked = @{}
+if (@(Get-NetFirewallProfile | Where-Object { -not $_.Enabled }).Count -eq 0) {
+  foreach ($r in (Get-NetFirewallRule -Name 'Helm-Block-*' | Where-Object { "$($_.Enabled)" -eq 'True' })) { $blocked[($r.Name -replace '^Helm-Block-','')] = $true }
+}
 $procs = @{}
 foreach ($p in (Get-Process)) { $procs[[int]$p.Id] = $p.ProcessName }
 $seen = @{}
@@ -54,7 +58,7 @@ foreach ($c in (Get-NetTCPConnection -State Listen)) {
   $id = "$($c.LocalAddress):$($c.LocalPort)"
   if ($seen.ContainsKey($id)) { continue }
   $seen[$id] = $true
-  [void]$out.Add([pscustomobject]@{ proto='tcp'; address="$($c.LocalAddress)"; port=[int]$c.LocalPort; pid=[int]$c.OwningProcess; process="$($procs[[int]$c.OwningProcess])" })
+  [void]$out.Add([pscustomobject]@{ proto='tcp'; address="$($c.LocalAddress)"; port=[int]$c.LocalPort; pid=[int]$c.OwningProcess; process="$($procs[[int]$c.OwningProcess])"; blocked=[bool]$blocked["$($c.LocalPort)"] })
 }
 ConvertTo-Json -InputObject @($out | Sort-Object port) -Compress -Depth 3
 `
@@ -190,7 +194,7 @@ $rp = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\
 if ($rp) { Add-Check 'reboot' 'No restart pending' 'Patching' 'low' 'warn' 'A restart is pending; some patches are not active yet.' 'Restart the PC.' }
 else { Add-Check 'reboot' 'No restart pending' 'Patching' 'low' 'pass' 'No restart pending.' '' }
 $eol = @{ 19045='2025-10-14'; 22000='2023-10-10'; 22621='2024-10-08'; 22631='2025-11-11'; 26100='2026-10-13' }
-if ($edition -match 'Enterprise|Education' ) { Add-Check 'os_support' 'Windows version still receives security updates' 'Patching' 'high' 'na' "Build $build ($edition) has a longer service period; verify it in Microsoft's lifecycle tables." '' }
+if ($edition -match 'Enterprise|Education|Server') { Add-Check 'os_support' 'Windows version still receives security updates' 'Patching' 'high' 'na' "Build $build ($edition) has a longer service period; verify it in Microsoft's lifecycle tables." '' }
 elseif ($eol.ContainsKey($build)) {
   if ([datetime]::UtcNow -gt [datetime]::Parse($eol[$build])) { Add-Check 'os_support' 'Windows version still receives security updates' 'Patching' 'high' 'fail' "Windows build $build reached the end of servicing on $($eol[$build])." 'Upgrade to a supported Windows version.' }
   else { Add-Check 'os_support' 'Windows version still receives security updates' 'Patching' 'high' 'pass' "Windows build $build is serviced until $($eol[$build])." '' }
