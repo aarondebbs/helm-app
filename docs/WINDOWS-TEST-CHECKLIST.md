@@ -103,7 +103,8 @@ were compiled and statically checked, but never run on Windows during developmen
 
 ## Remote screen on a slow link
 
-- [ ] Remote screen over a slow or remote link: no growing lag, the Stats line shows round trip and frames in flight (max 2); typing and clicking feel immediate.
+- [ ] Remote screen over a slow or remote link: no growing lag, the Stats line shows the link delay and what the connection carries; typing and clicking feel immediate.
+- [ ] After opening a large photo or a new window, typing is fluid again at once (it used to stay at 3 fps for seconds).
 - [ ] Text areas look crisp after ~0.3 s of stillness; scrolling a page stays smooth.
 - [ ] An open old browser tab (before upgrading the server) still shows the screen.
 - [ ] Taskbar menu has no *Open Helm portal*.

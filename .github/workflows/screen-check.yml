@@ -26,7 +26,8 @@ jobs:
         shell: pwsh
         env: { HELM_REAL_SCREEN: '1' }
         run: |
-          Start-Process cmd -ArgumentList '/c','for /l %i in (1,1,200000) do @echo %i The quick brown fox jumps over the lazy dog'
+          Set-Content $env:TEMP\scroll.ps1 '1..100000 | % { "$_ The quick brown fox jumps over the lazy dog"; Start-Sleep -Milliseconds 20 }'
+          Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$env:TEMP\scroll.ps1"
           go test ./internal/agent -run TestRealScreen -v -count=1
   mac:
     runs-on: macos-latest

@@ -1,6 +1,15 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.0.5', date: '2026-12-27', title: 'Faster remote screen', better: [
+    'The remote screen is much smoother on slow and long connections, for Windows PCs and Macs, in the browser and in Helm Viewer. One large picture no longer drops it to a few pictures a second.',
+    'Scrolling sends only the new lines instead of the whole window, and typing sends only the letters.',
+    'Text and photos sharpen again even while something else on the screen keeps moving.',
+    'Macs: the picture is captured faster and the mouse and keyboard no longer wait for it. Open the new Mac package once on each Mac to get this part.',
+    'The status line shows how much your connection carries.',
+  ], fixed: [
+    'The Mac package for Intel Macs contained a remote screen and a menu-bar app built for Apple silicon only.',
+  ] },
   { v: '2.0.4', date: '2026-12-02', title: 'Software tab fix', better: [
     'A PC\u2019s Software tab is no longer empty before its first security scan: if the PC is online, the list is read from it straight away.',
   ] },
