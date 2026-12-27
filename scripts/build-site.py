@@ -11,6 +11,9 @@ REPO = 'https://github.com/aarondebbs/helm-app'
 LOGO = '<svg viewBox="-35 -35 70 70" aria-hidden="true"><circle r="6.5" fill="currentColor"/><g transform="rotate(0)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(45)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(90)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(135)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(180)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(225)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></g><g transform="rotate(270)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(315)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g></svg>'
 NAV = [('features.html', 'Features'), ('download.html', 'Download'), ('docs.html', 'Docs'), ('whats-new.html', "What's new")]
 
+# The version in the address makes a browser fetch the new style and scripts together with the new pages.
+V = '?v=' + open(os.path.join(ROOT, 'VERSION')).read().strip()
+
 def page(fname, title, desc, body, og='img/og.png', extra=''):
     nav = ''.join(f'<a href="{h}"' + (' aria-current="page"' if h == fname or (fname == 'archive.html' and h == 'whats-new.html') else '') + f'>{t}</a>' for h, t in NAV)
     url = BASE if fname == 'index.html' else BASE + fname
@@ -31,7 +34,7 @@ def page(fname, title, desc, body, og='img/og.png', extra=''):
 <meta property="og:image" content="{BASE}{og}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css{V}">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body class="p-{fname[:-5]}">
@@ -54,8 +57,8 @@ def page(fname, title, desc, body, og='img/og.png', extra=''):
     <span class="links"><a href="{REPO}">Source</a><a href="{REPO}/releases">Releases</a><a href="docs.html">Docs</a><a href="whats-new.html">What's new</a></span></div>
   </div>
 </footer>
-<script src="site.js"></script>
-<script src="scroll.js" defer></script>{extra}
+<script src="site.js{V}"></script>
+<script src="scroll.js{V}" defer></script>{extra}
 </body>
 </html>
 '''
@@ -382,5 +385,5 @@ out = {
  'archive.html': ('Archive: Helm Cloud', 'Every Helm Cloud release and what changed in it, one version at a time.', archive),
 }
 for f, (t, d, b) in out.items():
-    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra='<script src="custom.js" defer></script>' if f == 'index.html' else '<script src="archive.js" defer></script>' if f == 'archive.html' else ''))
+    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra=f'<script src="custom.js{V}" defer></script>' if f == 'index.html' else f'<script src="archive.js{V}" defer></script>' if f == 'archive.html' else ''))
 print('wrote', ', '.join(out), '-', len(entries), 'releases')
