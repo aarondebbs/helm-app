@@ -212,6 +212,8 @@ for t, d in [
     ('Plans', 'Name a set of modules and settings once and put PCs on it. Change the plan, and they all follow. Any PC can differ where it must.'),
     ('Self management', 'The agent installs updates and restarts, applies safe fixes, removes threats and keeps apps and services healthy on its own.'),
     ('The antivirus you have', 'Helm Cloud drives Microsoft Defender, ClamAV or XProtect, installs one where it is missing and keeps its definitions fresh.'),
+    ('Disk encryption', 'Turn on BitLocker or FileVault from the console. The recovery key is stored on your server, ready when someone is locked out.'),
+    ('App in use', 'See which app is in use on a PC while its page is open. Only the app is named, never the document.'),
     ('Isolate a PC', 'One click cuts a suspicious PC off from the network. It is released by itself after the time you choose.'),
     ('Automation', 'A script library in PowerShell and Bash, schedules, patch windows, and a result for every PC.'),
     ('Alerts where you are', 'Phone notifications, e-mail or Telegram. Quiet hours hold back what can wait.'),
@@ -358,7 +360,7 @@ docs += sec('encryption', 'Disk encryption', '''<p>Open a PC, choose <b>Findings
 <p>On Windows, Helm Cloud stores the recovery key on your server first and only then turns encryption on. It starts after the next restart. On a Mac, the person confirms it with their own password at the next sign-out or sign-in. Windows PCs that are already encrypted send their key by themselves.</p>
 <p>When someone is locked out, press <b>Show key</b>, compare the key ID with the one on their screen and read out the digits. It works while the PC is offline, asks for a fresh authenticator code or passkey, and is written to the activity log. A BitLocker key that was looked at is replaced once the PC is back online.</p>
 <p>The keys are stored encrypted and are part of every backup, so keep downloaded backups safe.</p>
-''')
+''' + dshot('encryption.png', 'The Disk encryption tab of the Security page: every PC, the state of its system drive and whether its recovery key is stored.', 'Every PC, the state of its drive and whether its key is stored.') + '''''')
 docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs authenticate with a per-device secret that the server stores hashed.</li>
 <li>Passwords are at least 12 characters. Sign-in uses an authenticator code with replay protection, lockouts, and sessions that end after 30 minutes idle or 12 hours.</li>
 <li>Everything an agent reports is treated as untrusted text by the console.</li>

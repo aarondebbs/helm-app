@@ -1,6 +1,15 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.3', date: '2026-12-27', title: 'Encrypted drives, keys at hand', new: [
+    'Disk encryption: turn BitLocker or FileVault on from a PC\u2019s Findings page, or for a whole plan. Helm stores the recovery key.',
+    'Locked out? Show key gives you the recovery key, even while the PC is offline. It asks for a fresh code or passkey, and every viewing is logged.',
+    'Windows PCs that are already encrypted send their recovery key by themselves, and a key that was looked at is replaced afterwards.',
+    'Security has a Disk encryption page with every PC, its state and whether its key is stored.',
+    'See which app is in use: a status bar at the bottom of a PC\u2019s pane names the active app on Windows PCs and Macs, or says that the PC is at its sign-in or lock screen. Window titles never leave the PC, nothing is stored, and the activity log keeps who looked.',
+  ], better: [
+    'Backups contain the recovery keys, so a restored server can still help a locked-out PC. Keep downloaded backups safe.',
+  ] },
   { v: '2.1.2', date: '2026-12-27', title: 'Support chat as an app', new: [
     'The chat at the PC is now a window of its own on Windows, Mac and Linux instead of a web page. It has your brand colour and follows the light or dark setting of the computer.',
     'Pictures and files go both ways: use the paper clip, drop them on the conversation or paste them. Files can be up to 25 MB and are stored on your Helm server for 30 days.',

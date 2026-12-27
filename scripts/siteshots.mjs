@@ -43,7 +43,10 @@ const PC_STEPS = [
   { ...step('port', '445', 'Block port', 'Block port 445 for other computers', false, 'Other computers can no longer open shared folders or printers on this PC.'), severity: 'medium', findings: 1 },
 ];
 const PC_FINDINGS = () => PC_STEPS.map((x, i) => ({ key: 'p' + i, kind: 'config', severity: x.severity, title: x.title, detail: '', fix: '', step: x }));
+// disk encryption: [kind, state, percent, key stored]
+const DISKS = [['bitlocker', 'on', 0, 1], ['bitlocker', 'on', 0, 1], ['filevault', 'on', 0, 1], ['filevault', 'waiting', 0, 0], ['bitlocker', 'encrypting', 64, 1], ['bitlocker', 'off', 0, 0], ['luks', 'on', 0, 0], ['bitlocker', 'on', 0, 1]];
 const answers = {
+  '/api/disks': () => EXAMPLE.map((e, i) => ({ id: ids[i], name: e[0], os: e[2], online: !!e[9], known: true, server: e[3] === 'server', allowed: true, byPlan: false, disk: { kind: DISKS[i][0], state: DISKS[i][1], percent: DISKS[i][2], canTurn: DISKS[i][1] === 'off' }, keys: [], keyReady: !!DISKS[i][3] })),
   '/api/uptime': () => ({ days: 30, strips: Object.fromEntries(EXAMPLE.map((e, i) => [ids[i], strip(i, e[9])])), fleet: Array.from({ length: 168 }, (_, k) => ({ t: Math.floor(now / 1000) - (167 - k) * 3600, pct: k > 162 ? 87.5 : [40, 41, 90].includes(k) ? 87.5 : 100 })) }),
   '/api/alerts': () => [{ id: 'a1', kind: 'disk', deviceId: ids[5], deviceName: 'WAREHOUSE-PC', severity: 'warning', title: 'Drive C: is almost full', detail: '46 GB free of 512 GB', opened: new Date(now - 2 * 3600e3).toISOString(), resolved: '0001-01-01T00:00:00Z', acked: false }],
   '/api/watches': null,
@@ -58,6 +61,7 @@ async function open(opts) {
   const list = () => EXAMPLE.map(shape(base));
   await p.route('**/api/**', async r => {
     const u = new URL(r.request().url()).pathname, send = o => r.fulfill({ json: o });
+    if (u.endsWith('/focus')) return send({ app: 'Microsoft Excel', secure: false });
     if (r.request().method() !== 'GET') return r.fulfill({ json: {} });
     if (u === '/api/devices') return send(list());
     if (u === '/api/devices/' + base.id) return send(list()[0]);
@@ -71,12 +75,12 @@ async function open(opts) {
   });
   return { p, id: base.id, close: () => c.close() };
 }
-const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); if (!['phone-pcs', 'docs-fixes'].includes(name)) fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
+const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); if (!['phone-pcs', 'docs-fixes', 'docs-encryption'].includes(name)) fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
 const go = async (p, h) => { await p.goto('about:blank'); await p.goto(url + '/' + h); await p.waitForTimeout(1800); };
 { const { p, id, close } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await go(p, '#/'); await save(p, 'home'); await go(p, '#/devices'); await save(p, 'pcs'); await go(p, '#/d/' + id); await save(p, 'pc-detail'); await go(p, '#/security'); await save(p, 'security'); await close(); }
 { const { p, id, close } = await open({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
-  await go(p, '#/d/' + id + '/security'); await p.click('text=Apply recommended fixes'); await p.waitForSelector('.fixpick'); await p.waitForTimeout(500); await save(p, 'docs-fixes'); await close(); }
+  await go(p, '#/d/' + id + '/security'); await p.click('text=Apply recommended fixes'); await p.waitForSelector('.fixpick'); await p.waitForTimeout(500); await save(p, 'docs-fixes'); await go(p, '#/security/disks'); await save(p, 'docs-encryption'); await close(); }
 { const { p, id, close } = await open({ ...devices['iPhone 13'], defaultBrowserType: undefined, viewport: { width: 390, height: 844 } });
   await go(p, '#/'); await save(p, 'phone-home'); await go(p, '#/devices'); await save(p, 'phone-pcs'); await go(p, '#/d/' + id); await save(p, 'phone-pc'); await close(); }
 await b.close();
