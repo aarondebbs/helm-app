@@ -271,6 +271,14 @@ from Helm are kept under *Removed PCs* until you delete them.
 On the Security page, Accept risk keeps a finding listed but stops it lowering the score or raising alerts, for things
 you cannot fix. Findings for programs whose vendor publishes no update are marked "no update published".
 
+## The app in use
+
+The bar along the bottom of a PC's pane names the app that is active there, for example *Microsoft Excel*, or says that the PC is
+at its sign-in or lock screen. It follows within a few seconds. Helm Cloud names only the app, never the title of the window, because
+a title can hold a document's name or the subject of an e-mail. The PC looks only while an administrator has its pane open, nothing
+is stored, and the activity log keeps who looked. It works on Windows PCs and Macs whose plan includes remote management.
+On a Windows Server it covers the screen of the machine itself, not Remote Desktop sessions.
+
 ## Remote screen
 
 On a Windows computer *Remote screen* opens in Helm Viewer, an app with full screen, the Windows key and Alt+Tab. The page in the

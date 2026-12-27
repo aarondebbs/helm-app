@@ -1250,6 +1250,7 @@ async function viewActivity() {
         case 'device_deleted': return T('', 'Removed', dev || det, 'pc', 'warn', 'bad');
         case 'device_edited': return T('', 'Edited the name, group or notes of', dev, 'pc', 'gear');
         case 'command': { const n = det.split(' ')[0]; return T('', (CMD[n] || 'ran ' + n).replace(/^./, c => c.toUpperCase()) + ' on', dev, 'pc', n.startsWith('edr') || n.startsWith('av') ? 'shield' : 'zap', n === 'edr.isolate' || n === 'file.delete' || n === 'agent.uninstall' ? 'bad' : ''); }
+        case 'app_in_use': return T('', 'Looked at which app is in use on', dev, 'pc', 'video');
         case 'file_download': return T('', 'Downloaded a file from', dev, 'pc', 'download');
         case 'file_upload': return T('', 'Uploaded a file to', dev, 'pc', 'download');
         case 'wake': return T('', 'Sent a wake-up signal to', dev, 'pc', 'zap');

@@ -88,6 +88,7 @@ type Agent struct {
 	updMu    sync.Mutex // serialises Windows Update / winget / self-update operations
 	screenMu sync.Mutex // one screen session at a time
 
+	focus   focusWatch
 	opening sync.Map // sid -> *opening: screen sessions that have not started yet
 }
 

@@ -85,6 +85,7 @@ func RunHelper(args []string) int {
 	token := fs.String("token", "", "rendezvous token")
 	consent := fs.String("consent", ConsentPromptIfPresent, "consent mode")
 	viewOnly := fs.Bool("viewonly", false, "view-only session")
+	focus := fs.Bool("focus", false, "only report which app is in use")
 	if err := fs.Parse(args); err != nil || *addr == "" || *token == "" {
 		return 2
 	}
@@ -100,6 +101,10 @@ func RunHelper(args []string) int {
 	defer c.Close(ws.CloseNormal, "")
 	c.SetReadLimit(1 << 20)
 	c.KeepAlive(10 * time.Second)
+	if *focus {
+		runFocusHelper(c)
+		return 0
+	}
 
 	// --- consent ---
 	present := userPresentOnDesktop()

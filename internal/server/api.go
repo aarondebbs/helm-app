@@ -546,7 +546,7 @@ func (s *Server) handleCmd(w http.ResponseWriter, r *http.Request, sess *session
 		return
 	}
 	spec, ok := commands[req.Name]
-	if !ok || req.Name == "wol" {
+	if !ok || req.Name == "wol" || req.Name == "focus.get" {
 		writeErr(w, 400, "unknown command")
 		return
 	}
