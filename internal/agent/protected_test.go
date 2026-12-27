@@ -58,7 +58,31 @@ func TestSystemFoldersAreProtected(t *testing.T) {
 	}
 }
 
+func TestSystemFoldersOfWindowsAreProtected(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows only")
+	}
+	a, err := New(Config{Server: "https://x", DataDir: filepath.Join(t.TempDir(), "data")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := os.Getenv("SystemRoot")
+	for _, p := range []string{root, filepath.Join(root, "System32"), filepath.Join(root, "System32", "drivers"), os.Getenv("ProgramFiles"), os.Getenv("ProgramData"), filepath.VolumeName(root) + `\Users`} {
+		if a.checkNotProtected(p) == nil {
+			t.Errorf("%s may be deleted", p)
+		}
+	}
+	for _, p := range []string{filepath.Join(root, "Temp", "x"), filepath.Join(os.Getenv("ProgramFiles"), "Some App"), filepath.Join(t.TempDir(), "x")} {
+		if err := a.checkNotProtected(p); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+}
+
 func TestMacListCoversTheFoldersOfAMac(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("paths of a Mac")
+	}
 	covered := func(p string) bool {
 		for _, pp := range append(unixProtected("darwin"), systemTrees("darwin")...) {
 			if inside(pp, p) {
