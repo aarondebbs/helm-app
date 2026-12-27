@@ -33,11 +33,7 @@ jobs:
           Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$env:TEMP\scroll.ps1"
           go test ./internal/agent -run TestRealScreen -v -count=1
   mac:
-    # Two versions of macOS: Mac machines are sometimes all busy, and then one of them is usually still free.
-    strategy:
-      fail-fast: false
-      matrix: { os: [macos-14, macos-15] }
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -55,3 +51,18 @@ jobs:
           chmod +x /tmp/scroll.command; open /tmp/scroll.command || true; sleep 4
           sw_vers
           HELM_REAL_SCREEN="$PWD/bin/HelmIO-arm64" go test ./internal/agent -run TestRealScreen -v -count=1
+      - name: Build the package for both kinds of Mac and look inside
+        run: |
+          for a in arm64 amd64; do
+            GOOS=darwin GOARCH=$a CGO_ENABLED=0 go build -o bin/helm-agent-$a ./cmd/helm-agent
+            installer/build-pkg.sh 0.0.1 bin/helm-agent-$a $a bin/helm-$a.pkg
+            pkgutil --expand-full bin/helm-$a.pkg bin/x-$a
+            file bin/x-$a/Payload/Library/Application\ Support/Helm/HelmMenu.app/Contents/MacOS/*
+            [ "$(ls bin/x-$a/Payload/Library/Application\ Support/Helm/HelmMenu.app/Contents/MacOS | wc -l)" -eq 2 ]
+          done
+      - name: TEMP old capture
+        if: always()
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/aarondebbs/helm-app/88858e1/installer/macos/HelmIO.swift -o /tmp/HelmIO.swift
+          swiftc -O -o bin/HelmIO-old /tmp/HelmIO.swift
+          HELM_REAL_SCREEN="$PWD/bin/HelmIO-old" go test ./internal/agent -run TestRealScreen -v -count=1
