@@ -198,6 +198,26 @@ code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
 .hero .ln>span{animation:up 1s var(--ease) both}.hero .ln:nth-child(2)>span{animation-delay:.12s}@keyframes up{from{transform:translateY(105%)}}
 .rise{animation:rise .9s var(--ease) .45s both}.cta.rise{animation-delay:.58s}@keyframes rise{from{opacity:0;transform:translateY(16px)}}
 
+/* Christmas: html[data-festive] and the pieces below come from festive.js, 1 December to 6 January */
+[data-festive] .hero{background:radial-gradient(80% 46% at 50% 62%,rgba(227,176,75,.3) 0,rgba(227,176,75,.07) 46%,transparent 74%),linear-gradient(180deg,#04120f,#0c2b23)}
+[data-festive] .pagehead{background:linear-gradient(180deg,#04120f,#0c2b23 60%,var(--bg))}
+[data-festive] .foot{background:#0a221c}
+[data-festive] .hero,[data-festive] .pagehead{position:relative}
+[data-festive] .hero>:not(.xsnow),[data-festive] .pagehead>:not(.xsnow){position:relative}
+[data-festive] .brand svg,[data-festive] .heromark svg,[data-festive] .pv-logo svg{overflow:visible}
+.xgreet{color:var(--link);font-weight:600;font-size:1.05rem}
+.xsnow{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.xsnow i{position:absolute;left:0;right:0;top:-260px;bottom:0;background-size:200px 260px;animation:xfall 26s linear infinite;background-image:radial-gradient(circle at 64px 81px, rgba(255,255,255,0.40) 1.1px, transparent 2.1px), radial-gradient(circle at 43px 27px, rgba(255,255,255,0.38) 1.1px, transparent 2.1px), radial-gradient(circle at 78px 208px, rgba(255,255,255,0.85) 0.9px, transparent 2.1px), radial-gradient(circle at 137px 141px, rgba(255,255,255,0.53) 1.4px, transparent 2.1px), radial-gradient(circle at 31px 71px, rgba(255,255,255,0.46) 1.5px, transparent 2.1px), radial-gradient(circle at 168px 210px, rgba(255,255,255,0.48) 1.1px, transparent 2.1px)}
+.xsnow i+i{top:-340px;background-size:240px 340px;animation:xfall2 17s linear infinite;opacity:.7;background-image:radial-gradient(circle at 46px 162px, rgba(255,255,255,0.49) 2.1px, transparent 2.8px), radial-gradient(circle at 222px 194px, rgba(255,255,255,0.39) 1.9px, transparent 2.8px), radial-gradient(circle at 175px 202px, rgba(255,255,255,0.60) 1.5px, transparent 2.8px), radial-gradient(circle at 125px 147px, rgba(255,255,255,0.39) 2.1px, transparent 2.8px)}
+@keyframes xfall{to{transform:translateY(260px)}}
+@keyframes xfall2{to{transform:translateY(340px)}}
+.xlights{position:absolute;left:0;right:0;top:100%;height:22px;pointer-events:none}
+.top.open .xlights{display:none}
+.xlights i{position:absolute;inset:0;background-repeat:repeat-x;background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2222%22 viewBox=%220 0 160 22%22%3E%3Cpath d=%22M0 1 Q20 13 40 1 Q60 13 80 1 Q100 13 120 1 Q140 13 160 1%22 fill=%22none%22 stroke=%22%235f7a6c%22 stroke-width=%221.4%22/%3E%3Ccircle cx=%2220%22 cy=%2213%22 r=%227%22 fill=%22%23e5484d%22 opacity=%22.22%22/%3E%3Crect x=%2218.4%22 y=%226%22 width=%223.2%22 height=%223%22 rx=%221%22 fill=%22%235f7a6c%22/%3E%3Cpath d=%22M20 18.5c-2.6 0-3.6-2.4-3.6-4.6 0-2.4 1.6-5.2 3.6-5.2s3.6 2.8 3.6 5.2c0 2.2-1 4.6-3.6 4.6z%22 fill=%22%23e5484d%22/%3E%3Ccircle cx=%22100%22 cy=%2213%22 r=%227%22 fill=%22%233fb27f%22 opacity=%22.22%22/%3E%3Crect x=%2298.4%22 y=%226%22 width=%223.2%22 height=%223%22 rx=%221%22 fill=%22%235f7a6c%22/%3E%3Cpath d=%22M100 18.5c-2.6 0-3.6-2.4-3.6-4.6 0-2.4 1.6-5.2 3.6-5.2s3.6 2.8 3.6 5.2c0 2.2-1 4.6-3.6 4.6z%22 fill=%22%233fb27f%22/%3E%3C/svg%3E");animation:xtwinkle 3.2s ease-in-out infinite}
+.xlights i+i{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2222%22 viewBox=%220 0 160 22%22%3E%3Ccircle cx=%2260%22 cy=%2213%22 r=%227%22 fill=%22%23f2b84b%22 opacity=%22.22%22/%3E%3Crect x=%2258.4%22 y=%226%22 width=%223.2%22 height=%223%22 rx=%221%22 fill=%22%235f7a6c%22/%3E%3Cpath d=%22M60 18.5c-2.6 0-3.6-2.4-3.6-4.6 0-2.4 1.6-5.2 3.6-5.2s3.6 2.8 3.6 5.2c0 2.2-1 4.6-3.6 4.6z%22 fill=%22%23f2b84b%22/%3E%3Ccircle cx=%22140%22 cy=%2213%22 r=%227%22 fill=%22%235aa9f0%22 opacity=%22.22%22/%3E%3Crect x=%22138.4%22 y=%226%22 width=%223.2%22 height=%223%22 rx=%221%22 fill=%22%235f7a6c%22/%3E%3Cpath d=%22M140 18.5c-2.6 0-3.6-2.4-3.6-4.6 0-2.4 1.6-5.2 3.6-5.2s3.6 2.8 3.6 5.2c0 2.2-1 4.6-3.6 4.6z%22 fill=%22%235aa9f0%22/%3E%3C/svg%3E");animation-delay:-1.6s}
+@keyframes xtwinkle{0%,100%{opacity:1}50%{opacity:.55}}
+@media print{.xmas,.xhat{display:none!important}}
+
 @media (max-width:900px){
  .w8,.w6,.tile{grid-column:span 6}.w8{grid-column:1/-1}
  .hosting dl,.allgrid{grid-template-columns:1fr 1fr}.facts{grid-template-columns:1fr 1fr;gap:40px 24px}

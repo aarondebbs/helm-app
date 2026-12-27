@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the Helm website (site/*.html) from the pieces below and from internal/server/web/changelog.js.
 Run from the repository root:  python3 scripts/build-site.py"""
-import html, json, os, re, subprocess
+import hashlib, html, json, os, re, subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, 'site')
@@ -11,8 +11,8 @@ REPO = 'https://github.com/aarondebbs/helm-app'
 LOGO = '<svg viewBox="-35 -35 70 70" aria-hidden="true"><circle r="6.5" fill="currentColor"/><g transform="rotate(0)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(45)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(90)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(135)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(180)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(225)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></g><g transform="rotate(270)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(315)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g></svg>'
 NAV = [('features.html', 'Features'), ('download.html', 'Download'), ('docs.html', 'Docs'), ('whats-new.html', "What's new")]
 
-# The version in the address makes a browser fetch the new style and scripts together with the new pages.
-V = '?v=' + open(os.path.join(ROOT, 'VERSION')).read().strip()
+# A fingerprint of the style and scripts in their address makes a browser fetch them together with the new pages.
+V = '?v=' + hashlib.sha256(b''.join(open(os.path.join(SITE, f), 'rb').read() for f in sorted(os.listdir(SITE)) if f.endswith(('.css', '.js')))).hexdigest()[:10]
 
 def page(fname, title, desc, body, og='img/og.png', extra=''):
     nav = ''.join(f'<a href="{h}"' + (' aria-current="page"' if h == fname or (fname == 'archive.html' and h == 'whats-new.html') else '') + f'>{t}</a>' for h, t in NAV)
@@ -36,6 +36,7 @@ def page(fname, title, desc, body, og='img/og.png', extra=''):
 <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css{V}">
 <script>document.documentElement.classList.add("js")</script>
+<script src="festive.js{V}"></script>
 </head>
 <body class="p-{fname[:-5]}">
 <a class="skip" href="#main">Skip to content</a>
