@@ -126,15 +126,19 @@ you cannot fix. Findings for programs whose vendor publishes no update are marke
 
 With several monitors a picker lets you choose which one to watch and control. Send my clipboard and Get PC clipboard
 move plain text between your browser and the PC. The frame rate and quality you choose are ceilings: Helm Cloud lowers them by
-itself while the connection is slow and raises them again when it recovers. These features run only on Windows.
+itself while the connection is slow and raises them again when it recovers. Choosing a monitor works only on Windows; the rest works on Macs too.
 
-The viewer acknowledges every frame it draws, and the PC never has more than two frames in flight, so a slow
-link can no longer build up a queue of stale frames. Helm Cloud now measures the real round trip to your browser (not the local
-socket) to pick the frame rate and quality. Text and flat areas are sent as compact palette PNG, photos and video as JPEG,
-the screen is captured right after a click or key press, and it sharpens by itself once the picture stops changing. Older
-browser tabs that do not acknowledge frames keep working, unthrottled. Capture reuses one bitmap, only changed tiles are copied and compressed, and capturing the next frame overlaps compressing
-and sending the last one, so up to 60 fps is possible for ordinary desktop use. Full-screen video is limited by the
-PC's CPU and the link.
+The viewer acknowledges every picture it draws. From that Helm Cloud measures how long the connection takes and how much it
+carries, and keeps it busy without letting old pictures queue up. When the connection is the limit, pictures first become
+softer, then fewer; one large picture no longer slows down the ones after it. The status line shows what the connection carries.
+
+Only what changed is sent. Scrolling is sent as "move this part of the picture", so only the new lines travel. Text and
+flat areas are exact (palette PNG), photos and video are JPEG. Whatever was sent softly is sent again sharply once it has been
+still for a moment, even while something else on the screen keeps moving. The screen is captured right after a click or key
+press. Full-screen video is limited by the connection and the PC's processor.
+
+On a Mac with macOS 12.3 or later the system delivers the picture already scaled, and only when something changed. This part
+belongs to the Mac package, not to the agent's automatic update: open the new `.pkg` once on each Mac to get it.
 
 ## RDP tunnel
 

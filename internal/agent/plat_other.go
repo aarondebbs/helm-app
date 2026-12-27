@@ -8,6 +8,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/color"
@@ -254,6 +255,10 @@ func fakeHelper(ctx context.Context, hl helperLaunch) {
 			continue
 		}
 		if strings.Contains(string(msg), `"start"`) {
+			if os.Getenv("HELM_FAKE_SCREEN") == "scroll" {
+				fakeScroll(ctx, c)
+				return
+			}
 			_ = sendJSON(c, map[string]any{"t": "screen", "w": 256, "h": 128})
 			img := image.NewRGBA(image.Rect(0, 0, 64, 64))
 			for y := 0; y < 64; y++ {
@@ -267,6 +272,70 @@ func fakeHelper(ctx context.Context, hl helperLaunch) {
 			continue
 		}
 		_ = sendJSON(c, map[string]any{"t": "echo", "m": string(msg)})
+	}
+}
+
+// Size and number of pictures of the scrolling stand-in screen.
+const FakeW, FakeH, FakeFrames = 640, 480, 120
+
+// FakeScreen is picture n of the scrolling stand-in screen, BGRA: a document that scrolls under a fixed title bar.
+func FakeScreen(n int) []byte {
+	pix := make([]byte, FakeW*FakeH*4)
+	off := n * 11
+	for y := 0; y < FakeH; y++ {
+		for x := 0; x < FakeW; x++ {
+			v := byte(245)
+			if d := y + off; y < 40 {
+				v = 60
+			} else if d%18 < 11 && (uint32(d*7919+x/3)*2654435761)>>29 < 3 {
+				v = byte(30 + d/18%8*12)
+			}
+			i := (y*FakeW + x) * 4
+			pix[i], pix[i+1], pix[i+2], pix[i+3] = v, v, v/2+40, 255
+		}
+	}
+	return pix
+}
+
+// fakeScroll streams the pictures the way the real helpers do, then leaves the last one standing.
+func fakeScroll(ctx context.Context, c *ws.Conn) {
+	st := NewStreamer(c, 60, 60)
+	defer st.Close()
+	in := make(chan InputMsg, 64)
+	go func() {
+		defer close(in)
+		for {
+			_, d, err := c.ReadMessage()
+			if err != nil {
+				return
+			}
+			var m InputMsg
+			if json.Unmarshal(d, &m) == nil {
+				in <- m
+			}
+		}
+	}()
+	tick := time.NewTicker(16 * time.Millisecond)
+	defer tick.Stop()
+	for n := 0; ctx.Err() == nil; {
+		select {
+		case m, ok := <-in:
+			if !ok {
+				return
+			}
+			switch m.T {
+			case "ack":
+				st.Ack(m.N)
+			case "q":
+				st.Tune(m)
+			case "refresh":
+				st.Refresh()
+			}
+		case <-tick.C:
+			if st.Ready() && st.Frame(FakeScreen(n), FakeW, FakeH, false) == nil && n < FakeFrames {
+				n++
+			}
+		}
 	}
 }
 

@@ -65,7 +65,8 @@ func macFlags(m InputMsg, shift bool) uint64 {
 	return f
 }
 
-// macFrame is one captured picture, BGRA.
+// macFrame is one captured picture, BGRA. pix is nil when nothing changed since the previous one, and is reused for the
+// next picture, which HelmIO only sends when it is asked to.
 type macFrame struct {
 	w, h int
 	pix  []byte
@@ -81,11 +82,11 @@ type macIO struct {
 	errs  chan string
 }
 
-func startMacIO(ctx context.Context) (*macIO, error) {
-	if _, err := os.Stat(macIOPath); err != nil {
+func startMacIO(ctx context.Context, path string) (*macIO, error) {
+	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("the Helm menu-bar app is not installed on this Mac (install the .pkg again)")
 	}
-	cmd := exec.CommandContext(ctx, macIOPath)
+	cmd := exec.CommandContext(ctx, path)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -104,6 +105,7 @@ func startMacIO(ctx context.Context) (*macIO, error) {
 
 func (m *macIO) read() {
 	defer close(m.errs)
+	var pix []byte
 	for {
 		t, err := m.out.ReadByte()
 		if err != nil {
@@ -119,14 +121,15 @@ func (m *macIO) read() {
 			if w <= 0 || hh <= 0 || w*hh > 64<<20 {
 				return
 			}
-			pix := make([]byte, w*hh*4)
+			if len(pix) != w*hh*4 {
+				pix = make([]byte, w*hh*4)
+			}
 			if _, err := io.ReadFull(m.out, pix); err != nil {
 				return
 			}
-			select {
-			case m.frame <- macFrame{w, hh, pix}:
-			default:
-			}
+			m.frame <- macFrame{w, hh, pix}
+		case 'N':
+			m.frame <- macFrame{}
 		case 'C':
 			var b [2]byte
 			if _, err := io.ReadFull(m.out, b[:]); err != nil {
@@ -208,7 +211,7 @@ func runMacHelper(args []string) int {
 		time.Sleep(300 * time.Millisecond)
 		return 0
 	}
-	io0, err := startMacIO(ctx)
+	io0, err := startMacIO(ctx, macIOPath)
 	if err != nil {
 		_ = sendJSON(c, map[string]any{"t": "error", "msg": err.Error()})
 		time.Sleep(300 * time.Millisecond)
@@ -245,8 +248,8 @@ func runMacHelper(args []string) int {
 		}
 	}
 
-	s := &macSession{c: c, io: io0, viewOnly: *viewOnly, flow: NewFlowControl(), force: true}
-	s.ad.SetCeiling(30, 60)
+	s := newMacSession(c, io0, *viewOnly)
+	defer s.st.Close()
 	in := make(chan InputMsg, 256)
 	go func() {
 		defer cancel()
@@ -275,46 +278,28 @@ type macSession struct {
 	c        *ws.Conn
 	io       *macIO
 	viewOnly bool
-	flow     *FlowControl
-	ad       Adaptive
-	mu       sync.Mutex // guards ad, scale and force
+	st       *Streamer
 	scale    int
-	force    bool
-	prev     []byte
-	soft     SoftRegions
-	changed  time.Time
 	mods     ModTracker // modifier keys held by the viewer (raw scan codes carry no flags)
+}
+
+func newMacSession(c *ws.Conn, io *macIO, viewOnly bool) *macSession {
+	return &macSession{c: c, io: io, viewOnly: viewOnly, st: NewStreamer(c, 30, 60), scale: 1}
 }
 
 func (s *macSession) handle(m InputMsg) {
 	switch m.T {
 	case "ack":
-		if rtt, ok := s.flow.Ack(m.N); ok {
-			s.mu.Lock()
-			s.ad.ObserveRTT(rtt)
-			s.mu.Unlock()
-		}
+		s.st.Ack(m.N)
 		return
 	case "q":
-		s.mu.Lock()
-		q, fps := s.ad.MaxQ, s.ad.MaxFPS
-		if m.Q >= 20 && m.Q <= 90 {
-			q = m.Q
-		}
-		if m.FPS >= 1 && m.FPS <= 60 {
-			fps = m.FPS
-		}
-		s.ad.SetCeiling(fps, q)
+		s.st.Tune(m)
 		if m.Scale == 1 || m.Scale == 2 {
 			s.scale = m.Scale
 		}
-		s.force = true
-		s.mu.Unlock()
 		return
 	case "refresh":
-		s.mu.Lock()
-		s.force = true
-		s.mu.Unlock()
+		s.st.Refresh()
 		return
 	case "mon":
 		return // one display for now
@@ -365,138 +350,78 @@ func (s *macSession) handle(m InputMsg) {
 	}
 }
 
+// loop asks HelmIO for pictures and passes input on. Input never waits for a capture: while HelmIO is busy with a
+// picture this keeps reading what the viewer sends.
 func (s *macSession) loop(ctx context.Context, in <-chan InputMsg) {
-	lastW, lastH := 0, 0
-	next := time.Now()
-	for {
-		// drain input first so clicks are never stuck behind a frame
-	drain:
-		for {
-			select {
-			case m := <-in:
-				s.handle(m)
-			default:
-				break drain
-			}
-		}
-		if ctx.Err() != nil {
-			return
-		}
-		s.mu.Lock()
-		fps, q, scale := s.ad.FPS(), s.ad.Quality(), s.scale
-		s.mu.Unlock()
-		if scale == 0 {
-			scale = 1
-		}
-		if wait := time.Until(next); wait > 0 {
-			select {
-			case m := <-in:
-				s.handle(m)
-			case <-ctx.Done():
+	var cur macFrame
+	capturing := false
+	var asked time.Time
+	next, lastPerf := time.Now(), time.Now()
+	var grabNs, grabs int64
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for ctx.Err() == nil {
+		now := time.Now()
+		wait := 5 * time.Second
+		switch {
+		case capturing:
+			wait -= now.Sub(asked)
+			if wait <= 0 {
+				_ = sendJSON(s.c, map[string]any{"t": "error", "msg": "The screen could not be captured."})
 				return
-			case <-time.After(wait):
+			}
+		case now.Before(next):
+			wait = next.Sub(now)
+		case !s.st.Ready():
+			wait = 15 * time.Millisecond // an acknowledgement normally ends the wait earlier
+		default:
+			s.io.send("cap %d same", 1920/s.scale)
+			capturing, asked = true, now
+			next = next.Add(s.st.Interval()) // from the previous deadline, so one slow picture does not lower the rate for good
+			if next.Before(now) {
+				next = now
 			}
 			continue
 		}
-		next = next.Add(time.Second / time.Duration(max(1, fps)))
-		if n := time.Now(); next.Before(n) {
-			next = n
-		}
-		s.mu.Lock()
-		s.flow.SetMax(s.ad.Window())
-		s.mu.Unlock()
-		if !s.flow.CanSend() {
-			continue
-		}
-		s.io.send("cap %d", 1920/scale)
-		var f macFrame
+		timer.Reset(wait)
 		select {
-		case f = <-s.io.frame:
+		case <-ctx.Done():
+			return
+		case <-s.st.Failed():
+			return
+		case <-timer.C:
+		case m := <-in:
+			s.handle(m)
+			if isActionInput(m.T) { // show the result of a click or key press straight away, not at the next tick
+				if t := time.Now().Add(12 * time.Millisecond); t.Before(next) {
+					next = t
+				}
+			}
 		case msg, ok := <-s.io.errs:
 			if ok {
 				_ = sendJSON(s.c, map[string]any{"t": "error", "msg": msg})
 			}
 			return
-		case <-time.After(5 * time.Second):
-			_ = sendJSON(s.c, map[string]any{"t": "error", "msg": "The screen could not be captured."})
-			return
-		case <-ctx.Done():
-			return
-		}
-		if f.w != lastW || f.h != lastH {
-			lastW, lastH = f.w, f.h
-			s.prev = nil
-			if sendJSON(s.c, map[string]any{"t": "screen", "w": f.w, "h": f.h}) != nil {
+		case f := <-s.io.frame:
+			capturing = false
+			grabNs, grabs = grabNs+int64(time.Since(asked)), grabs+1
+			same := f.pix == nil // HelmIO says nothing changed since its last picture
+			if !same {
+				cur = f
+			}
+			if cur.pix == nil {
+				continue
+			}
+			if s.st.Frame(cur.pix, cur.w, cur.h, same) != nil {
 				return
 			}
-		}
-		s.mu.Lock()
-		force := s.force
-		s.force = false
-		s.mu.Unlock()
-		if force {
-			s.prev = nil
-			s.soft.Take()
-		}
-		if len(s.prev) != len(f.pix) {
-			s.prev = nil
-		}
-		rects := ChangedRects(s.prev, f.pix, f.w, f.h, TileSize)
-		if len(rects) == 0 {
-			if s.soft.Len() > 0 && time.Since(s.changed) > 250*time.Millisecond {
-				if s.sendRects(f, s.soft.Take(), nil, 90) != nil {
-					return
-				}
+			if time.Since(lastPerf) >= time.Second {
+				lastPerf = time.Now()
+				_ = sendJSON(s.c, s.st.Perf(grabNs/grabs/1e6))
+				grabNs, grabs = 0, 0
 			}
-			continue
-		}
-		s.changed = time.Now()
-		if s.prev == nil {
-			s.prev = make([]byte, len(f.pix))
-		}
-		s.soft.Invalidate(rects)
-		total := ((f.w + TileSize - 1) / TileSize) * ((f.h + TileSize - 1) / TileSize)
-		flat := make([]bool, len(rects))
-		for i, r := range rects {
-			flat[i] = FlatBGRA(f.pix, f.w, r)
-		}
-		merged, mflat := MergeRuns(rects, flat)
-		if s.sendRects(f, merged, mflat, MotionQuality(q, len(rects), total)) != nil {
-			return
-		}
-		for _, r := range rects {
-			CopyRect(s.prev, f.pix, f.w, r)
 		}
 	}
-}
-
-func (s *macSession) sendRects(f macFrame, rects []Rect, flat []bool, q int) error {
-	if len(rects) == 0 {
-		return nil
-	}
-	if flat == nil {
-		flat = make([]bool, len(rects))
-	}
-	tiles := make([]Tile, len(rects))
-	for i, r := range rects {
-		tiles[i] = Tile{X: r.X, Y: r.Y, W: r.W, H: r.H, JPEG: EncodeRegion(RectRGBA(f.pix, f.w, r), r.W, r.H, flat[i], q)}
-		if q < 88 && !flat[i] {
-			s.soft.Add(r)
-		}
-	}
-	seq := s.flow.Sent()
-	for len(tiles) > 0 {
-		n, size := 0, 0
-		for n < len(tiles) && (n == 0 || size+len(tiles[n].JPEG) < 512<<10) && n < 200 {
-			size += len(tiles[n].JPEG)
-			n++
-		}
-		if err := s.c.WriteMessage(ws.OpBinary, EncodeTiles(tiles[:n])); err != nil {
-			return err
-		}
-		tiles = tiles[n:]
-	}
-	return s.c.WriteMessage(ws.OpText, []byte(fmt.Sprintf(`{"t":"fr","n":%d}`, seq)))
 }
 
 // consoleUID is the user id of whoever is signed in at the Mac, for launchctl asuser.

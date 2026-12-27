@@ -48,7 +48,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	dir := t.TempDir()
 	dataDir := filepath.Join(dir, "srv")
-	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "2.0.4"})
+	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "2.0.5"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func (e *env) login() {
 
 func (e *env) startAgent(t *testing.T, token string) (context.CancelFunc, string) {
 	t.Helper()
-	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.0.4",
+	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.0.5",
 		AllowInsecure: true, ConsentMode: agent.ConsentPromptIfPresent, UpdatePubKey: e.pub},
 		log.New(io.Discard, "", 0))
 	if err != nil {
@@ -858,4 +858,47 @@ func TestViewerCore(t *testing.T) {
 	}
 	s.Key(0x1E, false, false)
 	s.Move(0.5, 0.5)
+}
+
+// A scrolling screen through the real agent, server and viewer: at the end the viewer must show the PC's picture exactly,
+// and scrolling must not have sent it over and over again.
+func TestViewerScrolling(t *testing.T) {
+	t.Setenv("HELM_FAKE_SCREEN", "scroll")
+	e := newEnv(t)
+	e.login()
+	id := e.enrolled(t)
+	_, b := e.do("POST", "/api/viewer-ticket", map[string]any{"device": id})
+	var tk struct{ Ticket string }
+	_ = json.Unmarshal(b, &tk)
+	var kb atomic.Int64
+	s, err := viewer.Dial(context.Background(), viewer.Link{Server: e.ts.URL, Ticket: tk.Ticket}.WSURL(), viewer.Events{
+		Stats: func(st viewer.Stats) { kb.Add(int64(st.KBps)) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	go func() { _ = s.Run() }()
+	s.Tune(60, 60, 1)
+	want := agent.FakeScreen(agent.FakeFrames)
+	wrong := -1
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline) && wrong != 0; time.Sleep(50 * time.Millisecond) {
+		s.WithPixels(func(pix []byte, w, h int) {
+			if len(pix) != len(want) {
+				return
+			}
+			wrong = 0
+			for i := range want {
+				if pix[i] != want[i] {
+					wrong++
+				}
+			}
+		})
+	}
+	if wrong != 0 {
+		t.Fatalf("the viewer's picture differs in %d places", wrong)
+	}
+	if kb.Load() > 1000 { // about 40 KB a picture without copying, 120 pictures
+		t.Errorf("scrolling took about %d KB", kb.Load())
+	}
 }

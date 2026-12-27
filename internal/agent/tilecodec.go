@@ -20,7 +20,9 @@ const (
 )
 
 // FlatBGRA reports whether region r of a w-pixel-wide BGRA frame uses few enough colours for a palette PNG.
-func FlatBGRA(src []byte, w int, r Rect) bool {
+func FlatBGRA(src []byte, w int, r Rect) bool { return fewColours(src, w, r, flatTileLimit) }
+
+func fewColours(src []byte, w int, r Rect, limit int) bool {
 	var keys [512]uint32
 	var used [512]bool
 	n := 0
@@ -33,7 +35,7 @@ func FlatBGRA(src []byte, w int, r Rect) bool {
 				if !used[h] {
 					used[h], keys[h] = true, k
 					n++
-					if n > flatTileLimit {
+					if n > limit {
 						return false
 					}
 					break
@@ -48,28 +50,36 @@ func FlatBGRA(src []byte, w int, r Rect) bool {
 	return true
 }
 
-// MergeRuns joins changed tiles that sit side by side in a row and are of the same kind into one wider region, so a
-// line of text or a toolbar is one image instead of eight, with less overhead and better compression.
-func MergeRuns(rects []Rect, flat []bool) ([]Rect, []bool) {
+// MergeRuns joins changed regions that sit side by side in one row of tiles and are of the same kind into one wider
+// region, so a line of text or a toolbar is one image instead of eight, with less overhead and better compression. The
+// regions may be trimmed to what changed; they are only joined when that does not add much unchanged area, and flat
+// ones only while the result still fits one palette.
+func MergeRuns(src []byte, w int, rects []Rect, flat []bool) ([]Rect, []bool) {
 	var out []Rect
 	var of []bool
+	area := 0 // changed pixels inside the last region of out
 	for i, r := range rects {
 		if n := len(out); n > 0 {
-			p := &out[n-1]
-			if of[n-1] == flat[i] && p.Y == r.Y && p.H == r.H && p.X+p.W == r.X && p.W+r.W <= maxRunWidth {
-				p.W += r.W
+			p := out[n-1]
+			u := Rect{p.X, min(p.Y, r.Y), r.X + r.W - p.X, 0}
+			u.H = max(p.Y+p.H, r.Y+r.H) - u.Y
+			if of[n-1] == flat[i] && p.Y/TileSize == r.Y/TileSize && r.X > p.X && r.X/TileSize-(p.X+p.W-1)/TileSize == 1 &&
+				u.W <= maxRunWidth && u.W*u.H <= (area+r.W*r.H)*5/4+2048 && (!flat[i] || fewColours(src, w, u, maxPalette)) {
+				out[n-1] = u
+				area += r.W * r.H
 				continue
 			}
 		}
 		out = append(out, r)
 		of = append(of, flat[i])
+		area = r.W * r.H
 	}
 	return out, of
 }
 
 // EncodePalettePNG stores tightly packed RGBA pixels as an 8-bit palette PNG. It reports false when the region has
 // more than 256 colours.
-func EncodePalettePNG(rgba []byte, w, h int) ([]byte, bool) {
+func EncodePalettePNG(rgba []byte, w, h int, level png.CompressionLevel) ([]byte, bool) {
 	var keys [512]uint32
 	var idx [512]int16
 	var used [512]bool
@@ -97,7 +107,7 @@ func EncodePalettePNG(rgba []byte, w, h int) ([]byte, bool) {
 	}
 	img := &image.Paletted{Pix: pix, Stride: w, Rect: image.Rect(0, 0, w, h), Palette: pal}
 	var buf bytes.Buffer
-	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	enc := png.Encoder{CompressionLevel: level}
 	if enc.Encode(&buf, img) != nil {
 		return nil, false
 	}
@@ -105,9 +115,9 @@ func EncodePalettePNG(rgba []byte, w, h int) ([]byte, bool) {
 }
 
 // EncodeRegion encodes one region: a palette PNG when flat, falling back to JPEG at the given quality.
-func EncodeRegion(rgba []byte, w, h int, flat bool, quality int) []byte {
+func EncodeRegion(rgba []byte, w, h int, flat bool, quality int, level png.CompressionLevel) []byte {
 	if flat {
-		if b, ok := EncodePalettePNG(rgba, w, h); ok {
+		if b, ok := EncodePalettePNG(rgba, w, h, level); ok {
 			return b
 		}
 	}
@@ -116,40 +126,3 @@ func EncodeRegion(rgba []byte, w, h int, flat bool, quality int) []byte {
 	_ = jpeg.Encode(&buf, img, &jpeg.Options{Quality: quality})
 	return buf.Bytes()
 }
-
-// SoftRegions remembers the regions that were last sent as lower-quality JPEG, so they can be sent again sharply once
-// the picture stops changing.
-type SoftRegions struct{ list []Rect }
-
-// Add records a region sent softly.
-func (s *SoftRegions) Add(r Rect) {
-	if len(s.list) >= 600 {
-		s.list = s.list[1:]
-	}
-	s.list = append(s.list, r)
-}
-
-// Invalidate forgets soft regions that overlap changed ones: those are about to be sent again anyway.
-func (s *SoftRegions) Invalidate(changed []Rect) {
-	if len(s.list) == 0 {
-		return
-	}
-	keep := s.list[:0]
-	for _, a := range s.list {
-		hit := false
-		for _, b := range changed {
-			if a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H {
-				hit = true
-				break
-			}
-		}
-		if !hit {
-			keep = append(keep, a)
-		}
-	}
-	s.list = keep
-}
-
-// Take returns the soft regions and clears the list.
-func (s *SoftRegions) Take() []Rect { r := s.list; s.list = nil; return r }
-func (s *SoftRegions) Len() int     { return len(s.list) }

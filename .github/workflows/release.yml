@@ -43,7 +43,7 @@ jobs:
     continue-on-error: true
     timeout-minutes: 15
     # The .pkg can only be built with Apple's pkgbuild, so a macOS runner does it.
-    runs-on: macos-latest
+    runs-on: macos-15 # got a machine at once when macos-latest had none for 15 minutes
     steps:
       - uses: actions/checkout@v4
       - name: Work out the release tag
