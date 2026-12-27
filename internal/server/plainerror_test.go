@@ -120,8 +120,9 @@ func TestScoreLeavesOutWhatHasNoUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st.update(func(d *State) {
+	_ = st.update(func(d *data) error {
 		d.Devices["d1"] = &Device{ID: "d1", Approved: true, Hello: &proto.Hello{OS: "windows"}}
+		return nil
 	})
 	s := &Server{st: st, cve: newCVEEngine(t.TempDir(), nil)}
 	bad := []CVERec{{ID: "CVE-1", Score: 9.8, Sev: "critical", R: []CPERange{{Ver: "*", EE: "23.0"}}}}

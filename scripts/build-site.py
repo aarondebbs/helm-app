@@ -353,6 +353,7 @@ docs += sec('fixes', 'Fixing security findings', '''<p>Open a PC, choose <b>Find
 <p>Steps that change how the PC works, such as removing a program, blocking a port or restarting, are listed apart and wait for your tick. What needs a person at the PC, such as BitLocker, is listed as well.</p>
 <p>The work goes on when you close the page. At the end the PC is scanned again, so <b>Done</b> means the finding is gone. If something needs a restart or has no update, the line says so.</p>
 <p>The same button on the <b>Security</b> page applies the recommended steps on several PCs at once.</p>
+<p>A vulnerability that has no update yet stays in the list but does not lower the score of the PC. It counts again when an update appears.</p>
 ''' + dshot('fixes.png', 'Apply fixes on a PC: recommended steps are ticked, the others wait for a decision.', 'Choose the fixes for a PC. Nothing disruptive is ticked for you.') + '''''')
 docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs authenticate with a per-device secret that the server stores hashed.</li>
 <li>Passwords are at least 12 characters. Sign-in uses an authenticator code with replay protection, lockouts, and sessions that end after 30 minutes idle or 12 hours.</li>

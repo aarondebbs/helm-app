@@ -43,7 +43,7 @@ function findingText(x, open, extra) {
   const byHand = !x.step && !(x.devices || []).some(d => d.step) && !x.accepted && x.severity !== 'info';
   return h('div', { class: 'fmain2' },
     h('div', { class: 'ft' }, x.title, x.group && x.version && !x.devices ? h('span', { class: 'muted fver' }, 'version ' + x.version) : null, nvdLink(x), cvss(x),
-      x.accepted ? h('span', { class: 'badge' }, 'accepted risk') : null, x.unscored && !x.accepted ? h('span', { class: 'badge', title: 'There is nothing newer to install, so this does not lower the score' }, 'no update available · not in the score') : x.noFix ? h('span', { class: 'badge' }, 'no update available') : null, x.exploited ? h('span', { class: 'badge kev' }, 'actively exploited') : null),
+      x.accepted ? h('span', { class: 'badge' }, 'accepted risk') : null, x.unscored && !x.accepted ? h('span', { class: 'badge', title: 'There is nothing newer to install, so this does not lower the score' }, 'no update available') : x.noFix ? h('span', { class: 'badge' }, 'no update available') : null, x.exploited ? h('span', { class: 'badge kev' }, 'actively exploited') : null),
     x.detail ? h('div', { class: 'fd' }, x.detail) : null,
     x.fix ? h('div', { class: byHand ? 'ff hand' : 'ff' }, byHand ? h('b', null, 'By hand: ') : '→ ', x.fix) : null,
     x.group ? h('details', { class: 'cves', open: open.has(x.group), ontoggle: e => { if (e.target.open) open.add(x.group); else open.delete(x.group); } },

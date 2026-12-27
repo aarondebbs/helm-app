@@ -32,7 +32,7 @@ PC details open in a **side pane**. Terminal and Remote screen open in their own
   groups and tags, bulk actions.
 * **Vulnerability scanner** – per PC: installed software matched against NVD CVEs (CISA KEV-flagged ones are marked actively
   exploited), pending Windows patches, security-configuration audit (firewall, Defender, UAC, BitLocker, SMBv1, RDP/NLA…),
-  and listening ports. Results are scored 0–100. CVE matches are *potentially affected* (version-range matching, no exploit
+  and listening ports. Results are scored 0–100; vulnerabilities that have no update do not lower the score. CVE matches are *potentially affected* (version-range matching, no exploit
   verification); a CVE that only concerns another operating system is left out. The Pi downloads NVD data and caches it for 7 days; a free NVD API key in Settings speeds the first fill.
 * **Alerts** – offline PCs, low disk, new critical/KEV findings, etc., with optional **Telegram** notifications (bot token + chat id in Settings).
 * **Automation** – script library, schedules (interval/daily/weekly; all PCs, a group, a tag or chosen PCs), run history. A script is written for Windows (PowerShell or Command Prompt) or
@@ -222,7 +222,7 @@ The work goes on when you close the page. At the end Helm scans the PC again, an
 | Done | The step ran and the finding is gone. |
 | Restart needed | It finishes at the next restart. **Restart PC to finish** does that, with a minute's notice for the person at the PC. |
 | Still found | The step ran, but the scan still finds the problem. The line says why, where Helm can tell. |
-| No update | Nobody publishes a newer version for this PC. Helm then offers to remove or replace the program, and looks again after a week. |
+| No update | There is no newer version for this PC. Helm then offers to remove or replace the program, and looks again with every scan. |
 | Failed | The reason is in the line, for example that the program is open. |
 
 A port that Helm blocked is marked under *Network-facing ports*, with **Unblock** next to it. The PC itself, and Helm's own
@@ -235,7 +235,22 @@ rules, automatic sign-in, LSA protection, PowerShell 2.0, Windows Update setting
 ## Accepting risks
 
 On the Security page, Accept risk keeps a finding listed but stops it lowering the score or raising alerts, for things
-you cannot fix. Findings for programs whose vendor publishes no update are marked "no update published".
+you cannot fix.
+
+## Vulnerabilities without an update
+
+Every scan also asks winget (Windows), Homebrew and Apple (Mac) or the package sources (Linux) for newer versions. When
+there is none for a vulnerable program, its findings stay in the list, marked *no update available*:
+they do not lower the score, because nothing can be installed against them. They count again as soon as an update appears.
+They still count as findings and raise alerts; use *Accept risk* for those you do not want to hear about.
+
+An outdated Python does count, because Helm can replace it with the current one. If a PC has no winget, or its answer is
+incomplete, Helm does not know whether an update exists, and the findings count as usual.
+
+## When a check does not complete
+
+A scan consists of four checks: installed programs, settings, open ports and missing updates. If one fails, the Findings
+page says which one and why, and shows the results of the others. **Technical details** holds the PC's own error report.
 
 ## Remote screen
 

@@ -1,6 +1,13 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.3', date: '2026-12-28', title: 'Reliable scans, a fairer score', new: [], better: [
+    'Vulnerabilities that have no update no longer lower the security score. They stay in the list, marked \u201cno update available\u201d, and count again as soon as an update appears.',
+    'Each scan checks which programs have a newer version, so Helm offers Update only when there is one.',
+    'When a check fails, Helm says which one and why in plain words. The full error report is under Technical details.',
+  ], fixed: [
+    'Security scans of some Windows PCs failed with \u201cThe string is missing the terminator\u201d. Scripts that started at the same moment overwrote each other on the PC, so a check could also run with the text of another one. This is repaired for every script Helm runs on Windows.',
+  ] },
   { v: '2.1.2', date: '2026-12-27', title: 'Support chat as an app', new: [
     'The chat at the PC is now a window of its own on Windows, Mac and Linux instead of a web page. It has your brand colour and follows the light or dark setting of the computer.',
     'Pictures and files go both ways: use the paper clip, drop them on the conversation or paste them. Files can be up to 25 MB and are stored on your Helm server for 30 days.',
