@@ -53,7 +53,7 @@ func linuxHealth(ctx context.Context) proto.Health {
 		if d.Size == 0 {
 			continue // an empty card reader
 		}
-		virtual := strings.HasPrefix(n, "vd") || strings.HasPrefix(n, "xvd")
+		virtual := strings.HasPrefix(n, "vd") || strings.HasPrefix(n, "xvd") || virtualDisk(d.Model)
 		if virtual {
 			d.Bus, d.Kind = "Virtual", ""
 		}
@@ -69,6 +69,17 @@ func linuxHealth(ctx context.Context) proto.Health {
 		h.Disks = append(h.Disks, d)
 	}
 	return h
+}
+
+// virtualDisk recognises the disks of virtual machines, which have no condition to report.
+func virtualDisk(model string) bool {
+	m := strings.ToLower(model)
+	for _, w := range []string{"virtual", "vbox", "vmware", "qemu"} {
+		if strings.Contains(m, w) {
+			return true
+		}
+	}
+	return false
 }
 
 func sysDisk(dir, name string) proto.DiskHealth {

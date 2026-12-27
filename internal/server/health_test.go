@@ -147,3 +147,31 @@ func TestBatteryAlert(t *testing.T) {
 		t.Fatalf("shown as %d, want 0 (never)", v.BatteryPct)
 	}
 }
+
+func TestPersonIsToldOnlyWhenThePlanSaysSo(t *testing.T) {
+	s := newTestServer(t)
+	set := defaultPlanSettings()
+	set.PC.SupportText = "ext 4400"
+	add := func(id string, tell bool) {
+		own := set
+		own.PC.TellFailing = tell
+		_ = s.st.update(func(d *data) error {
+			d.Devices[id] = &Device{ID: id, Name: id, Approved: true, PlanID: "everything", Override: []string{secPC}, Own: &own}
+			return nil
+		})
+	}
+	add("quiet", false)
+	add("told", true)
+	if m := s.personMessage("quiet"); m != nil {
+		t.Errorf("told although the plan does not say so: %s", m)
+	}
+	var m struct{ Title, Text string }
+	if err := json.Unmarshal(s.personMessage("told"), &m); err != nil || !strings.Contains(m.Text, "contact ext 4400.") || len(m.Title) > 80 {
+		t.Errorf("%+v %v", m, err)
+	}
+	set.PC.SupportText = strings.Repeat("x", 200)
+	add("long", true)
+	if err := json.Unmarshal(s.personMessage("long"), &m); err != nil || len(m.Text) > 500 {
+		t.Errorf("the agent takes 500 characters, this has %d", len(m.Text))
+	}
+}

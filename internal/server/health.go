@@ -316,13 +316,19 @@ func (s *Server) healthConditions(set Settings, now time.Time) []cond {
 
 // tellPerson shows a message about a failing disk on the PC itself, when the PC's plan says so.
 func (s *Server) tellPerson(id string) {
+	if b := s.personMessage(id); b != nil {
+		_, _ = s.hub.dispatch(id, "msg", b, "auto-health")
+	}
+}
+
+func (s *Server) personMessage(id string) json.RawMessage {
 	d, ok := s.st.device(id)
 	if !ok {
-		return
+		return nil
 	}
 	pc := s.effective(d).Settings.PC
 	if !pc.TellFailing {
-		return
+		return nil
 	}
 	who := "the person who looks after this computer"
 	if pc.SupportText != "" {
@@ -330,7 +336,7 @@ func (s *Server) tellPerson(id string) {
 	}
 	b, _ := json.Marshal(map[string]string{"title": "A disk in this computer is failing",
 		"text": "It may stop working soon. Please save your work, copy important files to another place and contact " + who + "."})
-	_, _ = s.hub.dispatch(id, "msg", b, "auto-health")
+	return b
 }
 
 // ---- what the console shows ----
