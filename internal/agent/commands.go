@@ -241,8 +241,8 @@ func (a *Agent) runScript(ctx context.Context, o scriptOpts) (scriptResult, erro
 			content = []byte(o.script) // development stand-in: run through sh
 		}
 	}
-	path := filepath.Join(dir, "s-"+strconv.FormatInt(time.Now().UnixNano(), 36)+ext)
-	if err := os.WriteFile(path, content, 0o600); err != nil {
+	path, err := scriptFile(dir, ext, content)
+	if err != nil {
 		return scriptResult{}, err
 	}
 	defer os.Remove(path)
@@ -294,6 +294,24 @@ func (a *Agent) runScript(ctx context.Context, o scriptOpts) (scriptResult, erro
 		return res, werr
 	}
 	return res, nil
+}
+
+// scriptFile puts a script in a file that no other script uses. A name made from the time is not enough: the clock of
+// Windows moves in steps, so scripts that start together got one name and overwrote each other.
+func scriptFile(dir, ext string, content []byte) (string, error) {
+	f, err := os.CreateTemp(dir, "s-*"+ext) // readable by its owner only
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(content)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 func firstLines(s string, n int) string {

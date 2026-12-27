@@ -355,6 +355,7 @@ docs += sec('fixes', 'Fixing security findings', '''<p>Open a PC, choose <b>Find
 <p>Steps that change how the PC works, such as removing a program, blocking a port or restarting, are listed apart and wait for your tick. What needs a person at the PC, such as Secure Boot, is listed as well.</p>
 <p>The work goes on when you close the page. At the end the PC is scanned again, so <b>Done</b> means the finding is gone. If something needs a restart or has no update, the line says so.</p>
 <p>The same button on the <b>Security</b> page applies the recommended steps on several PCs at once.</p>
+<p>A vulnerability that has no update yet stays in the list but does not lower the score of the PC. It counts again when an update appears.</p>
 ''' + dshot('fixes.png', 'Apply fixes on a PC: recommended steps are ticked, the others wait for a decision.', 'Choose the fixes for a PC. Nothing disruptive is ticked for you.') + '''''')
 docs += sec('encryption', 'Disk encryption', '''<p>Open a PC, choose <b>Findings</b> and press <b>Turn on BitLocker</b>, or <b>Turn on FileVault</b> on a Mac. To do it for every PC on a plan, switch on <b>Encrypt the system drive</b> in that plan. Plans never encrypt a server.</p>
 <p>On Windows, Helm Cloud stores the recovery key on your server first and only then turns encryption on. It starts after the next restart. On a Mac, the person confirms it with their own password at the next sign-out or sign-in. Windows PCs that are already encrypted send their key by themselves.</p>

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -32,7 +33,7 @@ func (s *Server) handleUpdateSoftware(w http.ResponseWriter, r *http.Request, se
 	}
 	if _, err := s.updater(d, sess.User).update(req.Software, ""); err != nil {
 		s.markNoFix(id, req.Software, err)
-		writeErr(w, 409, err.Error())
+		writeErr(w, 409, plainError(err.Error()))
 		return
 	}
 	s.markNoFix(id, req.Software, nil)
@@ -286,6 +287,9 @@ func (u *softUpdater) winget(name, version string) (bool, error) {
 		u.pkgs, u.gotPkgs = list.Packages, true
 	}
 	p := pickPackage(u.pkgs, name, version, u.goos == "darwin")
+	if p == nil && hasUpgrade(u.pkgs, name, version, u.goos == "darwin") {
+		return false, errors.New("a newer version exists, but winget did not show its full name. Update it from the Updates page of this PC")
+	}
 	if p == nil {
 		return false, fmt.Errorf("%w: winget has no newer version of %s", errNoUpdate, name)
 	}
@@ -343,6 +347,54 @@ func pickPackage(list []wingetPkg, name, version string, loose bool) *wingetPkg 
 		}
 	}
 	return nil
+}
+
+// hasUpgrade says whether a newer version is listed at all, also when winget cut its id short and it cannot be started.
+func hasUpgrade(list []wingetPkg, name, version string, loose bool) bool {
+	full := make([]wingetPkg, len(list))
+	for i, p := range list {
+		p.ID = strings.ReplaceAll(p.ID, "…", "")
+		full[i] = p
+	}
+	return pickPackage(full, name, version, loose) != nil
+}
+
+// winget goes on without a source it cannot reach and only says so in a line that ends with the source's name, in the
+// language of the PC. A list made that way does not show what is missing.
+var reSourceFailed = regexp.MustCompile(`[:：]\s*winget\b`)
+
+// parseUpgrades reads the answer to "winget.list". ok is false when the list may be incomplete.
+func parseUpgrades(raw json.RawMessage) (list []wingetPkg, ok bool) {
+	var res struct {
+		Packages []wingetPkg `json:"packages"`
+		ExitCode int64       `json:"exitCode"`
+		Raw      string      `json:"raw"`
+	}
+	if json.Unmarshal(raw, &res) != nil || reSourceFailed.MatchString(res.Raw) {
+		return nil, false
+	}
+	switch uint32(res.ExitCode) {
+	case 0, 0x8A150014, 0x8A15002B: // nothing to upgrade is an answer too
+		return res.Packages, true
+	}
+	return nil, false
+}
+
+// noUpgrade reports that this scan looked for a newer version of a program and there is none for this PC.
+func (sc *Scan) noUpgrade(goos string, sw SoftwareItem) bool {
+	name := sw.Name
+	switch goos {
+	case "windows":
+		return sc.HaveUpgrades && !hasUpgrade(sc.Upgrades, name, sw.Version, false)
+	case "linux":
+		return sc.HavePatches && len(matchingUpdates(sc.Patches, name)) == 0
+	case "darwin":
+		if l := strings.ToLower(name); l == "macos" || l == "mac os x" || l == "os x" {
+			name = "macOS"
+		}
+		return sc.HaveUpgrades && sc.HavePatches && !hasUpgrade(sc.Upgrades, name, "", true) && len(matchingUpdates(sc.Patches, name)) == 0
+	}
+	return false
 }
 
 // wingetOutcome turns winget's exit code into a plain answer.
@@ -408,7 +460,7 @@ func (s *Server) patchVulnerablePrograms(d Device) (done int, notes []string) {
 		case errors.Is(err, errNoUpdate):
 			notes = append(notes, f.Software+": no update published")
 		default:
-			notes = append(notes, f.Software+": "+err.Error())
+			notes = append(notes, f.Software+": "+plainError(err.Error()))
 		}
 	}
 	return done, notes

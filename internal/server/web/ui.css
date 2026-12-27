@@ -845,3 +845,11 @@ html[data-motion="off"] .stbar { animation: none; }
 .diskkey { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .diskkey span { padding: 10px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--hover); text-align: center; font: 600 1.15rem/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .04em; }
 @media (max-width: 480px) { .diskkey { grid-template-columns: repeat(2, 1fr); } }
+/* checks that did not complete */
+.scanerr{ margin-bottom:12px; }
+.scanerr ul{ margin:6px 0; padding-left:18px; }
+.scanerr li{ margin:3px 0; overflow-wrap:anywhere; }
+.scanerr p{ margin:0; }
+.scanerr details{ margin-top:8px; }
+.scanerr summary{ cursor:pointer; }
+.scanerr pre{ margin:8px 0 0; max-height:220px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }

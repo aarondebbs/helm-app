@@ -796,14 +796,14 @@ async function tabSecurity(body, dev, id) {
     clear(host);
     if (!v || !v.hasData) {
       if (v && v.status === 'running') { host.append(h('div', { class: 'panel' }, emptyState('🛡️', 'Scanning…', 'Collecting software, settings, ports and updates. This page updates automatically.'))); return; }
-      host.append(h('div', { class: 'panel' }, emptyState('🛡️', v && v.status === 'failed' ? 'The scan could not collect any data' : 'This PC has not been scanned yet', v && v.errors && v.errors.length ? v.errors.join(' · ') : dev.online ? 'A scan checks installed software for known vulnerabilities, missing system updates, risky settings and open ports. It takes a minute or two.' : 'The PC is offline. It will be scanned automatically when it is back.', dev.online ? startScan : null)));
+      host.append(h('div', { class: 'panel' }, emptyState('🛡️', v && v.status === 'failed' ? 'The scan could not collect any data' : 'This PC has not been scanned yet', v && v.errors && v.errors.length ? '' : dev.online ? 'A scan checks installed software for known vulnerabilities, missing system updates, risky settings and open ports. It takes a minute or two.' : 'The PC is offline. It will be scanned automatically when it is back.', dev.online ? startScan : null)), v && v.errors && v.errors.length ? h('div', { style: { marginTop: '16px' } }, scanErrors(v)) : '');
       return;
     }
     const running = v.status === 'running';
-    const c = v.counts, serious = c.critical + c.high;
+    const c = v.counts, serious = c.critical + c.high, noUpd = new Set(v.findings.filter(x => x.unscored && !x.accepted).map(x => x.software)).size;
     const notes = [];
     if (running) notes.push(h('div', { class: 'notice', style: { marginBottom: '12px' } }, h('span', { class: 'spinner' }), ' Rescanning… these results are from the previous scan and will update when it finishes.'));
-    if (v.errors && v.errors.length) notes.push(h('div', { class: 'notice warn', style: { marginBottom: '12px' } }, h('b', null, 'Some checks did not complete: '), v.errors.join(' · ')));
+    if (v.errors && v.errors.length) notes.push(scanErrors(v));
     if (v.unavailable) notes.push(h('div', { class: 'notice warn', style: { marginBottom: '12px' } }, h('b', null, 'Vulnerability data unavailable. '), `${plural(v.unavailable, 'program')} could not be checked because Helm cannot download the NVD database right now (the server needs internet access to services.nvd.nist.gov). Patches, settings and ports are still checked.`));
     if (v.pending) notes.push(h('div', { class: 'notice', style: { marginBottom: '12px' } }, h('span', { class: 'spinner' }), ` Looking up vulnerability data for ${plural(v.pending, 'program')}. Results appear here automatically.`));
     host.append(notes,
@@ -811,6 +811,7 @@ async function tabSecurity(body, dev, id) {
         h('div', { style: { flex: 1, minWidth: '240px' } },
           h('h2', { style: { margin: 0 } }, serious ? plural(serious, 'serious problem') + ' found' : v.score >= 80 ? 'Looking healthy' : 'Some issues to review'),
           h('div', { class: 'muted', style: { margin: '4px 0 12px' } }, 'Last scan ' + fmtAgo(v.at) + ' · ' + plural(v.software.length, 'program') + ' checked (' + v.assessed + ' matched to vulnerability data)'),
+          noUpd ? h('div', { class: 'muted', style: { margin: '-6px 0 12px' } }, plural(noUpd, 'program') + (noUpd === 1 ? ' has' : ' have') + ' known vulnerabilities but no update yet. ' + (noUpd === 1 ? 'It does' : 'They do') + ' not lower the score.') : null,
           h('div', { class: 'row' }, SEV_ORDER.map(k => h('div', { class: 'row tight' }, sevBadge(k), h('b', null, String(c[k])))), h('span', { style: { flex: 1 } }), dev.online && !running && !fixing() ? h('div', { class: 'row heroacts' }, startScan, plan && plan.allowed && plan.steps.length ? applyAll : null) : null)))),
       drawFindings());
   };
