@@ -7,7 +7,7 @@ command -v qemu-system-x86_64 >/dev/null && command -v cloud-localds >/dev/null 
 curl -fsSLo base.img https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-amd64.img
 qemu-img create -q -f qcow2 -b base.img -F qcow2 disk.img 6G
 truncate -s 64M stick.img; mkfs.ext4 -q -L HELMSTICK stick.img
-mkdir tool; cp "$bin" tool/agent.test; mkfs.ext4 -q -F -L HELMTOOL -d tool tool.img
+truncate -s 200M tool.img; mkdir tool; cp "$bin" tool/agent.test; mkfs.ext4 -q -F -L HELMTOOL -d tool tool.img
 cat > user-data <<'CFG'
 #cloud-config
 runcmd:
