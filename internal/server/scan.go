@@ -55,14 +55,17 @@ type Scan struct {
 	DeviceID      string         `json:"deviceId"`
 	At            time.Time      `json:"at"`
 	Finished      time.Time      `json:"finished,omitempty"`
-	Status        string         `json:"status"` // running | done | partial | failed
-	Errors        []string       `json:"errors,omitempty"`
+	Status        string         `json:"status"`                 // running | done | partial | failed
+	Errors        []string       `json:"errors,omitempty"`       // in plain words
+	ErrorDetails  []string       `json:"errorDetails,omitempty"` // what the PC answered, word for word
 	Build         int            `json:"build"`
 	Edition       string         `json:"edition"`
 	Software      []SoftwareItem `json:"software"`
 	Checks        []ConfigCheck  `json:"checks"`
 	Ports         []PortItem     `json:"ports"`
 	Patches       []Patch        `json:"patches"`
+	Upgrades      []wingetPkg    `json:"upgrades,omitempty"` // newer versions winget or Homebrew offers
+	HaveUpgrades  bool           `json:"haveUpgrades,omitempty"`
 	RebootPending bool           `json:"rebootPending"`
 	HaveSoftware  bool           `json:"haveSoftware"`
 	HaveChecks    bool           `json:"haveChecks"`
@@ -89,7 +92,8 @@ type Finding struct {
 	Exploited bool    `json:"exploited,omitempty"`
 	Cat       string  `json:"category,omitempty"`
 	Accepted  bool    `json:"accepted,omitempty"` // risk accepted by the admin: shown, but not counted or scored
-	NoFix     bool    `json:"noFix,omitempty"`    // an update was tried and the vendor has not published a fix
+	NoFix     bool    `json:"noFix,omitempty"`    // no newer version is available for this PC: looked up by the scan, or tried
+	Unscored  bool    `json:"unscored,omitempty"` // shown and counted, but it does not lower the score: nothing can be installed against it
 	Step      *Step   `json:"step,omitempty"`     // what the console can do about it; nil = only by hand
 }
 
@@ -162,6 +166,15 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 	}
 	if sc.Errors == nil {
 		sc.Errors = []string{}
+	}
+	for i, e := range sc.Errors { // scans from before 2.1.3 kept the PC's report as it was
+		if what, msg, ok := strings.Cut(e, ": "); ok && scanLabels[what] != "" {
+			if i == 0 {
+				sc.Errors, sc.ErrorDetails = append([]string(nil), sc.Errors...), nil
+			}
+			sc.Errors[i] = scanError(what, msg)
+			sc.ErrorDetails = append(sc.ErrorDetails, e)
+		}
 	}
 	v := ScanView{Scan: sc, HasData: sc.hasData(), Counts: map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0}}
 	var out []Finding
@@ -274,7 +287,7 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 				continue
 			}
 			v.Assessed++
-			swPenalty := 0.0
+			missing := time.Since(noFix[sc.DeviceID+"|"+sw.Name]) < noFixFor || sc.noUpgrade(goos, sw)
 			for i, r := range recs {
 				if i >= 40 { // keep the list readable; the count is in the first finding's detail
 					break
@@ -285,28 +298,18 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 				if r.KEV {
 					f.Title += " (actively exploited)"
 				}
-				f.NoFix = time.Since(noFix[sc.DeviceID+"|"+sw.Name]) < noFixFor
+				f.NoFix = missing
 				f.Accepted = isAccepted(f.Key)
 				out = append(out, f)
-				if f.Accepted {
-					continue
-				}
-				swPenalty += sevPenalty(r.Sev)
-				if r.KEV {
-					swPenalty += 8
-				}
 			}
 			if len(recs) > 40 {
 				out = append(out, Finding{Key: "cve:more|" + sw.Name, Kind: "cve", Severity: "info", Software: sw.Name, Version: sw.Version,
 					Title: fmt.Sprintf("%d more CVEs in %s", len(recs)-40, sw.Name), Detail: "Only the 40 most severe are listed.", Cat: "Vulnerable software"})
 			}
-			if swPenalty > 30 { // one old program must not zero the score on its own
-				swPenalty = 30
-			}
-			penalty += swPenalty
 		}
 	}
 	planSteps(sc, goos, out)
+	perProgram := map[string]float64{}
 	for i := range out {
 		f := &out[i]
 		if f.Kind != "cve" {
@@ -317,10 +320,19 @@ func (s *Server) computeFindings(sc *Scan) ScanView {
 		}
 		if f.Kind != "cve" {
 			penalty += sevPenalty(f.Severity)
+		} else if f.Unscored = f.NoFix && (f.Step == nil || f.Step.Do != doReplace); !f.Unscored { // an old Python can be replaced
+			p := sevPenalty(f.Severity)
+			if f.Exploited {
+				p += 8
+			}
+			perProgram[f.Software+"|"+f.Version] += p
 		}
 		if _, ok := v.Counts[f.Severity]; ok {
 			v.Counts[f.Severity]++
 		}
+	}
+	for _, p := range perProgram {
+		penalty += min(p, 30) // one old program must not zero the score on its own
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if sevRank[out[i].Severity] != sevRank[out[j].Severity] {
@@ -382,7 +394,7 @@ func (s *Server) callCmd(deviceID, name string, args json.RawMessage, actor stri
 		if j.Err == "" {
 			j.Err = "no result"
 		}
-		return nil, errors.New(j.Err)
+		return nil, jobError{j.Err, j.ErrRaw}
 	}
 	return j.Data, nil
 }
@@ -430,7 +442,9 @@ func (s *Server) collectScan(deviceID, actor string) {
 	var wg sync.WaitGroup
 	addErr := func(what string, err error) {
 		mu.Lock()
-		sc.Errors = append(sc.Errors, what+": "+err.Error())
+		plain := scanError(what, err.Error())
+		sc.Errors = append(sc.Errors, plain)
+		sc.ErrorDetails = append(sc.ErrorDetails, clip(what+": "+errorRaw(err), 1500))
 		mu.Unlock()
 	}
 	run := func(name string, fn func(raw json.RawMessage) error) {
@@ -450,10 +464,9 @@ func (s *Server) collectScan(deviceID, actor string) {
 			steps++
 			n := steps
 			mu.Unlock()
-			label := map[string]string{"scan.software": "Software inventory", "scan.config": "Configuration checks", "scan.ports": "Open ports"}[name]
-			msg := label + " done"
+			msg := scanLabels[name] + " done"
 			if err != nil {
-				msg = label + " failed: " + firstLine(err.Error(), 120)
+				msg = scanError(name, err.Error())
 			}
 			s.taskUpdate(tid, n*20, msg)
 		}()
@@ -462,6 +475,13 @@ func (s *Server) collectScan(deviceID, actor string) {
 		sc.HaveSoftware = true
 		return json.Unmarshal(raw, &sc.Software)
 	})
+	// Windows agents up to 2.1.2 mixed up scripts that started at the same moment, so give each its own.
+	apart := func() {
+		if s.deviceOS(deviceID) == "windows" {
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+	apart()
 	run("scan.config", func(raw json.RawMessage) error {
 		var c struct {
 			Build   int           `json:"build"`
@@ -474,6 +494,7 @@ func (s *Server) collectScan(deviceID, actor string) {
 		sc.Build, sc.Edition, sc.Checks, sc.HaveChecks = c.Build, c.Edition, c.Checks, true
 		return nil
 	})
+	apart()
 	run("scan.ports", func(raw json.RawMessage) error {
 		sc.HavePorts = true
 		return json.Unmarshal(raw, &sc.Ports)
@@ -491,6 +512,12 @@ func (s *Server) collectScan(deviceID, actor string) {
 			addErr("updates.check", err)
 		} else {
 			sc.Patches, sc.RebootPending, sc.HavePatches = u.Updates, u.RebootPending, true
+		}
+	}
+	if goos := s.deviceOS(deviceID); sc.HaveSoftware && (goos == "windows" || goos == "darwin") {
+		s.taskUpdate(tid, 75, "Looking for newer versions of the programs")
+		if raw, err := s.callCmd(deviceID, "winget.list", nil, actor); err == nil { // without winget or Homebrew, what is available stays unknown
+			sc.Upgrades, sc.HaveUpgrades = parseUpgrades(raw)
 		}
 	}
 	s.taskUpdate(tid, 90, "Matching known vulnerabilities")

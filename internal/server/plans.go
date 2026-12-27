@@ -744,7 +744,7 @@ func (s *Server) autoFix() {
 			_, err := s.callCmd(d.ID, "fix.apply", args, "auto-fix")
 			detail := d.Name + ": " + f.Title
 			if err != nil {
-				detail += " could not be fixed: " + err.Error()
+				detail += " could not be fixed: " + plainError(err.Error())
 			}
 			s.audit.add(AuditEntry{IP: "server", Action: "auto_fix", Device: d.ID, Detail: detail})
 			if applied++; applied >= 3 {

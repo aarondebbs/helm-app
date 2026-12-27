@@ -151,7 +151,7 @@ func (s *Server) patchDevice(d Device, set PatchSettings) {
 	_, err = s.callCmd(id, "updates.install", args, "patch-window")
 	detail := fmt.Sprintf("%s: %d update(s)", name, len(ids))
 	if err != nil {
-		detail += " failed: " + err.Error()
+		detail += " failed: " + plainError(err.Error())
 	}
 	s.audit.add(AuditEntry{IP: "server", Action: "patch_window_run", Device: id, Detail: detail})
 	_ = s.startScan(id, "patch-window") // refresh findings after patching

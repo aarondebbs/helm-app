@@ -108,8 +108,9 @@ func (s *Server) handleFleetSecurity(w http.ResponseWriter, r *http.Request, ses
 				agg[f.Key] = ff
 				order = append(order, f.Key)
 			} else if !f.NoFix {
-				ff.NoFix = false // only "no update published" when that is true on every affected PC
+				ff.NoFix = false // only "no update available" when that is true on every affected PC
 			}
+			ff.Unscored = ff.Unscored && f.Unscored
 			ff.Devices = append(ff.Devices, struct {
 				ID     string `json:"id"`
 				Name   string `json:"name"`

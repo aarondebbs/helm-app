@@ -829,3 +829,12 @@ html[data-motion="off"] .stbar { animation: none; }
 .fixitem .st { color: var(--muted); font-size: 14px; white-space: nowrap; } .fixitem .fd { color: var(--text2); font-size: 14px; margin-top: 2px; }
 .fixitem.ok .sign, .fixitem.ok .st { color: var(--n-ok); } .fixitem.warn .sign, .fixitem.warn .st { color: var(--n-warn); } .fixitem.bad .sign, .fixitem.bad .st { color: var(--n-bad); }
 @media (max-width: 760px) { .finding .acts { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; } }
+
+/* checks that did not complete */
+.scanerr{ margin-bottom:12px; }
+.scanerr ul{ margin:6px 0; padding-left:18px; }
+.scanerr li{ margin:3px 0; overflow-wrap:anywhere; }
+.scanerr p{ margin:0; }
+.scanerr details{ margin-top:8px; }
+.scanerr summary{ cursor:pointer; }
+.scanerr pre{ margin:8px 0 0; max-height:220px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }

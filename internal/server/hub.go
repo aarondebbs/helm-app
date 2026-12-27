@@ -116,6 +116,7 @@ type Job struct {
 	Finished time.Time       `json:"finished,omitempty"`
 	Status   string          `json:"status"` // running, ok, error
 	Err      string          `json:"err,omitempty"`
+	ErrRaw   string          `json:"errorRaw,omitempty"` // the PowerShell report behind Err, word for word
 	Data     json.RawMessage `json:"data,omitempty"`
 	Progress []string        `json:"progress,omitempty"`
 	Actor    string          `json:"-"`
@@ -319,7 +320,10 @@ func (h *Hub) finish(id, errMsg string, data json.RawMessage) {
 		return
 	}
 	if errMsg != "" {
-		j.Status, j.Err = "error", errMsg
+		j.Status, j.Err = "error", tidyPS(errMsg)
+		if j.Err != errMsg {
+			j.ErrRaw = errMsg
+		}
 	} else {
 		j.Status, j.Data = "ok", data
 	}
