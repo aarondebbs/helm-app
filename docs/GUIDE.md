@@ -452,7 +452,7 @@ PC's own RDP port. Windows Home cannot host RDP – use the in-browser screen th
 ## Wake-on-LAN
 
 When a PC is set up, the agent turns Wake-on-LAN on in the network card (Windows power settings with Fast Startup off,
-`ethtool` plus a saved setting on Linux, `pmset` on macOS; Wi-Fi cards are left alone). *Wake it* on an offline PC then
+`ethtool` plus a saved setting on Linux, `pmset` on macOS; Wi-Fi cards are left alone). *Power > Wake it* on an offline PC then
 sends the magic packet from another online PC on the same network; if there is none, the server sends it itself (only
 works when the server is on that network). Some PCs also need Wake-on-LAN switched on in the BIOS, and Helm Cloud must have
 seen the PC's MAC address while it was online.
@@ -481,9 +481,14 @@ Open the console in Safari, Chrome or Edge and choose *Add to Home Screen* / *In
 
 ## The console
 
-The console was redesigned: **Home** lists what needs you (urgent alerts, PCs awaiting approval, unread chats) with the fix
-beside each item, **PCs** is a dense list that expands in place, the PC page puts Overview, Remote screen, Files and Chat
-first, and on a phone there is a bottom bar (Home, PCs, Inbox, Alerts, More).
+**Home** starts with what needs you (urgent alerts, PCs awaiting approval, unread chats) with the fix beside each item, then the
+key numbers. *Customize* changes what it shows and in which order. **PCs** is a dense list that expands in place. A PC's page puts
+Overview, Remote screen, Chat and Files first; the rest is grouped under *Manage*, *Protect* and *This PC*. On a phone there is a
+bottom bar (Home, PCs, Inbox, Alerts, More).
+
+**Power**, at the top of a PC's page, holds everything that switches it off, on or to sleep: restart or shut down now or after up
+to 15 minutes, with a message to the person using it, cancel a planned one, lock, sleep, sign out, and hibernate on Windows and
+Linux. For an offline PC it offers *Wake it*. Mac and Linux count the wait in whole minutes.
 
 ## Security notes
 

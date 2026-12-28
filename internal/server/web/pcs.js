@@ -19,9 +19,9 @@ function makerLogo(d) {
   return m[v] || (o && m[o]) || '';
 }
 
-// A small system marker on the picture, using the standard emoji of the device itself (a window, an apple, a penguin).
-const OS_MARK = { windows: ['🪟', 'Windows'], macos: ['🍎', 'macOS'], darwin: ['🍎', 'macOS'], linux: ['🐧', 'Linux'] };
-const osMark = d => { const m = OS_MARK[String((d && d.hello && d.hello.os) || '').toLowerCase()]; return m ? h('i', { class: 'dos', title: m[1], 'aria-label': m[1] }, m[0]) : null; };
+// A small system marker on the picture, in the same line style (icon() in app.js).
+const OS_MARK = { windows: ['windows', 'Windows'], macos: ['macos', 'macOS'], darwin: ['macos', 'macOS'], linux: ['linux', 'Linux'] };
+const osMark = d => { const m = OS_MARK[String((d && d.hello && d.hello.os) || '').toLowerCase()]; return m ? h('i', { class: 'dos', title: m[1], role: 'img', 'aria-label': m[1] }, icon(m[0])) : null; };
 
 function deviceArt(d, size) {
   const k = deviceKind(d), box = h('span', { class: 'dart' + (d.online ? ' on' : ''), title: makeText(d) || KIND_LABEL[k] || 'Computer', style: { '--s': (size || 40) + 'px' } });

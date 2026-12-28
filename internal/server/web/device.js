@@ -25,7 +25,7 @@ async function viewDevice(id, tab) {
         h('div', null, h('a', { href: '#/devices', class: 'crumb' }, '← PCs'),
           h('div', { class: 'row' }, h('h1', { style: { margin: 0 } }, dev.name), deviceChip(dev), scoreBadge(dev.security)),
           h('div', { class: 'row tight', style: { marginTop: '6px' } }, dev.group ? h('span', { class: 'tag group' }, dev.group) : null, tagNodes(dev.tags),
-            h('span', { class: 'muted' }, [osText(dev), dev.online && dev.stats && dev.stats.user ? '👤 ' + dev.stats.user + (dev.stats.userPresent ? '' : ' (not at the PC)') : ''].filter(Boolean).join(' · ')))),
+            h('span', { class: 'muted' }, [osText(dev), dev.online && dev.stats && dev.stats.user ? dev.stats.user + (dev.stats.userPresent ? '' : ' (not at the PC)') : ''].filter(Boolean).join(' · ')))),
         h('div', { class: 'row' },
           dev.approved ? h('button', { onclick: async () => { if (await groupDialog([dev])) { dev = await api('GET', '/api/devices/' + id); drawHead(); } } }, 'Group & tags') : null,
           dev.approved && dev.online ? actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }) : null,
@@ -75,6 +75,40 @@ function renderTree(obj) {
     }
   };
   walk(obj, ''); return dl;
+}
+
+// ---------- power ----------
+// Everything that switches a PC off, on or to sleep, behind the Power button of its page. Only what its system can do is offered.
+async function powerDialog(dev) {
+  const os = osKey(dev), win = os === 'windows';
+  const send = async (label, args, ask) => {
+    if (ask && !(await confirmDialog(ask, label, true))) return;
+    try { await runCmd(dev.id, 'power', args, { wait: 30 }); toast(args.action === 'cancel' ? 'Planned restart or shutdown cancelled' : label + ' sent to ' + dev.name, 'ok'); }
+    catch (e) { if (e.message !== 'cancelled') toast(e.message, 'bad'); }
+  };
+  const picked = await modal('Power: ' + dev.name, close => {
+    const pick = (label, cls, value) => h('button', { type: 'button', class: cls, onclick: () => close(value) }, label);
+    if (!dev.online) return h('div', { class: 'stack' }, h('p', { class: 'muted', style: { margin: 0 } }, 'This PC is offline. Helm can try to wake it over the network, through another PC that is online there or from the server. The PC has to allow Wake-on-LAN in its network settings, and some also in the BIOS.'),
+      (dev.hello && dev.hello.macs || []).length ? h('div', null, pick('Wake it', 'primary', { wake: true })) : h('p', { class: 'muted', style: { margin: 0 } }, 'Helm has not seen a network address of this PC yet, so it cannot be woken.'));
+    // Mac and Linux count in whole minutes
+    const delay = h('select', null, [[0, 'Now'], win ? [30, 'In 30 seconds'] : null, [60, 'In 1 minute'], [300, 'In 5 minutes'], [900, 'In 15 minutes']].filter(Boolean).map(([v, l]) => h('option', { value: v, selected: v === 60 }, l)));
+    const text = h('input', { type: 'text', placeholder: 'e.g. Restarting to finish updates (optional)', maxLength: 120 }), force = h('input', { type: 'checkbox' });
+    const later = (action, label) => pick(label, 'danger', () => { const n = Number(delay.value), when = n ? delay.selectedOptions[0].textContent.toLowerCase() : 'now';
+      return [label, { action, delay: n, message: text.value.trim(), force: win && force.checked }, `${label} ${dev.name} ${when}?` + (win && force.checked ? ' Open programs are closed without saving.' : '')]; });
+    return h('div', { class: 'stack powerbox' },
+      h('div', { class: 'powerrow' }, h('label', { class: 'field' }, h('span', null, 'When'), delay), h('label', { class: 'field' }, h('span', null, 'Message to the person using it'), text)),
+      win ? h('label', { class: 'check' }, force, ' Close open programs without asking') : null,
+      h('div', { class: 'row' }, later('restart', 'Restart'), later('shutdown', 'Shut down'), pick('Cancel a planned one', '', ['Cancel', { action: 'cancel' }])),
+      h('h3', null, 'Right away'),
+      h('div', { class: 'row' }, pick('Lock', '', ['Lock', { action: 'lock' }]),
+        pick('Sleep', '', ['Sleep', { action: 'sleep' }, `Put ${dev.name} to sleep? It is offline until someone wakes it.`]),
+        os === 'darwin' ? null : pick('Hibernate', '', ['Hibernate', { action: 'hibernate' }, `Put ${dev.name} into hibernation? It is offline until someone switches it on.`]),
+        pick('Sign out user', '', ['Sign out', { action: 'logoff' }, `Sign out the person using ${dev.name}? Work that is not saved is lost.`])));
+  }, [{ label: 'Close', value: null }]);
+  const v = typeof picked === 'function' ? picked() : picked;
+  if (!v) return;
+  if (v.wake) { try { const r = await api('POST', `/api/devices/${dev.id}/wake`, {}); toast(r && r.via ? 'Wake-up signal sent through ' + r.via : 'Wake-up signal sent', 'ok'); } catch (e) { if (e.message !== 'cancelled') toast(e.message, 'bad'); } return; }
+  await send(...v);
 }
 
 // ---------- overview ----------
@@ -184,14 +218,6 @@ function tabOverview(body, dev, id) {
     try { const r = await runCmd(id, 'inventory', {}, { wait: 60 }); showInv(r, new Date().toISOString()); }
     catch (e) { clear(inv).append(h('div', { class: 'notice bad' }, e.message)); throw e; }
   });
-  const power = (label, args, danger, msg) => actionButton(label, async () => {
-    if (!(await confirmDialog(msg || `${label} ${dev.name}?`, label, danger))) return;
-    await runCmd(id, 'power', args, { wait: 30 }); toast(label + ' sent', 'ok');
-  }, danger ? 'danger' : '');
-  const delay = h('select', null, [[0, 'now'], [30, 'in 30 seconds'], [60, 'in 1 minute'], [300, 'in 5 minutes']].map(([v, l]) => h('option', { value: v, selected: v === 30 }, l)));
-  const pmsg = h('input', { type: 'text', placeholder: 'Message shown to the user (optional)', maxLength: 120, style: { minWidth: '16em' } });
-  const force = h('input', { type: 'checkbox' });
-  const pa = (a, extra) => Object.assign({ action: a, delay: Number(delay.value), message: pmsg.value, force: force.checked }, extra || {});
   const notes = h('textarea', { rows: 3, style: { width: '100%' }, maxLength: 2000, 'aria-label': 'Notes' }, dev.notes || '');
   const name = h('input', { type: 'text', value: dev.name, maxLength: 80 });
   const group = h('input', { type: 'text', value: dev.group || '', maxLength: 40, placeholder: 'e.g. Reception' });
@@ -210,17 +236,6 @@ function tabOverview(body, dev, id) {
         h('dt', null, 'MAC'), h('dd', null, (hello.macs || []).join(', ') || '–'),
         h('dt', null, 'Remote screen'), h('dd', null, { prompt_if_present: 'Asks first if someone is using it', always_prompt: 'Always asks first', unattended: 'Unattended (no prompt)' }[hello.consentMode] || hello.consentMode || '–'),
         h('dt', null, 'Enrolled'), h('dd', null, fmtTime(dev.createdAt) + ' via "' + dev.via + '"'))),
-      h('div', { class: 'panel stack' }, h('h3', null, 'Power'),
-        dev.online ? [
-          h('div', { class: 'row' }, h('label', null, 'When: ', delay), pmsg, h('label', null, force, ' Force apps closed')),
-          h('div', { class: 'row' }, power('Restart', pa('restart'), true), power('Shut down', pa('shutdown'), true),
-            power('Cancel pending', { action: 'cancel' }, false), power('Lock', { action: 'lock' }, false),
-            power('Sleep', { action: 'sleep' }, true), power('Hibernate', { action: 'hibernate' }, true), power('Sign out user', pa('logoff'), true))
-        ] : [h('p', { class: 'muted' }, 'The PC is offline.'),
-          dev.hello && (dev.hello.macs || []).length ? actionButton('Wake it (Wake-on-LAN)', async () => {
-            const r = await api('POST', `/api/devices/${id}/wake`, {}); toast(r && r.via ? 'Magic packet sent via ' + r.via : 'Magic packet sent', 'ok');
-          }) : null,
-          h('p', { class: 'muted' }, 'Wake-on-LAN is relayed through another online PC on the same network and requires the PC to have it enabled in BIOS/adapter settings.')]),
       h('div', { class: 'panel stack' }, h('h3', null, 'Name, group & notes'), h('label', { class: 'field' }, h('span', null, 'Display name'), name),
         h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Group'), group), h('label', { class: 'field', style: { flex: 1 } }, h('span', null, 'Tags (comma separated)'), tagsIn)), notes,
         actionButton('Save', async () => { await api('POST', `/api/devices/${id}/edit`, { name: name.value, notes: notes.value, group: group.value, tags: parseTags(tagsIn.value) }); dev.name = name.value.trim(); dev.notes = notes.value; dev.group = group.value.trim(); dev.tags = parseTags(tagsIn.value); S.devices = null; toast('Saved', 'ok'); }))),
@@ -564,7 +579,7 @@ function tabFiles(body, dev, id) {
           [cwd && !(unix && cwd === '/') ? h('tr', null, h('td', { colSpan: 4 }, h('a', { href: '#', onclick: e => { e.preventDefault(); go(parent(cwd)); } }, '⬑ ..'))) : null].concat(ents.map(en => {
             const full = join(cwd, en.name);
             return h('tr', null,
-              h('td', null, en.dir ? h('a', { href: '#', onclick: e => { e.preventDefault(); go(full); } }, '📁 ' + en.name) : '📄 ' + en.name),
+              h('td', { class: 'fname' }, en.dir ? h('a', { href: '#', onclick: e => { e.preventDefault(); go(full); } }, icon('folder'), en.name) : [icon('file'), en.name]),
               h('td', { class: 'num' }, en.dir || !cwd ? '' : fmtBytes(en.size)), h('td', null, en.mtime ? fmtTime(en.mtime * 1000) : ''),
               h('td', null, cwd ? h('div', { class: 'row', style: { gap: '4px' } },
                 en.dir ? null : actionButton('Download', async () => { await ensureStepUp(); const a = h('a', { href: `/api/devices/${id}/download?path=${encodeURIComponent(full)}`, download: '' }); document.body.append(a); a.click(); a.remove(); }, 'small'),

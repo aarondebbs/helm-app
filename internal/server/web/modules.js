@@ -56,19 +56,17 @@ function onboardPanel(dev, onDone) {
 }
 
 // ---------- the device side pane ----------
+// The first group has no heading: it holds what is used most. A third entry names the modules that unlock an item (any of them).
 const SECTIONS = [
-  ['Overview', null, [['overview', 'Overview']]],
-  ['Manage', ['rmm'], [['screen', 'Remote screen'], ['files', 'Files'], ['terminal', 'Terminal'], ['chat', 'Chat'], ['software', 'Software'], ['updates', 'Updates'], ['services', 'Services'], ['tools', 'Tools']]],
-  ['Antivirus', ['av'], [['antivirus', 'Protection']]],
-  ['EDR', ['edr'], [['edr', 'Detection & response']]],
-  ['Monitor', ['rmm', 'edr'], [['processes', 'Processes'], ['events', 'Event logs']]],
-  ['Security', null, [['security', 'Findings']]],
-  ['This PC', null, [['jobs', 'History'], ['control', 'USB and programs'], ['plan', 'Plan']]],
+  ['', [['overview', 'Overview'], ['screen', 'Remote screen', ['rmm']], ['chat', 'Chat', ['rmm']], ['files', 'Files', ['rmm']]]],
+  ['Manage', [['terminal', 'Terminal', ['rmm']], ['software', 'Software', ['rmm']], ['updates', 'Updates', ['rmm']], ['services', 'Services', ['rmm']], ['processes', 'Processes', ['rmm', 'edr']], ['events', 'Event logs', ['rmm', 'edr']], ['tools', 'Tools', ['rmm']]]],
+  ['Protect', [['security', 'Findings'], ['antivirus', 'Antivirus', ['av']], ['edr', 'Detection & response', ['edr']], ['control', 'USB and programs']]],
+  ['This PC', [['jobs', 'History'], ['plan', 'Plan']]],
 ];
 function sectionsFor(dev) {
-  if (!dev.approved || !dev.onboarded) return [['Set up', [['overview', 'Choose a plan']]]];
+  if (!dev.approved || !dev.onboarded) return [['', [['overview', 'Choose a plan']]]];
   const unix = isLinux(dev);
-  return SECTIONS.map(([g, need, items]) => [g, items.filter(([k]) => (!need || need.some(m => hasMod(dev, m))) && !(k === 'screen' && osKey(dev) === 'linux')).map(([k, l]) => [k, unix && k === 'events' ? 'Logs' : l])]).filter(([, items]) => items.length);
+  return SECTIONS.map(([g, items]) => [g, items.filter(([k, , need]) => (!need || need.some(m => hasMod(dev, m))) && !(k === 'screen' && osKey(dev) === 'linux')).map(([k, l]) => [k, unix && k === 'events' ? 'Logs' : l])]).filter(([, items]) => items.length);
 }
 
 // Terminal and remote screen run in a browser tab of their own, so the pane stays usable next to them.
@@ -149,11 +147,12 @@ async function openDevicePane(id, tab) {
           s.approved && s.online ? actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }, 'small') : null,
           s.approved && S.role !== 'viewer' ? actionButton(s.maintenance ? 'End maintenance' : 'Maintenance', async () => { if (await maintenanceDialog(s)) { st.dev = await api('GET', '/api/devices/' + id); drawHead(); } }, 'small') : null,
           s.approved ? h('button', { class: 'small', onclick: async () => { if (await groupDialog([s])) { st.dev = await api('GET', '/api/devices/' + id); drawHead(); } } }, 'Group & tags') : null,
+          s.approved && s.onboarded && (hasMod(s, 'rmm') || !s.online) && S.role !== 'viewer' ? h('button', { class: 'small dpower', 'aria-label': 'Power', title: 'Restart, shut down, sleep and more', onclick: () => powerDialog(st.dev) }, icon('power'), h('span', null, 'Power')) : null,
           h('button', { class: 'ghost icon', 'aria-label': 'Close', title: 'Close (Esc)', onclick: () => { location.hash = '#/devices'; } }, '✕'))),
       awayNotice(s), maintenanceNotice(s.maintenance));
   };
   const drawNav = () => {
-    clear(nav).append(sectionsFor(st.dev).map(([g, items]) => h('div', { class: 'dgroup' }, h('div', { class: 'dgname' }, g),
+    clear(nav).append(sectionsFor(st.dev).map(([g, items]) => h('div', { class: 'dgroup' }, g ? h('div', { class: 'dgname' }, g) : null,
       items.map(([k, l]) => SESSION_TABS.includes(k)
         ? h('a', { href: `#/session/${id}/${k}`, target: '_blank', rel: 'noopener', class: 'newtab' }, l, h('span', { class: 'ext', 'aria-hidden': 'true' }, '↗'))
         : h('a', { href: `#/d/${id}/${k}`, class: st.tab === k ? 'active' : '', 'aria-current': st.tab === k ? 'page' : null }, l)))));

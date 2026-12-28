@@ -19,7 +19,7 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 <table>
   <tr>
     <td width="50%"><img src="docs/img/pcs.webp" alt="PCs: every machine with live CPU and memory, group, tags and security score"><br><sub><b>PCs.</b> Live CPU and memory, groups, tags and a security score for every machine.</sub></td>
-    <td width="50%"><img src="docs/img/pc-detail.webp" alt="One PC: vitals meters, suggested fixes, status and power"><br><sub><b>One PC.</b> Vitals, suggested fixes in plain words, and every tool in a side pane.</sub></td>
+    <td width="50%"><img src="docs/img/pc-detail.webp" alt="One PC: vitals meters, suggested fixes and the grouped menu"><br><sub><b>One PC.</b> Vitals, suggested fixes in plain words, and every tool in a side pane.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/img/security.webp" alt="Security: findings and scores across the fleet"><br><sub><b>Security.</b> Findings across the fleet, worst first, with one-click fixes.</sub></td>

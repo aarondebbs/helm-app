@@ -57,7 +57,7 @@ const duid = () => Math.random().toString(36).slice(2, 8);
 const wd = (id, size) => ({ uid: duid(), id, size: size || (['needs', 'stats', 'fleet', 'reach', 'strips'].includes(id) ? 'full' : 'half'), h: 'auto', o: {} });
 const optv = (x, f) => (x.o && x.o[f.k] !== undefined ? x.o[f.k] : f.def);
 const DASH_TEMPLATES = [
-  { id: 'uptime', name: 'Uptime', note: 'Key numbers, reachability over time, then what needs you', widgets: () => [wd('stats'), wd('reach'), wd('needs'), wd('fleet')] },
+  { id: 'uptime', name: 'Uptime', note: 'What needs you, key numbers, then reachability over time', widgets: () => [wd('needs'), wd('stats'), wd('reach'), wd('fleet')] },
   { id: 'overview', name: 'Overview', note: 'What needs you, the fleet, recent activity', widgets: () => [wd('needs'), wd('fleet'), wd('activity'), wd('makeup')] },
   { id: 'helpdesk', name: 'Helpdesk', note: 'Chats, offline PCs and remote sessions up front', widgets: () => [wd('needs'), wd('offline'), wd('sessions'), wd('activity', 'full')] },
   { id: 'security', name: 'Security', note: 'Scores, findings and disk space', widgets: () => [wd('stats'), wd('fleet'), wd('needs'), wd('disks'), wd('makeup')] },
@@ -81,6 +81,8 @@ function cleanWidget(x) {
 }
 function cleanDash(d) {
   if (!d || !Array.isArray(d.widgets)) return null;
+  // The Uptime layout used to end with what needs you. One saved without changes gets the new order; a changed one is 'custom'.
+  if (d.template === 'uptime' && d.widgets.map(x => x && x.id).join() === 'stats,reach,needs,fleet') d = Object.assign({}, d, { widgets: [2, 0, 1, 3].map(i => d.widgets[i]) });
   return { id: String(d.id || duid()).replace(/[^\w-]/g, '').slice(0, 12) || duid(), name: String(d.name || 'Home').slice(0, 30), template: String(d.template || 'custom').slice(0, 20), widgets: d.widgets.slice(0, 40).map(cleanWidget).filter(Boolean) };
 }
 function dashState() {
@@ -94,16 +96,17 @@ function dashState() {
 const dashSave = st => api('PUT', '/api/prefs', { dashboards: st }).then(() => { S.prefs = Object.assign({}, S.prefs, { dashboards: st }); });
 
 // A line of how many PCs were reachable, hour by hour. The history builds up from the moment the server starts counting.
-function reachChart(u, hours) {
+// Drawn at the width it is shown at (width, in pixels), so its labels keep their size on a phone.
+function reachChart(u, hours, width) {
   const pts = (u.fleet || []).filter(p => p.t * 1000 >= Date.now() - hours * 3600e3);
   if (pts.length < 3) return h('p', { class: 'muted' }, 'The history is still building. A line appears after a few hours of counting.');
-  const W = 1000, H = 170, t0 = Date.now() - hours * 3600e3, tn = Date.now();
+  const W = Math.max(200, Math.round(width || 1060) - 60), H = W < 520 ? 130 : 170, t0 = Date.now() - hours * 3600e3, tn = Date.now();
   const lo = Math.max(0, Math.floor((Math.min(...pts.map(p => p.pct)) - 3) / 5) * 5), span = 100 - lo;
   const X = p => (p.t * 1000 - t0) / (tn - t0) * W, Y = v => H - (v - lo) / span * H;
   const d = pts.map((p, i) => (i ? 'L' : 'M') + X(p).toFixed(1) + ',' + Y(p.pct).toFixed(1)).join(' ');
   const ns = 'http://www.w3.org/2000/svg', el = (n, a, t) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); if (t) e.textContent = t; return e; };
-  const svg = el('svg', { class: 'rchart', viewBox: `-4 -6 ${W + 64} ${H + 34}`, role: 'img', 'aria-label': 'Share of PCs reachable over the last ' + (hours === 24 ? 'day' : 'week') });
-  for (let k = 0; k <= 4; k++) { const v = 100 - span * k / 4, y = Y(v); svg.append(el('line', { class: 'gl', x1: 0, x2: W, y1: y, y2: y }), el('text', { x: W + 10, y: y + 4 }, Math.round(v) + '%')); }
+  const svg = el('svg', { class: 'rchart', viewBox: `-4 -8 ${W + 60} ${H + 38}`, role: 'img', 'aria-label': 'Share of PCs reachable over the last ' + (hours === 24 ? 'day' : 'week') });
+  for (let k = 0; k <= 4; k++) { const v = 100 - span * k / 4, y = Y(v); svg.append(el('line', { class: 'gl', x1: 0, x2: W, y1: y, y2: y }), el('text', { x: W + 9, y: y + 4 }, Math.round(v) + '%')); }
   const a = el('path', { class: 'ar', d: d + ` L${X(pts[pts.length - 1]).toFixed(1)},${H} L${X(pts[0]).toFixed(1)},${H}Z` }), l = el('path', { class: 'ln', d, pathLength: 1 });
   svg.append(a, l);
   const fmt = ms => new Date(ms).toLocaleTimeString([], hours === 24 ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short' });
@@ -112,10 +115,11 @@ function reachChart(u, hours) {
 }
 function reachWidget(sec, start) {
   const box = h('div'), seg = h('div', { class: 'seg' });
-  let range = start === 168 ? 168 : 24, u = null;
-  const draw = () => { clear(box).append(u ? reachChart(u, range) : h('span', { class: 'spinner' })); [...seg.children].forEach((b, i) => b.classList.toggle('on', [24, 168][i] === range)); };
+  let range = start === 168 ? 168 : 24, u = null, width = 0;
+  const draw = () => { if (!width) return; clear(box).append(u ? reachChart(u, range, width) : h('span', { class: 'spinner' })); [...seg.children].forEach((b, i) => b.classList.toggle('on', [24, 168][i] === range)); };
   [[24, '24 h'], [168, '7 d']].forEach(([n, t]) => seg.append(h('button', { type: 'button', onclick: () => { range = n; draw(); } }, t)));
-  draw(); loadUptime().then(x => { u = x; draw(); });
+  new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w && Math.abs(w - width) > 4) { width = w; draw(); } }).observe(box);
+  loadUptime().then(x => { u = x; draw(); });
   return sec('Reachability', seg, box);
 }
 async function loadPrefs() {
@@ -222,7 +226,8 @@ async function viewDashboard() {
       d.total === 0 ? h('h1', null, 'Add your first PC.') : work.length ? h('h1', null, h('span', { class: 'sdot ' + (urgent ? 'bad' : 'warn') }), work.length === 1 ? 'One thing needs you.' : work.length + ' things need you.') : h('h1', null, h('span', { class: 'sdot ok' }), 'Nothing needs you.'),
       h('p', { class: 'leadsub' }, d.total ? [plural(d.total, 'PC'), d.online + ' online', d.scored ? 'average security score ' + d.avgScore : 'not scanned yet'].join(' · ') + (urgent ? '. ' + urgent + ' urgent.' : '.') : 'Create an enrollment token, install the agent on a PC, and this page shows how the fleet is doing.'),
       h('div', { class: 'row', style: { marginTop: '14px' } }, d.total ? actionButton('Scan all PCs', async () => { const r = await api('POST', '/api/run/scan', { target: { all: true } }); toast('Scanning ' + plural(r.results.length, 'PC'), 'ok'); }) : h('a', { class: 'btn primary', href: '#/enroll' }, icon('download'), 'Download agent'),
-        d.scored ? h('a', { class: 'btn', href: '#/security' }, 'Review findings') : null));
+        d.scored ? h('a', { class: 'btn', href: '#/security' }, 'Review findings') : null,
+        editing ? null : h('button', { class: 'ghost customize', onclick: () => { editing = true; edit = JSON.parse(JSON.stringify(dashState())); draw(); } }, 'Customize')));
     const runs = d.runs || [];
     const groups = Object.entries(d.groups).sort((a, b) => b[1] - a[1]), oses = Object.entries(d.os).sort((a, b) => b[1] - a[1]);
     const sec = (title, link, body) => h('section', { class: 'sec' }, h('h2', null, title, link || null), body);
@@ -265,18 +270,17 @@ async function viewDashboard() {
       notes: x => { const t = optv(x, { k: 'text', def: '' }); return sec('Notes', null, t ? h('p', { class: 'dnote' }, t) : h('p', { class: 'muted' }, 'Empty. Press Customize, then Options on this widget to write a note.')); },
     };
     const cur = st.list.find(z => z.id === st.active) || st.list[0];
-    const grid = h('div', { class: 'dgrid' }, cur.widgets.length ? cur.widgets.map(x => h('div', { class: 'dw w-' + x.size + ' h-' + x.h }, R[x.id](x))) : h('p', { class: 'muted' }, 'This dashboard is empty. Press Customize to add widgets.'));
+    const grid = h('div', { class: 'dgrid' }, cur.widgets.length ? cur.widgets.filter(x => x.id !== 'needs' || work.length || !d.total || editing).map(x => h('div', { class: 'dw w-' + x.size + ' h-' + x.h }, R[x.id](x))) : h('p', { class: 'muted' }, 'This dashboard is empty. Press Customize to add widgets.'));
     const ctx = { groups: [...new Set(devs.map(y => y.group).filter(Boolean))].sort(), devs: devs.filter(y => y.approved).sort((a, b) => a.name.localeCompare(b.name)) };
     const custom = editing ? dashPanel(edit, ctx, () => draw(), async () => {
       const clean = { active: edit.active, list: edit.list.map(cleanDash).filter(Boolean) };
       await dashSave(clean); editing = false; edit = null; toast('Layout saved', 'ok'); draw();
     }, () => { editing = false; edit = null; draw(); }) : null;
-    const openCustom = h('button', { class: 'small ghost customize', onclick: () => { editing = true; edit = JSON.parse(JSON.stringify(dashState())); draw(); } }, 'Customize');
     const tabs = st.list.length > 1 && !editing ? h('div', { class: 'dtabs', role: 'tablist' }, st.list.map(z => h('button', { class: 'dtab' + (z.id === cur.id ? ' on' : ''), role: 'tab', 'aria-selected': String(z.id === cur.id),
       onclick: () => { const ns = { active: z.id, list: st.list }; S.prefs = Object.assign({}, S.prefs, { dashboards: ns }); draw(); dashSave(ns).catch(() => {}); } }, z.name))) : null;
     clear(host).append(
       cveNotice(d.cve) ? h('div', { style: { marginBottom: '18px' } }, cveNotice(d.cve)) : null,
-      editing ? custom : h('div', { class: 'dbar' }, tabs, openCustom),
+      editing ? custom : tabs ? h('div', { class: 'dbar' }, tabs) : null,
       grid);
   };
   // a render error must never leave the page spinning

@@ -107,6 +107,7 @@ function toast(msg, kind) {
   setTimeout(gone, kind === 'bad' ? 9000 : 4500);
 }
 
+// body: a node, or a function that gets close(value) and returns one.
 function modal(title, body, buttons, opt) {
   return new Promise(resolve => {
     const root = $('#modal-root');
@@ -115,7 +116,7 @@ function modal(title, body, buttons, opt) {
     const foot = h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '20px' } },
       (buttons || [{ label: 'Close', value: null }]).map(b =>
         h('button', { class: b.cls || '', onclick: () => close(typeof b.value === 'function' ? b.value() : b.value) }, b.label)));
-    const backdrop = h('div', { class: 'backdrop' }, h('div', { class: 'modal' + (opt && opt.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h2', null, title), body, foot));
+    const backdrop = h('div', { class: 'backdrop' }, h('div', { class: 'modal' + (opt && opt.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h2', null, title), typeof body === 'function' ? body(close) : body, foot));
     root.append(backdrop);
     document.addEventListener('keydown', onKey);
     const first = backdrop.querySelector('input,select,textarea,button.primary');
@@ -251,6 +252,13 @@ const ICON = {
   disk: 'M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   download: 'M12 3v12M7 10l5 5 5-5M4 21h16',
   chat: 'M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1121 12z',
+  bug: 'M8 10a4 4 0 018 0v5a4 4 0 01-8 0zM12 11v8M8.9 7L7 4.5M15.1 7L17 4.5M8 11.5H4M20 11.5h-4M8 15.5L4.5 18M16 15.5l3.5 2.5',
+  power: 'M12 3v9M6.6 6.6a8 8 0 1010.8 0',
+  folder: 'M3 6h6l2 2.5h10V19H3z',
+  // the marks of the three systems: a window, the Mac's command key, and a prompt
+  windows: 'M4 5h16v14H4zM12 5v14M4 12h16',
+  macos: 'M9 9h6v6H9zM9 9H6.5A2.5 2.5 0 119 6.5zM15 9V6.5A2.5 2.5 0 1117.5 9zM15 15h2.5a2.5 2.5 0 11-2.5 2.5zM9 15v2.5A2.5 2.5 0 116.5 15z',
+  linux: 'M5 6l6 6-6 6M13 18h7',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 function icon(name) { return svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: ICON[name] || '' })); }
@@ -284,11 +292,10 @@ function toggle(checked, onchange) {
   if (onchange) i.addEventListener('change', () => onchange(i.checked));
   return h('label', { class: 'toggle' }, i, h('i'));
 }
-// A system's name with its logo when one was uploaded (Settings > Look > Maker logos), otherwise its emoji.
-const OS_EMOJI = { windows: '🪟', macos: '🍎', linux: '🐧' };
+// A system's name with its logo when one was uploaded (Settings > Look > Maker logos), otherwise its drawing.
 function osLabel(key, name) {
   const logo = (S.makerLogos || {})[key];
-  return h('span', { class: 'oslabel' }, logo ? h('img', { class: 'oslogo', src: logo, alt: '' }) : h('span', { class: 'osemoji', 'aria-hidden': 'true' }, OS_EMOJI[key] || ''), name);
+  return h('span', { class: 'oslabel' }, logo ? h('img', { class: 'oslogo', src: logo, alt: '' }) : icon(key), name);
 }
 
 function segmented(options, value, onchange) {
@@ -463,7 +470,7 @@ const LOGO = () => {
 
 const NAV = [
   ['Work', [['#/', 'Home', 'dash', 'dashboard'], ['#/devices', 'PCs', 'devices', 'devices'], ['#/inbox', 'Inbox', 'chat', 'inbox'], ['#/alerts', 'Alerts', 'bell', 'alerts']]],
-  ['Fleet', [['#/security', 'Security', 'shield', 'security'], ['#/av', 'Antivirus', 'shield', 'av'], ['#/software', 'Software', 'box', 'software'], ['#/plans', 'Plans', 'layers', 'plans'], ['#/automation', 'Automation', 'zap', 'automation'], ['#/network', 'Network', 'net', 'network'], ['#/sessions', 'Sessions', 'video', 'sessions']]],
+  ['Fleet', [['#/security', 'Security', 'shield', 'security'], ['#/av', 'Antivirus', 'bug', 'av'], ['#/software', 'Software', 'box', 'software'], ['#/plans', 'Plans', 'layers', 'plans'], ['#/automation', 'Automation', 'zap', 'automation'], ['#/network', 'Network', 'net', 'network'], ['#/sessions', 'Sessions', 'video', 'sessions']]],
   ['Admin', [['#/enroll', 'Download agent', 'download', 'enroll'], ['#/reports', 'Reports', 'file', 'reports'], ['#/activity', 'Activity log', 'list', 'activity'], ['#/settings', 'Settings', 'gear', 'settings']]],
 ];
 // Bottom bar on phones: the four places used most, and More for everything else.
@@ -1111,7 +1118,7 @@ function viewEnroll() {
     const file = { windows: 'Helm-Agent.msi', linux: 'install-linux.sh', macos: 'install-macos.sh' }[os];
     if (os !== 'windows' || info.installer) { try { await fetchInstaller(os, r.token, file); } catch (e) { toast(e.message, 'bad'); } }
   };
-  const osCard = (os, name, text, art) => h('div', { class: 'oscard' }, h('div', { class: 'osart', 'aria-hidden': 'true' }, art), h('b', null, name), h('span', { class: 'muted small-text' }, text),
+  const osCard = (os, name, text) => h('div', { class: 'oscard' }, h('div', { class: 'osart', 'aria-hidden': 'true' }, icon(os)), h('b', null, name), h('span', { class: 'muted small-text' }, text),
     actionButton('Download for ' + name, () => generate(os), 'primary'));
 
   // After the installer is made, wait for the PC to appear, then open its onboarding.
@@ -1142,9 +1149,9 @@ function viewEnroll() {
 
   shell('enroll', [pageHead('Download the agent', 'Pick the system. Each download is made for one PC and stops working after 30 minutes. For a rollout, use the reusable installer below.'),
     h('div', { class: 'osgrid' },
-      osCard('windows', 'Windows', 'Windows 10 and 11, 64-bit. A double-click installer (.msi).', '🪟'),
-      osCard('linux', 'Linux', 'Debian, Ubuntu, Raspberry Pi OS. A script you run with sudo.', '🐧'),
-      osCard('macos', 'macOS', 'macOS 12 or newer, Intel or Apple silicon. A script or package.', '🍎')),
+      osCard('windows', 'Windows', 'Windows 10 and 11, 64-bit. A double-click installer (.msi).'),
+      osCard('linux', 'Linux', 'Debian, Ubuntu, Raspberry Pi OS. A script you run with sudo.'),
+      osCard('macos', 'macOS', 'macOS 12 or newer, Intel or Apple silicon. A script or package.')),
     out,
     h('p', { class: 'muted', style: { marginTop: '14px' } }, 'After installing, the PC appears here and you choose its plan.'),
     h('div', { class: 'panel stack', style: { marginTop: '14px' } }, h('h3', { style: { margin: 0 } }, 'Installer options'), h('label', { class: 'field' }, h('span', null, 'Remote screen consent on that PC'), consent), custom)]);

@@ -16,7 +16,7 @@ were compiled and statically checked, but never run on Windows during developmen
 ## Features (Overview → each tab)
 - [ ] Inventory, Processes (end a test notepad), Services (stop/start a harmless one), Event logs.
 - [ ] Updates: *Check for Windows updates*, install one; *Check for app updates (winget)* on a PC with winget; upgrade one app.
-- [ ] Power: *Lock*, *Restart in 30 s* then *Cancel pending*; message pop-up shows on the signed-in user's desktop.
+- [ ] Power (button at the top of the PC's page): *Lock*, *Restart* in 5 minutes, then *Cancel a planned one*; message pop-up shows on the signed-in user's desktop.
 - [ ] Files: browse, upload a file, download it, rename, delete; try deleting `C:\Windows` (must be refused).
 - [ ] Terminal: PowerShell (`whoami` → `nt authority\system`), cmd.
 - [ ] USB: on a plan with USB drives *Blocked*, plug in a stick: it does not open and a message appears. Approve it under *USB and programs*: it opens without replugging. *Read only*: a file opens, saving fails. *Allowed*: everything works again.
@@ -98,7 +98,7 @@ were compiled and statically checked, but never run on Windows during developmen
 
 ## Wake-on-LAN and network scan
 
-- [ ] Wake-on-LAN: shut down a PC, press *Wake it* from a PC on the same network; then with no helper PC online (server on the same network).
+- [ ] Wake-on-LAN: shut down a PC, press *Power > Wake it* from a PC on the same network; then with no helper PC online (server on the same network).
 - [ ] Network scan from a PC and from the server; the hosts match your router's list.
 - [ ] *Install Helm…* on a second Windows PC with remote PowerShell enabled; the PC appears for approval. Try a wrong password (clear error, nothing stored).
 - [ ] Add a viewer user; confirm they cannot change anything, open a remote screen, or see tokens.

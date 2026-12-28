@@ -403,8 +403,8 @@ async function viewAlerts() {
 // How the repair of an alert is going.
 function repairLine(a) {
   const r = a.repair; if (!r) return null;
-  return h('span', { class: 'small-text' }, { running: '🔧 Running the script "' + r.script + '"…', waiting: '🔧 The script "' + r.script + '" ran. Checking until ' + fmtShort(r.until) + ' that it helped.',
-    helped: '🔧 Solved by the script "' + r.script + '".', failed: '🔧 The script "' + r.script + '" did not solve it: ' + (r.detail || 'unknown reason') + '.' }[r.state] || '');
+  return h('span', { class: 'small-text repairline' }, icon('zap'), { running: 'Running the script "' + r.script + '"…', waiting: 'The script "' + r.script + '" ran. Checking until ' + fmtShort(r.until) + ' that it helped.',
+    helped: 'Solved by the script "' + r.script + '".', failed: 'The script "' + r.script + '" did not solve it: ' + (r.detail || 'unknown reason') + '.' }[r.state] || '');
 }
 const sevName = s => ({ critical: 'Critical', warning: 'Warning', info: 'Information' }[s] || s);
 
