@@ -1,0 +1,16 @@
+name: tmp-tcc
+on:
+  push:
+    branches: [claude/project-thread-rgb5qu]
+    paths: ['tmpprobe/**', '.github/workflows/tmp-tcc.yml']
+permissions: { contents: read }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache: false }
+      - run: bash tmpprobe/run.sh
