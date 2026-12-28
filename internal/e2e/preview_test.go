@@ -6,6 +6,8 @@ import (
 	"io"
 	"log"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +71,16 @@ func TestPreviewConsole(t *testing.T) {
 		e.do("POST", id+"/approve", nil)
 		e.do("POST", id+"/onboard", map[string]any{"planId": d.plan, "name": d.name, "group": d.group})
 	}
+	// a newer agent is being tried on the first PC
+	parts := strings.Split(testVersion, ".")
+	patch, _ := strconv.Atoi(parts[len(parts)-1])
+	next := strings.Join(append(parts[:len(parts)-1:len(parts)-1], strconv.Itoa(patch+1)), ".")
+	dir := filepath.Join(e.dataDir, "releases", "windows-amd64")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "latest.json"), []byte(`{"version":"`+testVersion+`","file":"agent.exe"}`), 0o644)
+	e.do("GET", "/api/update", nil)
+	e.do("PUT", "/api/update/rollout", map[string]any{"testPcs": []string{ds[0].ID}})
+	_ = os.WriteFile(filepath.Join(dir, "latest.json"), []byte(`{"version":"`+next+`","file":"agent.exe"}`), 0o644)
 	_ = os.WriteFile("/tmp/preview.txt", []byte(e.ts.URL+"\n"+e.cookie+"\n"), 0o600)
 	d, _ := time.ParseDuration(secs + "s")
 	time.Sleep(d)

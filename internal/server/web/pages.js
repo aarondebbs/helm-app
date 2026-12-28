@@ -553,7 +553,7 @@ async function viewSettings() {
     wait.onchange = async () => { try { await put({ waitHours: Number(wait.value) }); toast('Saved', 'ok'); } catch (e) { toast(e.message, 'bad'); drawUpd(); } };
     const on = p => vnorm(p.version) === vnorm(r.version);
     const chip = p => h('span', { class: 'updchip' }, h('span', { class: 'sdot ' + (r.stage === 'failed' ? 'bad' : on(p) && p.online ? 'ok' : 'wait') }), h('a', { href: '#/d/' + p.id }, p.name),
-      h('span', { class: 'muted' }, on(p) ? (p.online ? 'runs ' + p.version : 'has ' + p.version + ', offline') : p.online ? 'gets ' + r.version + ' next' : 'offline'),
+      h('span', { class: 'muted' }, on(p) ? (p.online ? 'runs ' + p.version : 'has ' + p.version + ', offline') : r.stage === 'failed' ? 'runs ' + (p.version || '?') : p.online ? 'gets ' + r.version + ' next' : 'offline'),
       ro ? null : h('button', { class: 'ghost small', 'aria-label': 'Stop testing on ' + p.name, title: 'Stop testing on this PC', onclick: async () => {
         if (ids.size === 1 && !(await confirmDialog('Without a test PC, new versions go to all PCs at once.', 'Remove'))) return;
         ids.delete(p.id); try { await put({}); } catch (e) { toast(e.message, 'bad'); drawUpd(); }

@@ -182,7 +182,7 @@ home = f'''<section class="hero">
       <div><dt>Two-step sign-in</dt><dd>A passkey, a password with an authenticator code, or Google. Dangerous actions ask again.</dd></div>
       <div><dt>Signed updates</dt><dd>The server and the agents check the signature first, and a backup is taken.</dd></div>
       <div><dt>HTTPS without the chore</dt><dd>Publish the console with Tailscale Funnel. One command on the server.</dd></div>
-      <div><dt>Goes back by itself</dt><dd>A server update that does not work is undone. You can also go back to any release.</dd></div>
+      <div><dt>Goes back by itself</dt><dd>A server or agent update that does not work is undone. You can also go back to any release.</dd></div>
     </dl>
   </div>
 </section>
@@ -215,6 +215,7 @@ for t, d in [
     ('Disk encryption', 'Turn on BitLocker or FileVault from the console. The recovery key is stored on your server, ready when someone is locked out.'),
     ('Hardware health', 'An alert when a disk shows signs of failure or a laptop battery is worn, so you can act while there is still time.'),
     ('USB and program control', 'Block USB drives or make them read only, and name programs that may not run. Approve a single drive, or unlock a PC for an hour.'),
+    ('Safe updates', 'A new agent goes to a test PC of yours first, and to the others when you release it. A PC on which it does not work goes back by itself.'),
     ('App in use', 'See which app is in use on a PC while its page is open. Only the app is named, never the document.'),
     ('Isolate a PC', 'One click cuts a suspicious PC off from the network. It is released by itself after the time you choose.'),
     ('Automation', 'A script library in PowerShell and Bash, schedules, patch windows, and a result for every PC.'),
@@ -339,6 +340,8 @@ docs += sec('plans', 'Plans and onboarding', '''<p>When a new PC connects, the c
 ''' + dshot('onboarding.png', 'A new PC has connected: choose a plan, then name it.', 'A new PC asks for a plan before it can be managed.') + dshot('plans.png', 'The Plans page with five built-in plans, including Self management.', 'Plans are reusable. Change one and every PC on it follows.') + '<div class="docshot">' + shot('img/docs-new-plan.gif', 'Creating a plan: name it, pick the modules, then scroll through its settings.', 900, 573) + '<p class="cap">Making a plan of your own.</p></div>' + dshot('plan-edit.png', 'The plan editor showing the Self management settings.', 'Self management: what the agent does on its own, and what it does when the server cannot be reached.') + dshot('pc-plan.png', 'One PC on the Self management plan, with a switch to override a section for this PC only.', 'On a PC, any section can be overridden for that PC alone.') + '''''')
 docs += sec('updates', 'Updates and rolling back', '''<p>Open <b>Settings &gt; Updates</b>. It shows the version you run, checks for a new one every hour and lists every release with its change log. Each has <b>Install</b> (newer) or <b>Roll back to this</b> (older).</p>
 <p>A backup is taken first, the file is checked against the release signature, and the server restarts by itself. PCs reconnect within seconds. <b>Update PCs now</b> rolls the new agent out, and each PC verifies the signature before swapping.</p>
+<p><b>Try new versions on a test PC first:</b> choose a PC of your own in the same place. A new agent goes there first, and the other PCs stay on the version they run. When it has run well for an hour you get an alert, and <b>Release</b> gives it to everyone. The other PCs can also follow by themselves after 1 hour, 24 hours or 3 days without problems. If the test PC has trouble, the version is stopped.</p>
+<p><b>Goes back by itself:</b> a PC on which the new agent does not start or cannot connect returns to the version before, on Windows, Mac and Linux. The server does the same with its own updates, and you get an alert.</p>
 <p>Rolling back is safe for the program, but an older version may not understand data a newer one saved. If something looks wrong, restore the automatic backup under Settings.</p>
 ''' + dshot('updates.png', 'Settings, Updates: the running version, PCs on the latest agent and automatic update options.', 'Settings, Updates.') + '''''')
 docs += sec('backups', 'Backups', '''<p>The server makes a backup every day and keeps them for 14 days. You can create, download and restore backups under <b>Settings &gt; Backups and health</b>. A restore asks for a fresh authenticator code. For uptime monitoring, <code>/healthz</code> answers without signing in and returns 503 when the data folder cannot be written.</p>

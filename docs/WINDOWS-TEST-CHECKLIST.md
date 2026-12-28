@@ -37,6 +37,8 @@ were compiled and statically checked, but never run on Windows during developmen
 
 ## Self-update
 - [ ] Publish version 0.1.1 (`./build.sh 0.1.1`, copy `out/server-data/releases`), *Tools → Update agent now* → agent restarts and reports 0.1.1.
+- [ ] After a good update, `C:\Program Files\Helm` holds only `helm-agent.exe` once the agent has restarted another time, and `update.log` in `C:\ProgramData\Helm` says that the version works.
+- [ ] With a test PC chosen under Settings → Updates, a new version reaches only that PC; *Release* gives it to the others.
 
 ## Security scan, automation & deployment
 - [ ] *Security → Scan now* on one PC: software list, config checks, ports and patches all populate; compare a few config results with the PC's real settings.
