@@ -126,6 +126,67 @@ function outsideAlarmPanel() {
   return panel('Outside alarm', 'Know when Helm itself is down', null, box);
 }
 
+// ---------- settings: shorter route for remote screens ----------
+// Tries the port from this browser: how long the server takes to answer over it, or -1.
+async function tryShortRoute(ice) {
+  if (!window.RTCPeerConnection || !ice.length) return -1;
+  const pc = new RTCPeerConnection({ iceServers: ice, iceTransportPolicy: 'relay' });
+  try {
+    return await new Promise(async res => {
+      const t0 = performance.now(); setTimeout(() => res(-1), 8000);
+      pc.onicecandidate = e => { if (e.candidate && / typ relay /.test(e.candidate.candidate)) res(performance.now() - t0); };
+      pc.createDataChannel('x'); await pc.setLocalDescription(await pc.createOffer());
+    });
+  } catch (e) { return -1; } finally { pc.close(); }
+}
+function shortRoutePanel() {
+  const box = h('div', { class: 'stack' }, h('span', { class: 'spinner' }));
+  const draw = async (v, checked) => {
+    if (!v) try { v = await api('GET', '/api/settings/short-route'); } catch (e) { clear(box).append(h('div', { class: 'notice bad' }, e.message)); return; }
+    const on = toggle(v.enabled), router = toggle(v.enabled ? v.router : true);
+    const port = h('input', { type: 'number', min: 1024, max: 65535, value: v.port, inputMode: 'numeric' });
+    const addr = h('input', { type: 'text', maxLength: 253, value: v.address, placeholder: v.public && v.publicFrom !== 'you' ? v.public + ' (found by itself)' : 'found by itself', autocomplete: 'off', spellcheck: false });
+    const state = () => {
+      if (!v.enabled) return null;
+      if (v.err) return h('div', { class: 'notice bad' }, v.err);
+      if (v.behind) return h('div', { class: 'notice bad' }, h('b', null, 'Your router is not directly on the internet. '), 'Its own address is ' + v.routerIP + ', so another router or your provider sits in front of it, and a port opened here cannot be reached from outside. Open the port on the router in front too, or ask your provider for a public IPv4 address. Remote screens work as before meanwhile.');
+      if (v.router && v.routerErr) return h('div', { class: 'notice warn' }, h('b', null, 'Helm could not open the port. '), cap(v.routerErr) + '. Open it by hand with the steps above, switch “Let Helm open the port” off, save, and press Check the route.');
+      if (!v.public) return h('div', { class: 'notice warn' }, 'Helm could not find out your address on the internet. Enter it above.');
+      return h('div', { class: 'notice' }, h('b', null, 'On. '), 'Meeting point: ', h('code', null, v.public + ':' + v.port), v.router ? '. The router has opened the port.' : '.', v.bytes ? ' ' + fmtBytes(v.bytes) + ' passed on since the server started.' : '');
+    };
+    const result = h('div', { class: 'stack', 'aria-live': 'polite' });
+    if (checked) {
+      const c = checked, away = c.pcs.filter(p => !p.here), good = away.filter(p => p.ms), ms = n => (n < 10 ? n.toFixed(1) : Math.round(n)) + ' ms';
+      const works = good.length > 0;
+      result.append(h('div', { class: 'notice ' + (works ? 'ok' : away.some(p => !p.old) ? 'bad' : 'warn') }, works ? h('b', null, 'It works from outside.') : away.some(p => !p.old) ? h('span', null, h('b', null, 'Nobody outside reaches the port. '), 'Check the port on the router, and a firewall on the server.')
+        : h('span', null, h('b', null, 'Not proven yet. '), 'No PC outside the server\'s own network could try it. Check again when one is online.')),
+      h('div', { class: 'stack', style: { gap: '8px' } }, h('div', { class: 'row spread' }, h('span', null, 'This browser'), h('span', { class: 'muted' }, c.mine < 0 ? 'no answer' : 'reaches it')),
+        c.pcs.map(p => h('div', { class: 'row spread' }, h('span', null, p.name), h('span', { class: 'muted' }, p.ms ? 'answers in ' + ms(p.ms) + (p.here ? ' · same network as the server' : '') : p.old ? 'needs the newest agent first' : p.here ? 'no answer from inside your own network' : p.err || 'no answer')))));
+    }
+    clear(box).append(
+      h('p', { class: 'muted', style: { margin: 0 } }, 'Remote screens go through the web address of your Helm server. With Tailscale Funnel that is a detour, and every click waits for it. Switch this on and the picture takes one open port of your own server instead, or goes straight from the PC to you when both sides manage that. If neither works, the session stays on the usual way.'),
+      h('div', { class: 'row spread' }, h('span', null, 'Use the shorter route'), on),
+      h('div', { class: 'row spread', style: { flexWrap: 'nowrap' } }, h('span', null, 'Let Helm open the port on the router', h('div', { class: 'muted small-text' }, 'Works with routers that have UPnP or NAT-PMP switched on.')), router),
+      h('div', { class: 'grid two' }, h('label', { class: 'field' }, h('span', null, 'UDP port'), port), h('label', { class: 'field' }, h('span', null, 'Your address on the internet'), addr)),
+      h('details', { open: !!(v.enabled && v.router && v.routerErr) }, h('summary', null, 'Open the port by hand'), h('ol', { style: { margin: '8px 0 0', paddingLeft: '20px' } },
+        h('li', null, 'Open your router\'s settings page and find “Port forwarding” (also called “NAT” or “Virtual server”).'),
+        h('li', null, 'Add a rule: protocol ', h('b', null, 'UDP'), ', outside port ', h('code', null, String(v.port)), ', inside port ', h('code', null, String(v.port)), ', to ', v.lan ? h('span', null, 'the address ', h('code', null, v.lan)) : 'the address of the Helm server', '.'),
+        h('li', null, 'Give the server a fixed address in the router (“DHCP reservation”), so the rule keeps pointing to it.'),
+        h('li', null, 'Come back here and press Check the route.'))),
+      h('p', { class: 'muted small-text', style: { margin: 0 } }, 'The port lets in only the two sides of a remote screen that you have opened, with a password made for that session. It leads nowhere else in your network, and the picture stays encrypted between the PC and you.'),
+      state(),
+      h('div', { class: 'row' }, actionButton('Save', async () => {
+        const body = { enabled: on.querySelector('input').checked, router: router.querySelector('input').checked, port: Number(port.value), address: addr.value.trim() };
+        if (body.enabled) await ensureStepUp();
+        const r = await api('PUT', '/api/settings/short-route', body); toast('Saved', 'ok'); draw(r);
+      }, 'primary'), v.enabled && !v.err ? actionButton('Check the route', async () => {
+        const c = await api('POST', '/api/settings/short-route/check', {}); c.mine = await tryShortRoute(c.ice); draw(null, c);
+      }) : null), result);
+  };
+  draw();
+  return panel('Shorter route', 'A faster remote screen, over one port of your own', null, box);
+}
+
 // ---------- settings: backup copies ----------
 function backupCopyPanel() {
   const box = h('div', { class: 'stack' }, h('span', { class: 'spinner' }));

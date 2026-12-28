@@ -256,7 +256,7 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 		ch.SetIdleTimeout(45 * time.Second)
 	}
 	// the picture may take a shorter way when the viewer proposes one and is within reach
-	mx := direct.New(ch, direct.Options{Prepare: a.allowDirect, Log: a.log.Printf,
+	mx := direct.New(ch, direct.Options{ICE: args.ICE, Prepare: a.allowDirect, Log: a.log.Printf,
 		Changed: func(on bool) {
 			if on {
 				_ = hc.WriteText(`{"t":"route"}`)

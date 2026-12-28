@@ -60,7 +60,7 @@ func (a *app) connect() {
 		Again:  func(m string) { a.setMsg(m, false); a.setAgain(true) },
 		Back:   func() { a.setAgain(false) },
 		Stats: func(st viewer.Stats) {
-			a.title.Store(route(st.Direct) + fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net))
+			a.title.Store(route(st.Route) + fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net))
 		},
 	})
 	if err != nil {
@@ -248,9 +248,9 @@ func main() {
 }
 
 // route names the way the picture takes, for the title bar.
-func route(direct bool) string {
-	if direct {
-		return "direct · "
+func route(way string) string {
+	if way != "" {
+		return way + " · "
 	}
 	return ""
 }

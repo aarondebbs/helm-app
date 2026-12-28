@@ -90,7 +90,7 @@ type Stats struct {
 	Win    int     // pictures the PC allows in flight
 	Net    int     // the connection's own delay in ms
 	Cap    int     // what the connection can carry in KB per second, 0 until it has been measured
-	Direct bool    // the picture comes straight from the PC, not over the server
+	Route  string  // see Session.Route
 	Dec    float64 // ms this computer spends decoding one picture
 }
 
@@ -196,6 +196,15 @@ func (s *Session) ConnectNow() {
 
 // Direct reports whether the picture comes straight from the PC.
 func (s *Session) Direct() bool { return s.link.Load().mx.Direct() }
+
+// Route is how the picture comes: "direct" from the PC, by the "short route" over one port of the Helm server, or empty.
+func (s *Session) Route() string {
+	r := s.link.Load().mx.Route()
+	if r == "relay" {
+		return "short route"
+	}
+	return r
+}
 
 // Size is the PC screen size in pixels (0,0 until the PC announces it).
 func (s *Session) Size() (int, int) {
@@ -315,23 +324,24 @@ func (s *Session) read() error {
 			continue
 		}
 		var m struct {
-			T      string    `json:"t"`
-			W      int       `json:"w"`
-			H      int       `json:"h"`
-			N      int       `json:"n"`
-			Msg    string    `json:"msg"`
-			OK     *bool     `json:"ok"`
-			S      string    `json:"s"`
-			K      string    `json:"k"`
-			List   []Monitor `json:"list"`
-			Cur    int       `json:"cur"`
-			Grab   float64   `json:"grab"`
-			Enc    float64   `json:"enc"`
-			Target int       `json:"target"`
-			Win    int       `json:"win"`
-			Net    int       `json:"net"`
-			Cap    int       `json:"cap"`
-			Now    bool      `json:"now"`
+			T      string      `json:"t"`
+			W      int         `json:"w"`
+			H      int         `json:"h"`
+			N      int         `json:"n"`
+			Msg    string      `json:"msg"`
+			OK     *bool       `json:"ok"`
+			S      string      `json:"s"`
+			K      string      `json:"k"`
+			List   []Monitor   `json:"list"`
+			Cur    int         `json:"cur"`
+			Grab   float64     `json:"grab"`
+			Enc    float64     `json:"enc"`
+			Target int         `json:"target"`
+			Win    int         `json:"win"`
+			Net    int         `json:"net"`
+			Cap    int         `json:"cap"`
+			Now    bool        `json:"now"`
+			ICE    []proto.ICE `json:"ice"`
 		}
 		if json.Unmarshal(d, &m) != nil {
 			continue
@@ -355,6 +365,8 @@ func (s *Session) read() error {
 		case "keep":
 			s.keep = m.K
 			l.c.SetIdleTimeout(15 * time.Second) // this server says something every five seconds
+		case "ice":
+			l.mx.SetICE(m.ICE)
 		case "again": // the PC's side broke; the server is opening it again
 			l.mx.Reset()
 			s.looked = false
@@ -436,7 +448,7 @@ func (s *Session) tick() {
 		if s.decN > 0 {
 			dec = float64(s.decNs) / 1e6 / float64(s.decN)
 		}
-		s.ev.Stats(Stats{Direct: s.Direct(), Dec: dec, FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net, Cap: s.perf.cap})
+		s.ev.Stats(Stats{Route: s.Route(), Dec: dec, FPS: float64(s.frames) / el, KBps: float64(s.bytes) / 1024 / el, Grab: s.perf.grab, Enc: s.perf.enc, Target: s.perf.target, Win: s.perf.win, Net: s.perf.net, Cap: s.perf.cap})
 	}
 	s.frames, s.bytes, s.since = 0, 0, time.Now()
 	s.decNs, s.decN = 0, 0

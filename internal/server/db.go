@@ -40,6 +40,7 @@ type Settings struct {
 	OutsideAlarm OutsideAlarm  `json:"outsideAlarm"`
 	BackupCopy   BackupCopy    `json:"backupCopy"`
 	Quiet        QuietHours    `json:"quiet"`
+	ShortRoute   ShortRoute    `json:"shortRoute"`
 }
 
 // GoogleSettings holds the OAuth client of the Google Cloud project and the one address allowed to sign in.

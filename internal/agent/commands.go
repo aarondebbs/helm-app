@@ -109,6 +109,7 @@ func (a *Agent) baseHandlers() map[string]handlerFn {
 		"wol":             a.cmdWOL,
 		"net.scan":        a.cmdNetScan,
 		"net.check":       a.cmdNetCheck,
+		"route.check":     a.cmdRouteCheck,
 		"focus.get":       a.cmdFocus,
 		"agent.push":      a.cmdPushInstall,
 		"exec":            a.cmdExec,

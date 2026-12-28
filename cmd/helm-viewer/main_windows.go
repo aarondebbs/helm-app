@@ -432,7 +432,7 @@ func connect() {
 			notice(msg)
 		},
 		Stats: func(st viewer.Stats) {
-			line := route(st.Direct) + fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms · window %d · target %d", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net, st.Win, st.Target)
+			line := route(st.Route) + fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms · window %d · target %d", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net, st.Win, st.Target)
 			if st.Cap > 0 {
 				line += fmt.Sprintf(" · carries %d KB/s", st.Cap)
 			}
@@ -444,7 +444,7 @@ func connect() {
 			if time.Now().UnixNano() < noticeUntil.Load() {
 				return
 			}
-			titleStats.Store(fmt.Sprintf("%.0f fps · %s%s · link %d ms", st.FPS, route(st.Direct), speed, st.Net))
+			titleStats.Store(fmt.Sprintf("%.0f fps · %s%s · link %d ms", st.FPS, route(st.Route), speed, st.Net))
 			pPostMessage.Call(hwnd, msgTitle, 0, 0)
 		},
 	})
@@ -1286,9 +1286,9 @@ func logStats(line string) {
 }
 
 // route names the way the picture takes.
-func route(direct bool) string {
-	if direct {
-		return "direct · "
+func route(way string) string {
+	if way != "" {
+		return way + " · "
 	}
 	return ""
 }

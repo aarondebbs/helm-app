@@ -156,6 +156,13 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 	}
 	if k != nil {
 		args.Keep = k.pc
+		var leave func()
+		args.ICE, leave = s.short.admit()
+		defer leave()
+		if len(args.ICE) > 0 {
+			b, _ := json.Marshal(map[string]any{"t": "ice", "ice": args.ICE})
+			_ = c.WriteMessage(ws.OpText, b)
+		}
 	}
 	// The operator's side is read from the start, so that a closed tab or window ends the wait as well.
 	in := make(chan []byte, 64) // what arrives before the PC has answered waits here
@@ -222,7 +229,7 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 			_ = c.WriteMessage(ws.OpText, b)
 		}}
 		if again {
-			return s.openAgain(k, op)
+			return s.openAgain(k, op, args.ICE)
 		}
 		return s.hub.openChannelWith(device, kind, args, 95*time.Second, op)
 	}

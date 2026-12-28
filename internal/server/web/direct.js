@@ -27,19 +27,31 @@ function directRoute(ws, opt) {
     const msg = b[0] & TEXT ? dec.decode(all) : all.slice().buffer;
     if (w.open) opt.message(msg); else w.early.push(msg); // what was sent over the server before the change comes first
   };
+  // which way it is, straight or over the server's port: a better one may turn up while it is in use
+  const name = async w => {
+    if (w.dead || !w.using) return;
+    try {
+      const all = await w.pc.getStats(); let pair = null;
+      all.forEach(s => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = all.get(s.selectedCandidatePairId); });
+      if (!pair) all.forEach(s => { if (s.type === 'candidate-pair' && (s.selected || (s.nominated && s.state === 'succeeded'))) pair = s; });
+      const ends = pair ? [all.get(pair.localCandidateId), all.get(pair.remoteCandidateId)] : [];
+      if (pair && w.using) opt.changed(true, ends.some(c => c && c.candidateType === 'relay') ? 'short route' : 'direct');
+    } catch (e) { /* only a name */ }
+    setTimeout(() => name(w), 5000);
+  };
   async function start() {
     if (over || tries >= TRIES || ws.readyState !== 1 || (cur && !cur.dead) || !window.RTCPeerConnection) return;
     const w = cur = { id: ++tries, parts: [], size: 0, early: [], open: false, using: false, dead: false };
     try {
-      w.pc = new RTCPeerConnection({ iceServers: [] }); // no outside service: only addresses both sides can reach
+      w.pc = new RTCPeerConnection({ iceServers: opt.ice ? opt.ice() : [] }); // no outside service: only addresses both sides can reach, and the Helm server's own port when that is switched on
       w.dc = w.pc.createDataChannel('helm', { ordered: true }); w.dc.binaryType = 'arraybuffer';
       w.timer = setTimeout(() => { if (w.dc.readyState !== 'open') fail(w); }, 15000);
-      w.dc.onopen = () => { if (w.dead || over) return; signal({ id: w.id, go: true }); w.using = true; opt.changed(true); };
+      w.dc.onopen = () => { if (w.dead || over) return; signal({ id: w.id, go: true }); w.using = true; opt.changed(true, 'direct'); name(w); };
       w.dc.onclose = w.dc.onerror = () => fail(w);
       w.dc.onmessage = ev => receive(w, ev.data);
       w.pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(w.pc.connectionState)) fail(w); };
       await w.pc.setLocalDescription(await w.pc.createOffer());
-      if (w.pc.iceGatheringState !== 'complete') await new Promise(r => { const t = setTimeout(r, 3000); w.pc.onicegatheringstatechange = () => { if (w.pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; });
+      if (w.pc.iceGatheringState !== 'complete') await new Promise(r => { let t = setTimeout(r, 3000); w.pc.onicecandidate = e => { if (e.candidate && / typ relay /.test(e.candidate.candidate)) { clearTimeout(t); t = setTimeout(r, 400); w.pc.onicecandidate = null; } }; w.pc.onicegatheringstatechange = () => { if (w.pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; });
       if (!w.dead) signal({ id: w.id, offer: w.pc.localDescription.sdp });
     } catch (e) { fail(w); }
   }

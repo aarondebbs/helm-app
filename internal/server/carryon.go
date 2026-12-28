@@ -144,7 +144,7 @@ func (s *Server) carryOn(w http.ResponseWriter, r *http.Request, name string, se
 }
 
 // openAgain opens the screen of a PC whose session broke, as soon as the PC is there.
-func (s *Server) openAgain(k *keptScreen, op opener) (*ws.Conn, error) {
+func (s *Server) openAgain(k *keptScreen, op opener, ice []proto.ICE) (*ws.Conn, error) {
 	asked := false
 	ask := op.asking
 	op.asking = func(mayskip bool) { asked = true; ask(mayskip) }
@@ -152,7 +152,7 @@ func (s *Server) openAgain(k *keptScreen, op opener) (*ws.Conn, error) {
 	var last error
 	refused := 0
 	for end := time.Now().Add(holdFor); time.Now().Before(end); {
-		ac, err := s.hub.openChannelWith(k.device, proto.KindScreen, proto.OpenArgs{ViewOnly: k.viewOnly, Keep: k.pc}, 95*time.Second, op)
+		ac, err := s.hub.openChannelWith(k.device, proto.KindScreen, proto.OpenArgs{ViewOnly: k.viewOnly, Keep: k.pc, ICE: ice}, 95*time.Second, op)
 		switch {
 		case err == nil:
 			return ac, nil

@@ -650,19 +650,20 @@ async function viewSettings() {
     if (S.role !== 'viewer') { by['Brand colour'] = brandPanel(); by['Maker logos'] = makerLogosPanel(); }
     by['Patch window'] = patchWindowPanel();
     by['Phone notifications'] = pushPanel();
-    by['Quiet hours'] = quietPanel(); by['Outside alarm'] = outsideAlarmPanel(); by['Backup copies'] = backupCopyPanel();
+    by['Shorter route'] = shortRoutePanel(); by['Quiet hours'] = quietPanel(); by['Outside alarm'] = outsideAlarmPanel(); by['Backup copies'] = backupCopyPanel();
     const groups = [['look', 'Look', 'Theme, density, brand colour', ['Theme', 'Brand colour', 'Maker logos']],
       ['updates', 'Updates', 'Versions and patching', ['Updates', 'Patch window']],
       ['alerts', 'Alerts', 'Rules, quiet hours, phone, Telegram, e-mail', ['Alert rules', 'Thresholds', 'Quiet hours', 'Phone notifications', 'Telegram notifications', 'E-mail notifications']],
       ['scanning', 'Scanning', 'Vulnerability database', ['Vulnerability scanning']],
       ['signin', 'Sign-in', 'Google', ['Google sign-in']],
+      ['remote', 'Remote screen', 'A shorter route for a faster picture', ['Shorter route']],
       ['backups', 'Backups and health', 'Restore points, copies, outside alarm', ['Backups and health', 'Backup copies', 'Outside alarm']]];
     let cur = store.get('settab', 'look'); if (!groups.some(g => g[0] === cur)) cur = 'look';
     const saveRow = host.lastChild, panes = {}, links = {};
     const q = h('input', { type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', class: 'setsearch' });
     const rail = h('nav', { class: 'setnav', 'aria-label': 'Settings sections' }, q);
     const empty = h('div', { class: 'muted hidden', style: { padding: '24px 0' } }, 'Nothing in Settings matches that.');
-    const noSave = k => k === 'backups' || k === 'signin' || k === 'look';
+    const noSave = k => k === 'backups' || k === 'signin' || k === 'look' || k === 'remote';
     const show = k => {
       cur = k; store.set('settab', k); q.value = '';
       groups.forEach(([id]) => { panes[id].classList.toggle('hidden', id !== k); panes[id].querySelectorAll('.panel').forEach(p => p.classList.remove('hidden')); links[id].classList.toggle('active', id === k); });

@@ -58,6 +58,7 @@ type Server struct {
 	agentIP    *limiter
 	audit      *auditLog
 	tunnels    *tunnelMgr
+	short      shortRoute // see shortroute.go
 	tasks      *taskBook
 	fixes      fixBook
 	log        *log.Logger
@@ -147,7 +148,8 @@ func (s *Server) Store() *Store { return s.st }
 func (s *Server) StartBackground() {
 	s.upSince.Store(time.Now())
 	s.cve.start()
-	s.wg.Add(18)
+	s.wg.Add(19)
+	go s.loop(5*time.Minute, s.keepShortRoute)
 	go s.loop(time.Hour, s.autoBackup)
 	go s.loop(10*time.Minute, func() { s.copyBackups(false) })
 	go s.loop(time.Minute, s.alarmTick)
@@ -199,6 +201,7 @@ func (s *Server) Close() {
 		close(s.stop)
 	}
 	s.wg.Wait()
+	s.short.close()
 	s.markSeen()
 	s.cve.close()
 	s.db.Close()
@@ -367,6 +370,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/settings/outside-alarm", s.authed(s.handleAlarmPut, true))
 	mux.HandleFunc("GET /api/settings/quiet", s.authed(s.handleQuietGet, false))
 	mux.HandleFunc("PUT /api/settings/quiet", s.authed(s.handleQuietPut, true))
+	mux.HandleFunc("GET /api/settings/short-route", s.authed(s.handleShortGet, false))
+	mux.HandleFunc("PUT /api/settings/short-route", s.authed(s.handleShortPut, true))
+	mux.HandleFunc("POST /api/settings/short-route/check", s.authed(s.handleShortCheck, true))
 	mux.HandleFunc("GET /api/settings/backup-copy", s.authed(s.handleCopyGet, false))
 	mux.HandleFunc("PUT /api/settings/backup-copy", s.authed(s.handleCopyPut, true))
 	mux.HandleFunc("POST /api/settings/backup-copy/now", s.authed(s.handleCopyNow, true))

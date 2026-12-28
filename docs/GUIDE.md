@@ -379,7 +379,30 @@ encrypted, and the server introduces the two sides, so nobody else can join.
 
 The browser may ask to allow access to devices on your local network; the direct route needs that permission. The PC uses UDP ports
 47810 to 47829 and opens its Windows firewall for the agent only while a session runs. No outside service is contacted.
-Clear *Direct when possible* on the Remote screen tab to always use the server.
+Clear *Direct when possible* on the Remote screen tab to always use the server's web address.
+
+### Shorter route
+
+Without a direct route the picture goes through the web address of your server. With Tailscale Funnel that means a detour through
+Tailscale's servers, and every click waits for it. *Settings, Remote screen, Shorter route* gives remote screens one open UDP port of
+your own server instead. The status line then shows *short route*. The two sides also learn their own addresses there, so a *direct*
+connection often works between two networks as well. If neither works, the session stays on the usual way.
+
+1. Switch on *Use the shorter route*. Leave *Let Helm open the port on the router* on: it works with routers that have UPnP or
+   NAT-PMP switched on. Press *Save*.
+2. If Helm Cloud cannot open the port, add a rule in the router yourself ("Port forwarding"): protocol UDP, outside and inside port
+   47800, to the address of the server shown on the page. Give the server a fixed address in the router.
+3. Press *Check the route*. Your PCs and your browser try the port. A PC on another network than the server proves that it works
+   from outside.
+
+Helm Cloud finds your address on the internet through the router or Tailscale and notices when it changes. If you have a name for
+it (dynamic DNS), enter that. If the page says that your router is not directly on the internet, your provider or a second router
+is in front of it; ask the provider for a public IPv4 address. A firewall on the server has to let the port in, for example with
+`sudo ufw allow 47800/udp`.
+
+The port serves remote screens only. It lets in the two sides of a session that you have opened, with a password made for that
+session, and leads nowhere else in your network. The picture stays encrypted between the PC and you. Switching it off closes the
+port on the router again. PCs need the agent, and computers the Helm Viewer, from the version that brought this (2.1.10).
 
 ## RDP tunnel
 

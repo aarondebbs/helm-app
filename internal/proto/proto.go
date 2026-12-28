@@ -182,10 +182,18 @@ type FileEntry struct {
 type OpenArgs struct {
 	ViewOnly  bool   `json:"viewOnly,omitempty"`  // screen
 	Keep      string `json:"keep,omitempty"`      // screen: names the session; the same name again carries it on after a break, without asking
+	ICE       []ICE  `json:"ice,omitempty"`       // screen: where both sides can meet on a shorter way than over the server
 	Shell     string `json:"shell,omitempty"`     // term
 	Path      string `json:"path,omitempty"`      // filedl / fileul
 	Size      int64  `json:"size,omitempty"`      // fileul
 	Overwrite bool   `json:"overwrite,omitempty"` // fileul
+}
+
+// ICE is a meeting place for the two sides of a remote screen, in the form a browser takes it.
+type ICE struct {
+	URLs     []string `json:"urls"`
+	User     string   `json:"username"`
+	Password string   `json:"credential"`
 }
 
 // Why a remote screen's data channel is closed (WebSocket close codes). A channel that closes any other way than these and the

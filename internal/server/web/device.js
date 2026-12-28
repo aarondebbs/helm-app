@@ -609,9 +609,9 @@ function tabScreen(body, dev, id) {
   // live numbers for the stats line: frames and bytes per second, and how long the picture takes to answer an action
   const st = { frames: 0, bytes: 0, since: performance.now(), fps: 0, kbps: 0, resp: 0, acted: 0 };
   const stats = h('span', { class: 'muted small-text screenstats' });
-  const tickStats = () => { const n = performance.now(), dt = (n - st.since) / 1000; if (dt < 1) return; st.fps = Math.round(st.frames / dt); st.kbps = Math.round(st.bytes * 8 / dt / 1000); st.frames = 0; st.bytes = 0; st.since = n; stats.textContent = live ? st.fps + ' fps · ' + (isDirect ? 'direct · ' : '') + (st.kbps >= 1000 ? (st.kbps / 1000).toFixed(1) + ' Mbit/s' : st.kbps + ' kbit/s') + (st.resp ? ' · responds in ' + Math.round(st.resp) + ' ms' : '') + (st.perf ? ' · PC: capture ' + st.perf.grab + ' ms, encode ' + st.perf.enc + ' ms · link ' + st.perf.net + ' ms · ' + st.perf.win + ' in flight · target ' + st.perf.target + ' fps' + (st.perf.cap ? ' · connection carries ' + (st.perf.cap / 128).toFixed(1) + ' Mbit/s' : '') : '') : ''; };
+  const tickStats = () => { const n = performance.now(), dt = (n - st.since) / 1000; if (dt < 1) return; st.fps = Math.round(st.frames / dt); st.kbps = Math.round(st.bytes * 8 / dt / 1000); st.frames = 0; st.bytes = 0; st.since = n; stats.textContent = live ? st.fps + ' fps · ' + (isDirect ? isDirect + ' · ' : '') + (st.kbps >= 1000 ? (st.kbps / 1000).toFixed(1) + ' Mbit/s' : st.kbps + ' kbit/s') + (st.resp ? ' · responds in ' + Math.round(st.resp) + ' ms' : '') + (st.perf ? ' · PC: capture ' + st.perf.grab + ' ms, encode ' + st.perf.enc + ' ms · link ' + st.perf.net + ' ms · ' + st.perf.win + ' in flight · target ' + st.perf.target + ' fps' + (st.perf.cap ? ' · connection carries ' + (st.perf.cap / 128).toFixed(1) + ' Mbit/s' : '') : '') : ''; };
   every(1000, tickStats);
-  let route = null, isDirect = false;
+  let route = null, isDirect = '';
   const send = o => { if (ws && ws.readyState === 1 && live) { if (o.t === 'md' || o.t === 'kd' || o.t === 'wh') st.acted = performance.now(); const s = JSON.stringify(o); if (!route || !route.send(s)) ws.send(s); } };
   // For going on after a break: the name the server gave this session, and whether it is being set up again just now.
   let keep = '', broken = false, heard = 0, retry = 0, chosenMon = -1;
@@ -720,9 +720,9 @@ function tabScreen(body, dev, id) {
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=screen&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}` + extra;
     const sock = ws = new WebSocket(url); ws.binaryType = 'arraybuffer'; heard = performance.now();
     let refused = false;
-    isDirect = false;
-    const rt = route = dr.checked ? directRoute(ws, { message: d => got(d), changed: on => { isDirect = on; tickStats(); } }) : null;
-    let looked = false;
+    isDirect = '';
+    const rt = route = dr.checked ? directRoute(ws, { message: d => got(d), ice: () => ice, changed: (on, way) => { isDirect = on ? way : ''; tickStats(); } }) : null;
+    let looked = false, ice = [];
     const got = data => {
       heard = performance.now();
       if (typeof data === 'string') {
@@ -730,6 +730,7 @@ function tabScreen(body, dev, id) {
         if (m.t === 'rtc') { if (rt) rt.handle(m); return; }
         if (m.t === 'screen') { if (rt && !looked) { looked = true; rt.start(); } if (canvas.width !== m.w || canvas.height !== m.h) { canvas.width = m.w; canvas.height = m.h; } setBroken(false); live = true; status.className = 'notice'; status.textContent = 'Connected' + (viewOnly ? ' (view only)' : '') + '. Click the screen to send keyboard input.'; tune(); }
         else if (m.t === 'keep') { keep = m.k; since = 0; }
+        else if (m.t === 'ice') { ice = m.ice || []; }
         else if (m.t === 'alive') { /* only shows that the link works */ }
         else if (m.t === 'again') { if (rt) rt.reset(); looked = false; setBroken(true, m.msg); status.className = 'notice'; status.textContent = 'Reconnecting…'; }
         else if (m.t === 'perf') { st.perf = m; }
@@ -747,7 +748,7 @@ function tabScreen(body, dev, id) {
     };
     ws.onmessage = ev => got(ev.data);
     ws.onclose = ev => {
-      if (rt) rt.close(); isDirect = false; live = false;
+      if (rt) rt.close(); isDirect = ''; live = false;
       if (ws !== sock) return; // another one has taken its place, or Disconnect was pressed
       ws = null;
       if (keep && !refused && ev.code !== 1000 && ev.code !== 4001) { // broken, not closed
@@ -826,7 +827,7 @@ function tabScreen(body, dev, id) {
   }
   body.append(h('div', { class: 'panel stack' }, h('div', { class: 'row' }, hasViewer ? h('label', { class: 'row tight' }, 'Opens in', where) : null, voRow), viewerPart, webPart));
   webPart.append(
-    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => { const was = !!ws || broken; stop(); if (was) { status.className = 'notice'; status.textContent = 'Disconnected'; } }, 'small'), h('label', { title: 'When this computer and the PC can reach each other, the picture goes straight between them. Otherwise it goes over your Helm server as usual.' }, dr, ' Direct when possible'), q, fps, scale, mon,
+    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => { const was = !!ws || broken; stop(); if (was) { status.className = 'notice'; status.textContent = 'Disconnected'; } }, 'small'), h('label', { title: 'When this computer and the PC can reach each other, the picture goes straight between them. Otherwise it takes the shorter route, if that is switched on in Settings, or goes over your Helm server\'s web address.' }, dr, ' Direct when possible'), q, fps, scale, mon,
       h('button', { class: 'small', onclick: () => send({ t: 'cad' }) }, 'Ctrl+Alt+Del'),
       h('button', { class: 'small', onclick: () => send({ t: 'refresh' }) }, 'Refresh'),
       h('button', { class: 'small', onclick: sendClip }, 'Send my clipboard'),

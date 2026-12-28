@@ -56,6 +56,7 @@ var commands = map[string]cmdSpec{
 	"agent.uninstall": {true, 60 * time.Second},
 	"wol":             {false, 30 * time.Second},
 	"net.check":       {false, time.Minute},
+	"route.check":     {false, 20 * time.Second},
 	"net.scan":        {false, 5 * time.Minute},
 	"agent.push":      {true, 25 * time.Minute},
 	// scanning and deployment
@@ -91,7 +92,7 @@ func cmdModules(name string) []string {
 		return []string{"edr"}
 	case name == "process.list", name == "process.kill", name == "eventlog":
 		return []string{"rmm", "edr"}
-	case name == "module.install", strings.HasPrefix(name, "scan."), name == "net.check", name == "inventory", name == "health.check", name == "ping", name == "drives.list", name == "usb.list", name == "software.list":
+	case name == "module.install", strings.HasPrefix(name, "scan."), name == "net.check", name == "route.check", name == "inventory", name == "health.check", name == "ping", name == "drives.list", name == "usb.list", name == "software.list":
 		return nil
 	}
 	return []string{"rmm"}

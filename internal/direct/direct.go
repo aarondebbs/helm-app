@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,6 +21,7 @@ import (
 	"github.com/pion/transport/v5"
 	"github.com/pion/webrtc/v4"
 
+	"helm/internal/proto"
 	"helm/internal/ws"
 )
 
@@ -35,10 +38,12 @@ type Options struct {
 	Changed func(direct bool)          // the traffic moved; must not block
 	Lost    func()                     // the direct way broke, and what was travelling on it is lost
 	Log     func(format string, args ...any)
+	ICE     []proto.ICE // where both sides can meet when they do not reach each other, see Relay
 
-	retry    time.Duration // for tests
-	loopback bool
-	net      transport.Net
+	onlyRelay bool          // for tests
+	retry     time.Duration // for tests
+	loopback  bool
+	net       transport.Net
 }
 
 // signal is a text message about the direct way on the server route.
@@ -86,6 +91,7 @@ type Mux struct {
 	out *way       // the direct way that is used for sending, or nil
 
 	mu    sync.Mutex
+	ice   []proto.ICE
 	stuck bool // a direct way was open and carried nothing: not again in this session
 	cur   *way // the newest attempt
 	tries int
@@ -103,6 +109,7 @@ type way struct {
 
 	openOnce, deadOnce sync.Once
 	sent               atomic.Uint64
+	relayed            atomic.Bool
 	part               []byte
 }
 
@@ -114,7 +121,7 @@ func New(c Conn, o Options) *Mux {
 	if o.retry == 0 {
 		o.retry = retryAfter
 	}
-	m := &Mux{c: c, o: o, in: make(chan message, 16), done: make(chan struct{})}
+	m := &Mux{c: c, o: o, ice: o.ICE, in: make(chan message, 16), done: make(chan struct{})}
 	go m.readServer()
 	return m
 }
@@ -157,6 +164,26 @@ func (m *Mux) Direct() bool {
 	m.wmu.Lock()
 	defer m.wmu.Unlock()
 	return m.out != nil
+}
+
+// SetICE names the places to meet for the next attempt.
+func (m *Mux) SetICE(l []proto.ICE) {
+	m.mu.Lock()
+	m.ice = l
+	m.mu.Unlock()
+}
+
+// Route is "direct" or "relay" (through the Relay) while messages leave that way, and empty for the route over the server.
+func (m *Mux) Route() string {
+	m.wmu.Lock()
+	defer m.wmu.Unlock()
+	switch {
+	case m.out == nil:
+		return ""
+	case m.out.relayed.Load():
+		return "relay"
+	}
+	return "direct"
 }
 
 // ReadMessage returns the next message, whichever way it came.
@@ -357,11 +384,19 @@ func (m *Mux) answer(s signal) {
 // describe sets this side's description and waits until its addresses are known.
 func (w *way) describe(d webrtc.SessionDescription) error {
 	ready := webrtc.GatheringCompletePromise(w.pc)
+	met := make(chan struct{}) // the relay has answered: another of its addresses may be out of reach and is not waited for
+	var once sync.Once
+	w.pc.OnICECandidate(func(c *webrtc.ICECandidate) {
+		if c != nil && c.Typ == webrtc.ICECandidateTypeRelay {
+			once.Do(func() { time.AfterFunc(400*time.Millisecond, func() { close(met) }) })
+		}
+	})
 	if err := w.pc.SetLocalDescription(d); err != nil {
 		return err
 	}
 	select {
 	case <-ready:
+	case <-met:
 	case <-time.After(3 * time.Second):
 	}
 	return nil
@@ -388,7 +423,23 @@ func (m *Mux) newWay(id int) (*way, error) {
 			w.undo = m.o.Prepare(portLo, portHi)
 		}
 	}
-	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(se)).NewPeerConnection(webrtc.Configuration{})
+	conf := webrtc.Configuration{}
+	m.mu.Lock()
+	for _, x := range m.ice {
+		urls := x.URLs // a browser learns its outside address from the relay as well, here it has to be asked for by name
+		for _, u := range x.URLs {
+			if at, ok := strings.CutPrefix(u, "turn:"); ok {
+				at, _, _ = strings.Cut(at, "?")
+				urls = append(urls[:len(urls):len(urls)], "stun:"+at)
+			}
+		}
+		conf.ICEServers = append(conf.ICEServers, webrtc.ICEServer{URLs: urls, Username: x.User, Credential: x.Password})
+	}
+	m.mu.Unlock()
+	if m.o.onlyRelay || os.Getenv("HELM_ROUTE") == "short" { // to try that way where a direct one would win
+		conf.ICETransportPolicy = webrtc.ICETransportPolicyRelay
+	}
+	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(se)).NewPeerConnection(conf)
 	if err != nil {
 		w.undo()
 		return nil, err
@@ -448,9 +499,10 @@ func (m *Mux) use(w *way, dc *webrtc.DataChannel) {
 		if w.isDead() || m.out != nil {
 			return
 		}
+		w.note()
 		m.signal(signal{ID: w.id, Go: true})
 		m.out = w
-		m.o.Log("direct route in use, %s", w.between())
+		m.o.Log("%s route in use, %s", map[bool]string{false: "direct", true: "short"}[w.relayed.Load()], w.between())
 		go m.watch(w)
 		if m.o.Changed != nil {
 			m.o.Changed(true)
@@ -518,6 +570,24 @@ func (m *Mux) watch(w *way) {
 			m.fail(w)
 			return
 		}
+	}
+}
+
+// note keeps up with whether the packets go through the relay: a better way may turn up later.
+func (w *way) note() {
+	s := w.pc.SCTP()
+	if s == nil || s.Transport() == nil || s.Transport().ICETransport() == nil {
+		return
+	}
+	set := func(p *webrtc.ICECandidatePair) {
+		if p != nil {
+			w.relayed.Store(p.Local.Typ == webrtc.ICECandidateTypeRelay || p.Remote.Typ == webrtc.ICECandidateTypeRelay)
+		}
+	}
+	t := s.Transport().ICETransport()
+	t.OnSelectedCandidatePairChange(set)
+	if p, err := t.GetSelectedCandidatePair(); err == nil {
+		set(p)
 	}
 }
 
