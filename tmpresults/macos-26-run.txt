@@ -1,0 +1,489 @@
++ sw_vers
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
++ csrutil status
+System Integrity Protection status: disabled.
++ id
+uid=501(runner) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),79(_appserverusr),80(admin),81(_appserveradm),264(_webdeveloper),701(com.apple.sharepoint.group.1),33(_appstore),98(_lpadmin),100(_lpoperator),204(_developer),250(_analyticsusers),395(com.apple.access_ftp),398(com.apple.access_screensharing),399(com.apple.access_ssh),400(com.apple.access_remote_ae)
++ stat -f %Su /dev/console
+runner
++ DB='/Library/Application Support/com.apple.TCC/TCC.db'
++ A='/Library/Application Support/Helm/HelmMenu.app'
++ cd /Users/runner/work/_temp
++ cat
++ /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -keyout k.pem -out c.pem -days 3650 -config c.cnf
+Generating a 2048 bit RSA private key
+.............+++++
+............................+++++
+writing new private key to 'k.pem'
+-----
++ /usr/bin/openssl pkcs12 -export -inkey k.pem -in c.pem -out c.p12 -passout pass:x
++ security create-keychain -p x h.keychain
++ security unlock-keychain -p x h.keychain
++ security import c.p12 -k h.keychain -P x -T /usr/bin/codesign
+1 identity imported.
++ security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k x h.keychain
++ security list-keychains -d user -s h.keychain login.keychain
++ security find-identity h.keychain
+
+Policy: X.509 Basic
+  Matching identities
+  1) CA5F75AE11C30E8DDA456E8A581515C4AB108F62 "Helm Cloud" (CSSMERR_TP_NOT_TRUSTED)
+     1 identities found
+
+  Valid identities only
+     0 valid identities found
+++ security find-identity h.keychain
+++ grep -oE '[0-9A-F]{40}'
+++ head -1
++ SHA=CA5F75AE11C30E8DDA456E8A581515C4AB108F62
++ cd /Users/runner/work/helm-app/helm-app
++ mkdir -p bin
++ sudo mkdir -p '/Library/Application Support/Helm'
++ echo '{}'
++ sudo tee '/Library/Application Support/Helm/agent.conf'
+{}
++ build 1
++ go build -ldflags '-X main.v=1' -o bin/a1 ./tmpprobe
++ echo 1
++ sed -i '' 's/^let captures/let build1 = "1"; let captures/' installer/macos/HelmIO.swift
++ installer/build-pkg.sh 0.0.1 bin/a1 arm64 bin/1.pkg
+/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.3iGpQdgLKv/usr/local/bin/helm-agent: replacing existing signature
+/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.3iGpQdgLKv/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO: replacing existing signature
+/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.3iGpQdgLKv/Library/Application Support/Helm/HelmMenu.app: replacing existing signature
+pkgbuild: Inferring bundle components from contents of /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.3iGpQdgLKv
+pkgbuild: Adding component at Library/Application Support/Helm/HelmMenu.app
+pkgbuild: Adding top-level postinstall script
+pkgbuild: Wrote package to bin/1.pkg
+built bin/1.pkg (arm64)
++ build 2
++ go build -ldflags '-X main.v=2' -o bin/a2 ./tmpprobe
++ echo 2
++ sed -i '' 's/^let captures/let build2 = "2"; let captures/' installer/macos/HelmIO.swift
++ installer/build-pkg.sh 0.0.2 bin/a2 arm64 bin/2.pkg
+/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.PoqM62yAoW/usr/local/bin/helm-agent: replacing existing signature
+/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.PoqM62yAoW/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO: replacing existing signature
+/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.PoqM62yAoW/Library/Application Support/Helm/HelmMenu.app: replacing existing signature
+pkgbuild: Inferring bundle components from contents of /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.PoqM62yAoW
+pkgbuild: Adding component at Library/Application Support/Helm/HelmMenu.app
+pkgbuild: Adding top-level postinstall script
+pkgbuild: Wrote package to bin/2.pkg
+built bin/2.pkg (arm64)
++ sudo installer -pkg bin/1.pkg -target /
+installer: Package name is 1
+installer: Installing at base path /
+installer: The install was successful.
++ sleep 3
++ codesign -d -r- -vv '/Library/Application Support/Helm/HelmMenu.app'
+Executable=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmMenu
+Identifier=com.helm.menu
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=1190 flags=0x2(adhoc) hashes=31+3 location=embedded
+Signature=adhoc
+Info.plist entries=8
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=1
+# designated => cdhash H"73bc406bb3f8ec79ff36da0d652925b57c298c34"
++ codesign -d -r- -vv '/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO'
+Executable=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO
+Identifier=com.helm.io
+Format=Mach-O thin (arm64)
+CodeDirectory v=20400 size=484 flags=0x2(adhoc) hashes=10+2 location=embedded
+Signature=adhoc
+Info.plist=not bound
+TeamIdentifier=not set
+Sealed Resources=none
+# designated => cdhash H"23685cc8978fb83f13ef594749e15c0ea168fb08"
++ codesign --verify --strict -v '/Library/Application Support/Helm/HelmMenu.app'
+/Library/Application Support/Helm/HelmMenu.app: valid on disk
+/Library/Application Support/Helm/HelmMenu.app: satisfies its Designated Requirement
++ pgrep -lf Helm
+1930 /Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmMenu
++ chk 'adhoc 1, nothing allowed' 40
++ rm -f /tmp/res
+++ date '+%Y-%m-%d %H:%M:%S'
++ T='2026-12-28 10:17:59'
++ touch /tmp/go
+++ seq 40
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ break
++ echo '== adhoc 1, nothing allowed'
+== adhoc 1, nothing allowed
++ cat /tmp/res
+CHK screen,ax = [67 0 0] <nil> uid 0
+<nil>
++ sleep 2
++ sudo log show --start '2026-12-28 10:17:59' --info --debug --predicate 'subsystem == "com.apple.TCC"'
++ grep -iE 'attribution|helm'
++ cut -c1-700
++ head -40
+2026-12-28 10:17:59.580749+0000 0x26b0     Info        0xeef0               1960   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=1960.1, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:1960, auid:501, euid:0},
+2026-12-28 10:17:59.581400+0000 0x1d94     Info        0xeef0               154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:17:59.581443+0000 0x1d94     Error       0xeef0               154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:17:59.581600+0000 0x1d94     Info        0xeef0               154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:17:59.581632+0000 0x1d94     Default     0xeef0               154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=1960.1, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:17:59.582223+0000 0x1d94     Info        0xeef0               154    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///usr/local/bin/helm-agent resolves to attributed bundle: (null)
+2026-12-28 10:17:59.582249+0000 0x1d94     Default     0xeef0               154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=1960.1, subject=/usr/local/bin/helm-agent,
+2026-12-28 10:17:59.582670+0000 0x1d94     Default     0xeef0               154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity staticCode]: static code for: identifier /usr/local/bin/helm-agent, type: 1: 0xc66ebc000 at /usr/local/bin/helm-agent
+2026-12-28 10:17:59.582889+0000 0x1d94     Info        0xeef0               154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity matchesCodeRequirement:]: SecStaticCodeCheckValidity() static code (0xc66ebc000) from /usr/local/bin/helm-agent : anchor apple; status: -67050
+2026-12-28 10:17:59.582892+0000 0x1d94     Info        0xeef0               154    0    tccd: [com.apple.TCC:access] For /usr/local/bin/helm-agent: matches platform requirements: No
+2026-12-28 10:17:59.582904+0000 0x1d94     Info        0xeef0               154    0    tccd: [com.apple.TCC:access] -[TCCDPlatformMacOS promptingPolicyForIdentity:accessingService:withAttributionChain:]: promptPolicy = 0; isApplePlatformBinary = 0
+2026-12-28 10:17:59.582929+0000 0x1d94     Info        0xeef0               154    0    tccd: [com.apple.TCC:access] Handling access request to kTCCServiceAccessibility, from Sub:{/usr/local/bin/helm-agent}Resp:{TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, ReqResult(Auth Right: Unknown (None), promptType: 1,DB Action:None, UpdateVerifierData)
+2026-12-28 10:17:59.583007+0000 0x26b0     Info        0xeef0               1960   0    HelmIO: (TCC) [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0x1033296c0> { count = 5, transaction: 0, voucher = 0x0, contents =
+2026-12-28 10:17:59.588323+0000 0x26b0     Info        0xeef2               1960   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=1960.2, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:1960, auid:501, euid:0},
+2026-12-28 10:17:59.588640+0000 0x2629     Info        0xeef2               154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:17:59.588675+0000 0x2629     Error       0xeef2               154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:17:59.588763+0000 0x2629     Info        0xeef2               154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:17:59.588782+0000 0x2629     Default     0xeef2               154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=1960.2, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:17:59.589140+0000 0x2629     Info        0xeef2               154    0    tccd: [com.apple.TCC:access] IDENTITY_ATTRIBUTION: /usr/local/bin/helm-agent[1960]: from cache: = /usr/local/bin/helm-agent, type 1 (79/167)
+2026-12-28 10:17:59.589142+0000 0x2629     Default     0xeef2               154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=1960.2, subject=/usr/local/bin/helm-agent,
+2026-12-28 10:17:59.589482+0000 0x2629     Default     0xeef2               154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity staticCode]: static code for: identifier /usr/local/bin/helm-agent, type: 1: 0xc66ebcc00 at /usr/local/bin/helm-agent
+2026-12-28 10:17:59.589563+0000 0x2629     Info        0xeef2               154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity matchesCodeRequirement:]: SecStaticCodeCheckValidity() static code (0xc66ebcc00) from /usr/local/bin/helm-agent : anchor apple; status: -67050
+2026-12-28 10:17:59.589564+0000 0x2629     Info        0xeef2               154    0    tccd: [com.apple.TCC:access] For /usr/local/bin/helm-agent: matches platform requirements: No
+2026-12-28 10:17:59.589568+0000 0x2629     Info        0xeef2               154    0    tccd: [com.apple.TCC:access] -[TCCDPlatformMacOS promptingPolicyForIdentity:accessingService:withAttributionChain:]: promptPolicy = 0; isApplePlatformBinary = 0
+2026-12-28 10:17:59.589588+0000 0x2629     Info        0xeef2               154    0    tccd: [com.apple.TCC:access] Handling access request to kTCCServiceAccessibility, from Sub:{/usr/local/bin/helm-agent}Resp:{TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, ReqResult(Auth Right: Unknown (None), promptType: 1,DB Action:None, UpdateVerifierData)
+2026-12-28 10:17:59.589676+0000 0x26b0     Info        0xeef2               1960   0    HelmIO: (TCC) [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0x81303c000> { count = 5, transaction: 0, voucher = 0x0, contents =
+2026-12-28 10:17:59.591532+0000 0x26b0     Info        0xeef3               1960   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=1960.3, function=TCCAccessRequest, service=kTCCServiceScreenCapture,
+2026-12-28 10:17:59.591892+0000 0x1d94     Info        0xeef3               154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:17:59.591984+0000 0x1d94     Info        0xeef3               154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:17:59.592013+0000 0x1d94     Default     0xeef3               154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=1960.3, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, requesting={TCCDProcess: identifier=com.helm.io, pid=1960, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:17:59.593049+0000 0x1d94     Info        0xeef3               154    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///usr/local/bin/helm-agent resolves to attributed bundle: (null)
+2026-12-28 10:17:59.593085+0000 0x1d94     Default     0xeef3               154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=1960.3, subject=/usr/local/bin/helm-agent,
+2026-12-28 10:17:59.593342+0000 0x1d94     Default     0xeef3               154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity staticCode]: static code for: identifier /usr/local/bin/helm-agent, type: 1: 0xc66ebcc00 at /usr/local/bin/helm-agent
+2026-12-28 10:17:59.593408+0000 0x1d94     Info        0xeef3               154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity matchesCodeRequirement:]: SecStaticCodeCheckValidity() static code (0xc66ebcc00) from /usr/local/bin/helm-agent : anchor apple; status: -67050
+2026-12-28 10:17:59.593409+0000 0x1d94     Info        0xeef3               154    0    tccd: [com.apple.TCC:access] For /usr/local/bin/helm-agent: matches platform requirements: No
+2026-12-28 10:17:59.593413+0000 0x1d94     Info        0xeef3               154    0    tccd: [com.apple.TCC:access] -[TCCDPlatformMacOS promptingPolicyForIdentity:accessingService:withAttributionChain:]: promptPolicy = 0; isApplePlatformBinary = 0
+2026-12-28 10:17:59.593433+0000 0x1d94     Info        0xeef3               154    0    tccd: [com.apple.TCC:access] Handling access request to kTCCServiceScreenCapture, from Sub:{/usr/local/bin/helm-agent}Resp:{TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, ReqResult(Auth Right: Unknown (None), promptType: 1,DB Action:None, UpdateVerifierData)
+2026-12-28 10:17:59.593535+0000 0x26b0     Info        0xeef3               1960   0    HelmIO: (TCC) [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0x81303c100> { count = 6, transaction: 0, voucher = 0x0, contents =
+2026-12-28 10:18:02.967790+0000 0x2098     Info        0xe5f0               373    0    tccd: [com.apple.TCC:access] AttributionChain: requesting={TCCDProcess: identifier=com.apple.cloudd, pid=359, auid=501, euid=501, binary_path=/System/Library/PrivateFrameworks/CloudKitDaemon.framework/Support/cloudd},
+2026-12-28 10:18:02.969420+0000 0x1d94     Info        0xe5f1               154    0    tccd: [com.apple.TCC:access] AttributionChain: requesting={TCCDProcess: identifier=com.apple.cloudd, pid=359, auid=501, euid=501, binary_path=/System/Library/PrivateFrameworks/CloudKitDaemon.framework/Support/cloudd},
++ rows
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,client_type,auth_value,auth_reason,length(csreq),hex(csreq) from access where client like '\''%elm%'\'' or service in ('\''kTCCServiceAccessibility'\'','\''kTCCServiceScreenCapture'\'')'
++ tee /tmp/rows
++ cut -c1-90
+kTCCServiceAccessibility|/bin/bash|1|2|0||
+kTCCServiceAccessibility|/opt/hca/hosted-compute-agent|1|2|4||
+kTCCServiceAccessibility|/opt/hca/start_hca.sh|1|2|0||
+kTCCServiceAccessibility|/usr/bin/osascript|1|2|0||
+kTCCServiceAccessibility|/usr/libexec/sshd-keygen-wrapper|1|2|4|60|FADE0C000000003C0000000
+kTCCServiceAccessibility|/usr/local/opt/runner/provisioner/provisioner|1|2|4||
+kTCCServiceAccessibility|/usr/local/opt/runner/runprovisioner.sh|1|2|0||
+kTCCServiceAccessibility|com.apple.Terminal|0|2|0|48|FADE0C0000000030000000010000000600000
+kTCCServiceAccessibility|com.apple.dt.Xcode-Helper|0|2|0||
+kTCCServiceScreenCapture|/bin/bash|1|2|0||
+kTCCServiceScreenCapture|/opt/hca/hosted-compute-agent|1|2|4||
+kTCCServiceScreenCapture|/usr/local/opt/runner/provisioner/provisioner|1|2|4||
++ grep -i helm /tmp/rows
++ IFS='|'
++ read s c t a r l h
++ allow
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'update access set auth_value=2 where client like '\''%elm%'\'''
++ sudo killall tccd
++ sleep 2
++ chk 'adhoc 1, allowed' 4
++ rm -f /tmp/res
+rm: /tmp/res: Permission denied
+++ date '+%Y-%m-%d %H:%M:%S'
++ T='2026-12-28 10:18:07'
++ touch /tmp/go
+++ seq 40
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ break
++ echo '== adhoc 1, allowed'
+== adhoc 1, allowed
++ cat /tmp/res
+CHK screen,ax = [67 0 0] <nil> uid 0
+<nil>
++ sleep 2
++ sudo log show --start '2026-12-28 10:18:07' --info --debug --predicate 'subsystem == "com.apple.TCC"'
++ grep -iE 'attribution|helm'
++ cut -c1-700
++ head -4
+2026-12-28 10:18:07.699472+0000 0x285b     Info        0xfdf0               2075   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2075.1, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:2075, auid:501, euid:0},
+2026-12-28 10:18:07.700112+0000 0x2629     Info        0xfdf0               154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2075, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2075, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:07.700149+0000 0x2629     Error       0xfdf0               154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=2075, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:18:07.700238+0000 0x2629     Info        0xfdf0               154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=1933, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2075, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2075, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
++ sudo installer -pkg bin/2.pkg -target /
+installer: Package name is 2
+installer: Upgrading at base path /
+installer: The upgrade was successful.
++ sleep 3
++ chk 'adhoc 2 over 1' 20
++ rm -f /tmp/res
+rm: /tmp/res: Permission denied
+++ date '+%Y-%m-%d %H:%M:%S'
++ T='2026-12-28 10:18:14'
++ touch /tmp/go
+++ seq 40
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ break
++ echo '== adhoc 2 over 1'
+== adhoc 2 over 1
++ cat /tmp/res
+CHK screen,ax = [67 0 0] <nil> uid 0
+<nil>
++ sleep 2
++ sudo log show --start '2026-12-28 10:18:14' --info --debug --predicate 'subsystem == "com.apple.TCC"'
++ grep -iE 'attribution|helm'
++ cut -c1-700
++ head -20
+2026-12-28 10:18:15.069387+0000 0x2aa7     Info        0x11540              2231   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2231.1, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:2231, auid:501, euid:0},
+2026-12-28 10:18:15.070046+0000 0x24c4     Info        0x11540              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2099, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:15.070096+0000 0x24c4     Error       0x11540              154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:18:15.070167+0000 0x24c4     Info        0x11540              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2099, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:15.070197+0000 0x24c4     Default     0x11540              154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=2231.1, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=2099, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:18:15.071319+0000 0x24c4     Info        0x11540              154    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///usr/local/bin/helm-agent resolves to attributed bundle: (null)
+2026-12-28 10:18:15.071689+0000 0x24c4     Default     0x11540              154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2231.1, subject=/usr/local/bin/helm-agent,
+2026-12-28 10:18:15.072925+0000 0x24c4     Default     0x11540              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity staticCode]: static code for: identifier /usr/local/bin/helm-agent, type: 1: 0xc66ebcc00 at /usr/local/bin/helm-agent
+2026-12-28 10:18:15.073059+0000 0x24c4     Info        0x11540              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity matchesCodeRequirement:]: SecStaticCodeCheckValidity() static code (0xc66ebcc00) from /usr/local/bin/helm-agent : anchor apple; status: -67050
+2026-12-28 10:18:15.073061+0000 0x24c4     Info        0x11540              154    0    tccd: [com.apple.TCC:access] For /usr/local/bin/helm-agent: matches platform requirements: No
+2026-12-28 10:18:15.073066+0000 0x24c4     Info        0x11540              154    0    tccd: [com.apple.TCC:access] -[TCCDPlatformMacOS promptingPolicyForIdentity:accessingService:withAttributionChain:]: promptPolicy = 0; isApplePlatformBinary = 0
+2026-12-28 10:18:15.073097+0000 0x24c4     Info        0x11540              154    0    tccd: [com.apple.TCC:access] Handling access request to kTCCServiceAccessibility, from Sub:{/usr/local/bin/helm-agent}Resp:{TCCDProcess: identifier=com.helm.agent, pid=2099, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, ReqResult(Auth Right: Unknown (None), promptType: 1,DB Action:None, UpdateVerifierData)
+2026-12-28 10:18:15.073228+0000 0x2aa7     Info        0x11540              2231   0    HelmIO: (TCC) [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0x1014796c0> { count = 5, transaction: 0, voucher = 0x0, contents =
+2026-12-28 10:18:15.081079+0000 0x2aa7     Info        0x11542              2231   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2231.2, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:2231, auid:501, euid:0},
+2026-12-28 10:18:15.081511+0000 0x2807     Info        0x11542              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2099, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:15.081537+0000 0x2807     Error       0x11542              154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:18:15.081695+0000 0x2807     Info        0x11542              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2099, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:15.081750+0000 0x2807     Default     0x11542              154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=2231.2, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=2099, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2231, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:18:15.082366+0000 0x2807     Info        0x11542              154    0    tccd: [com.apple.TCC:access] IDENTITY_ATTRIBUTION: /usr/local/bin/helm-agent[2231]: from cache: = /usr/local/bin/helm-agent, type 1 (83/177)
+2026-12-28 10:18:15.082368+0000 0x2807     Default     0x11542              154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2231.2, subject=/usr/local/bin/helm-agent,
++ rows
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,client_type,auth_value,auth_reason,length(csreq),hex(csreq) from access where client like '\''%elm%'\'' or service in ('\''kTCCServiceAccessibility'\'','\''kTCCServiceScreenCapture'\'')'
++ tee /tmp/rows
++ cut -c1-90
+kTCCServiceAccessibility|/bin/bash|1|2|0||
+kTCCServiceAccessibility|/opt/hca/hosted-compute-agent|1|2|4||
+kTCCServiceAccessibility|/opt/hca/start_hca.sh|1|2|0||
+kTCCServiceAccessibility|/usr/bin/osascript|1|2|0||
+kTCCServiceAccessibility|/usr/libexec/sshd-keygen-wrapper|1|2|4|60|FADE0C000000003C0000000
+kTCCServiceAccessibility|/usr/local/opt/runner/provisioner/provisioner|1|2|4||
+kTCCServiceAccessibility|/usr/local/opt/runner/runprovisioner.sh|1|2|0||
+kTCCServiceAccessibility|com.apple.Terminal|0|2|0|48|FADE0C0000000030000000010000000600000
+kTCCServiceAccessibility|com.apple.dt.Xcode-Helper|0|2|0||
+kTCCServiceScreenCapture|/bin/bash|1|2|0||
+kTCCServiceScreenCapture|/opt/hca/hosted-compute-agent|1|2|4||
+kTCCServiceScreenCapture|/usr/local/opt/runner/provisioner/provisioner|1|2|4||
++ grep -i helm /tmp/rows
++ IFS='|'
++ read s c t a r l h
++ echo '######## signed, same certificate'
+######## signed, same certificate
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'delete from access where client like '\''%elm%'\'''
++ sudo killall tccd
++ sudo installer -pkg bin/1.pkg -target /
+installer: Package name is 1
+installer: Upgrading at base path /
+installer: The upgrade was successful.
++ sgn
++ sudo codesign --force --sign CA5F75AE11C30E8DDA456E8A581515C4AB108F62 --keychain /Users/runner/work/_temp/h.keychain --identifier com.helm.io '/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO'
+/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO: replacing existing signature
++ sudo codesign --force --sign CA5F75AE11C30E8DDA456E8A581515C4AB108F62 --keychain /Users/runner/work/_temp/h.keychain '/Library/Application Support/Helm/HelmMenu.app'
+/Library/Application Support/Helm/HelmMenu.app: replacing existing signature
++ sudo codesign --force --sign CA5F75AE11C30E8DDA456E8A581515C4AB108F62 --keychain /Users/runner/work/_temp/h.keychain --identifier com.helm.agent /usr/local/bin/helm-agent
+/usr/local/bin/helm-agent: replacing existing signature
++ sudo launchctl kickstart -k system/com.helm.agent
++ sleep 2
++ codesign -dr- '/Library/Application Support/Helm/HelmMenu.app' '/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO' /usr/local/bin/helm-agent
+Executable=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmMenu
+Executable=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO
+Executable=/usr/local/bin/helm-agent
+designated => identifier "com.helm.menu" and certificate leaf = H"ca5f75ae11c30e8dda456e8a581515c4ab108f62"
+designated => identifier "com.helm.io" and certificate leaf = H"ca5f75ae11c30e8dda456e8a581515c4ab108f62"
+designated => identifier "com.helm.agent" and certificate leaf = H"ca5f75ae11c30e8dda456e8a581515c4ab108f62"
++ chk 'signed 1, nothing allowed' 40
++ rm -f /tmp/res
+rm: /tmp/res: Permission denied
+++ date '+%Y-%m-%d %H:%M:%S'
++ T='2026-12-28 10:18:26'
++ touch /tmp/go
+++ seq 40
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ break
++ echo '== signed 1, nothing allowed'
+== signed 1, nothing allowed
++ cat /tmp/res
+CHK screen,ax = [67 0 0] <nil> uid 0
+<nil>
++ sleep 2
++ sudo log show --start '2026-12-28 10:18:26' --info --debug --predicate 'subsystem == "com.apple.TCC"'
++ grep -iE 'attribution|helm'
++ cut -c1-700
++ head -40
+2026-12-28 10:18:26.231118+0000 0x2e2f     Info        0x12ea0              2450   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2450.1, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:2450, auid:501, euid:0},
+2026-12-28 10:18:26.232081+0000 0x24c4     Info        0x12ea0              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:26.232139+0000 0x24c4     Error       0x12ea0              154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:18:26.232323+0000 0x24c4     Info        0x12ea0              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:26.232386+0000 0x24c4     Default     0x12ea0              154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=2450.1, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:18:26.233306+0000 0x24c4     Info        0x12ea0              154    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///usr/local/bin/helm-agent resolves to attributed bundle: (null)
+2026-12-28 10:18:26.233373+0000 0x24c4     Default     0x12ea0              154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2450.1, subject=/usr/local/bin/helm-agent,
+2026-12-28 10:18:26.233832+0000 0x24c4     Default     0x12ea0              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity staticCode]: static code for: identifier /usr/local/bin/helm-agent, type: 1: 0xc66ebcc00 at /usr/local/bin/helm-agent
+2026-12-28 10:18:26.235161+0000 0x24c4     Info        0x12ea0              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity matchesCodeRequirement:]: SecStaticCodeCheckValidity() static code (0xc66ebcc00) from /usr/local/bin/helm-agent : anchor apple; status: -67050
+2026-12-28 10:18:26.235163+0000 0x24c4     Info        0x12ea0              154    0    tccd: [com.apple.TCC:access] For /usr/local/bin/helm-agent: matches platform requirements: No
+2026-12-28 10:18:26.235171+0000 0x24c4     Info        0x12ea0              154    0    tccd: [com.apple.TCC:access] -[TCCDPlatformMacOS promptingPolicyForIdentity:accessingService:withAttributionChain:]: promptPolicy = 0; isApplePlatformBinary = 0
+2026-12-28 10:18:26.235201+0000 0x24c4     Info        0x12ea0              154    0    tccd: [com.apple.TCC:access] Handling access request to kTCCServiceAccessibility, from Sub:{/usr/local/bin/helm-agent}Resp:{TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, ReqResult(Auth Right: Unknown (None), promptType: 1,DB Action:None, UpdateVerifierData)
+2026-12-28 10:18:26.235313+0000 0x2e2f     Info        0x12ea0              2450   0    HelmIO: (TCC) [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0x102c456c0> { count = 5, transaction: 0, voucher = 0x0, contents =
+2026-12-28 10:18:26.242347+0000 0x2e2f     Info        0x12ea2              2450   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2450.2, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:2450, auid:501, euid:0},
+2026-12-28 10:18:26.242659+0000 0x24c4     Info        0x12ea2              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:26.242679+0000 0x24c4     Error       0x12ea2              154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:18:26.242745+0000 0x24c4     Info        0x12ea2              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:26.242766+0000 0x24c4     Default     0x12ea2              154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=2450.2, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:18:26.243226+0000 0x24c4     Info        0x12ea2              154    0    tccd: [com.apple.TCC:access] IDENTITY_ATTRIBUTION: /usr/local/bin/helm-agent[2450]: from cache: = /usr/local/bin/helm-agent, type 1 (86/184)
+2026-12-28 10:18:26.243228+0000 0x24c4     Default     0x12ea2              154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2450.2, subject=/usr/local/bin/helm-agent,
+2026-12-28 10:18:26.243532+0000 0x24c4     Default     0x12ea2              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity staticCode]: static code for: identifier /usr/local/bin/helm-agent, type: 1: 0xc66ebc000 at /usr/local/bin/helm-agent
+2026-12-28 10:18:26.244372+0000 0x24c4     Info        0x12ea2              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity matchesCodeRequirement:]: SecStaticCodeCheckValidity() static code (0xc66ebc000) from /usr/local/bin/helm-agent : anchor apple; status: -67050
+2026-12-28 10:18:26.244374+0000 0x24c4     Info        0x12ea2              154    0    tccd: [com.apple.TCC:access] For /usr/local/bin/helm-agent: matches platform requirements: No
+2026-12-28 10:18:26.244379+0000 0x24c4     Info        0x12ea2              154    0    tccd: [com.apple.TCC:access] -[TCCDPlatformMacOS promptingPolicyForIdentity:accessingService:withAttributionChain:]: promptPolicy = 0; isApplePlatformBinary = 0
+2026-12-28 10:18:26.244401+0000 0x24c4     Info        0x12ea2              154    0    tccd: [com.apple.TCC:access] Handling access request to kTCCServiceAccessibility, from Sub:{/usr/local/bin/helm-agent}Resp:{TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, ReqResult(Auth Right: Unknown (None), promptType: 1,DB Action:None, UpdateVerifierData)
+2026-12-28 10:18:26.244531+0000 0x2e2f     Info        0x12ea2              2450   0    HelmIO: (TCC) [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0xb9104c000> { count = 5, transaction: 0, voucher = 0x0, contents =
+2026-12-28 10:18:26.246346+0000 0x2e2f     Info        0x12ea3              2450   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2450.3, function=TCCAccessRequest, service=kTCCServiceScreenCapture,
+2026-12-28 10:18:26.246898+0000 0x24c4     Info        0x12ea3              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:26.247038+0000 0x24c4     Info        0x12ea3              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:26.247081+0000 0x24c4     Default     0x12ea3              154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=2450.3, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, requesting={TCCDProcess: identifier=com.helm.io, pid=2450, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:18:26.250048+0000 0x24c4     Info        0x12ea3              154    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///usr/local/bin/helm-agent resolves to attributed bundle: (null)
+2026-12-28 10:18:26.250089+0000 0x24c4     Default     0x12ea3              154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2450.3, subject=/usr/local/bin/helm-agent,
+2026-12-28 10:18:26.250507+0000 0x24c4     Default     0x12ea3              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity staticCode]: static code for: identifier /usr/local/bin/helm-agent, type: 1: 0xc66ebc000 at /usr/local/bin/helm-agent
+2026-12-28 10:18:26.251273+0000 0x24c4     Info        0x12ea3              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity matchesCodeRequirement:]: SecStaticCodeCheckValidity() static code (0xc66ebc000) from /usr/local/bin/helm-agent : anchor apple; status: -67050
+2026-12-28 10:18:26.251275+0000 0x24c4     Info        0x12ea3              154    0    tccd: [com.apple.TCC:access] For /usr/local/bin/helm-agent: matches platform requirements: No
+2026-12-28 10:18:26.251281+0000 0x24c4     Info        0x12ea3              154    0    tccd: [com.apple.TCC:access] -[TCCDPlatformMacOS promptingPolicyForIdentity:accessingService:withAttributionChain:]: promptPolicy = 0; isApplePlatformBinary = 0
+2026-12-28 10:18:26.251304+0000 0x24c4     Info        0x12ea3              154    0    tccd: [com.apple.TCC:access] Handling access request to kTCCServiceScreenCapture, from Sub:{/usr/local/bin/helm-agent}Resp:{TCCDProcess: identifier=com.helm.agent, pid=2330, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, ReqResult(Auth Right: Unknown (None), promptType: 1,DB Action:None, UpdateVerifierData)
+2026-12-28 10:18:26.251414+0000 0x2e2f     Info        0x12ea3              2450   0    HelmIO: (TCC) [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0xb9104c100> { count = 6, transaction: 0, voucher = 0x0, contents =
++ rows
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,client_type,auth_value,auth_reason,length(csreq),hex(csreq) from access where client like '\''%elm%'\'' or service in ('\''kTCCServiceAccessibility'\'','\''kTCCServiceScreenCapture'\'')'
++ tee /tmp/rows
++ cut -c1-90
+kTCCServiceAccessibility|/bin/bash|1|2|0||
+kTCCServiceAccessibility|/opt/hca/hosted-compute-agent|1|2|4||
+kTCCServiceAccessibility|/opt/hca/start_hca.sh|1|2|0||
+kTCCServiceAccessibility|/usr/bin/osascript|1|2|0||
+kTCCServiceAccessibility|/usr/libexec/sshd-keygen-wrapper|1|2|4|60|FADE0C000000003C0000000
+kTCCServiceAccessibility|/usr/local/opt/runner/provisioner/provisioner|1|2|4||
+kTCCServiceAccessibility|/usr/local/opt/runner/runprovisioner.sh|1|2|0||
+kTCCServiceAccessibility|com.apple.Terminal|0|2|0|48|FADE0C0000000030000000010000000600000
+kTCCServiceAccessibility|com.apple.dt.Xcode-Helper|0|2|0||
+kTCCServiceScreenCapture|/bin/bash|1|2|0||
+kTCCServiceScreenCapture|/opt/hca/hosted-compute-agent|1|2|4||
+kTCCServiceScreenCapture|/usr/local/opt/runner/provisioner/provisioner|1|2|4||
++ grep -i helm /tmp/rows
++ IFS='|'
++ read s c t a r l h
++ allow
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'update access set auth_value=2 where client like '\''%elm%'\'''
++ sudo killall tccd
++ sleep 2
++ chk 'signed 1 allowed' 4
++ rm -f /tmp/res
+rm: /tmp/res: Permission denied
+++ date '+%Y-%m-%d %H:%M:%S'
++ T='2026-12-28 10:18:32'
++ touch /tmp/go
+++ seq 40
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ break
++ echo '== signed 1 allowed'
+== signed 1 allowed
++ cat /tmp/res
+CHK screen,ax = [67 0 0] <nil> uid 0
+<nil>
++ sleep 2
++ sudo log show --start '2026-12-28 10:18:32' --info --debug --predicate 'subsystem == "com.apple.TCC"'
++ grep -iE 'attribution|helm'
++ cut -c1-700
++ head -4
+2026-12-28 10:18:32.216023+0000 0x2805     Info        0x12d85              373    0    tccd: [com.apple.TCC:access] AttributionChain: requesting={TCCDProcess: identifier=com.apple.cloudd, pid=359, auid=501, euid=501, binary_path=/System/Library/PrivateFrameworks/CloudKitDaemon.framework/Support/cloudd},
+2026-12-28 10:18:32.218663+0000 0x2807     Info        0x12d86              154    0    tccd: [com.apple.TCC:access] AttributionChain: requesting={TCCDProcess: identifier=com.apple.cloudd, pid=359, auid=501, euid=501, binary_path=/System/Library/PrivateFrameworks/CloudKitDaemon.framework/Support/cloudd},
+2026-12-28 10:18:32.219037+0000 0x2807     Info        0x12d86              154    0    tccd: [com.apple.TCC:access] AttributionChain: requesting={TCCDProcess: identifier=com.apple.cloudd, pid=359, auid=501, euid=501, binary_path=/System/Library/PrivateFrameworks/CloudKitDaemon.framework/Support/cloudd},
+2026-12-28 10:18:32.515740+0000 0x2ee9     Info        0x13560              2490   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2490.1, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:2490, auid:501, euid:0},
++ sudo installer -pkg bin/2.pkg -target /
+installer: Package name is 2
+installer: Upgrading at base path /
+installer: The upgrade was successful.
++ sgn
++ sudo codesign --force --sign CA5F75AE11C30E8DDA456E8A581515C4AB108F62 --keychain /Users/runner/work/_temp/h.keychain --identifier com.helm.io '/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO'
+/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO: replacing existing signature
++ sudo codesign --force --sign CA5F75AE11C30E8DDA456E8A581515C4AB108F62 --keychain /Users/runner/work/_temp/h.keychain '/Library/Application Support/Helm/HelmMenu.app'
+/Library/Application Support/Helm/HelmMenu.app: replacing existing signature
++ sudo codesign --force --sign CA5F75AE11C30E8DDA456E8A581515C4AB108F62 --keychain /Users/runner/work/_temp/h.keychain --identifier com.helm.agent /usr/local/bin/helm-agent
+/usr/local/bin/helm-agent: replacing existing signature
++ sudo launchctl kickstart -k system/com.helm.agent
++ sleep 2
++ codesign -dr- '/Library/Application Support/Helm/HelmMenu.app' '/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO' /usr/local/bin/helm-agent
+Executable=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmMenu
+Executable=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO
+Executable=/usr/local/bin/helm-agent
+designated => identifier "com.helm.menu" and certificate leaf = H"ca5f75ae11c30e8dda456e8a581515c4ab108f62"
+designated => identifier "com.helm.io" and certificate leaf = H"ca5f75ae11c30e8dda456e8a581515c4ab108f62"
+designated => identifier "com.helm.agent" and certificate leaf = H"ca5f75ae11c30e8dda456e8a581515c4ab108f62"
++ chk 'signed 2 over 1' 20
++ rm -f /tmp/res
+rm: /tmp/res: Permission denied
+++ date '+%Y-%m-%d %H:%M:%S'
++ T='2026-12-28 10:18:44'
++ touch /tmp/go
+++ seq 40
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ break
++ echo '== signed 2 over 1'
+== signed 2 over 1
++ cat /tmp/res
+CHK screen,ax = [67 0 0] <nil> uid 0
+<nil>
++ sleep 2
++ sudo log show --start '2026-12-28 10:18:44' --info --debug --predicate 'subsystem == "com.apple.TCC"'
++ grep -iE 'attribution|helm'
++ cut -c1-700
++ head -20
+2026-12-28 10:18:44.562839+0000 0x3288     Info        0x14e50              2723   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2723.1, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:2723, auid:501, euid:0},
+2026-12-28 10:18:44.563864+0000 0x2807     Info        0x14e50              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2692, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:44.563918+0000 0x2807     Error       0x14e50              154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:18:44.564055+0000 0x2807     Info        0x14e50              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2692, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:44.564093+0000 0x2807     Default     0x14e50              154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=2723.1, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=2692, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:18:44.566686+0000 0x2807     Info        0x14e50              154    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///usr/local/bin/helm-agent resolves to attributed bundle: (null)
+2026-12-28 10:18:44.566797+0000 0x2807     Default     0x14e50              154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2723.1, subject=/usr/local/bin/helm-agent,
+2026-12-28 10:18:44.568424+0000 0x2807     Default     0x14e50              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity staticCode]: static code for: identifier /usr/local/bin/helm-agent, type: 1: 0xc66ebcc00 at /usr/local/bin/helm-agent
+2026-12-28 10:18:44.571380+0000 0x2807     Info        0x14e50              154    0    tccd: [com.apple.TCC:access] -[TCCDAccessIdentity matchesCodeRequirement:]: SecStaticCodeCheckValidity() static code (0xc66ebcc00) from /usr/local/bin/helm-agent : anchor apple; status: -67050
+2026-12-28 10:18:44.571384+0000 0x2807     Info        0x14e50              154    0    tccd: [com.apple.TCC:access] For /usr/local/bin/helm-agent: matches platform requirements: No
+2026-12-28 10:18:44.571394+0000 0x2807     Info        0x14e50              154    0    tccd: [com.apple.TCC:access] -[TCCDPlatformMacOS promptingPolicyForIdentity:accessingService:withAttributionChain:]: promptPolicy = 0; isApplePlatformBinary = 0
+2026-12-28 10:18:44.571434+0000 0x2807     Info        0x14e50              154    0    tccd: [com.apple.TCC:access] Handling access request to kTCCServiceAccessibility, from Sub:{/usr/local/bin/helm-agent}Resp:{TCCDProcess: identifier=com.helm.agent, pid=2692, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, ReqResult(Auth Right: Unknown (None), promptType: 1,DB Action:None, UpdateVerifierData)
+2026-12-28 10:18:44.571690+0000 0x3288     Info        0x14e50              2723   0    HelmIO: (TCC) [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0x104fe16c0> { count = 5, transaction: 0, voucher = 0x0, contents =
+2026-12-28 10:18:44.582473+0000 0x3288     Info        0x14e52              2723   0    HelmIO: (TCC) [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd.system: request: msgID=2723.2, function=TCCAccessRequest, service=kTCCServiceAccessibility, target_token={pid:2723, auid:501, euid:0},
+2026-12-28 10:18:44.583175+0000 0x328b     Info        0x14e52              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2692, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:44.583252+0000 0x328b     Error       0x14e52              154    0    tccd: [com.apple.TCC:access] TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO attempted to call TCCAccessRequest for kTCCServiceAccessibility without the recommended com.apple.private.tcc.manager.check-by-audit-token entitlement
+2026-12-28 10:18:44.583439+0000 0x328b     Info        0x14e52              154    0    tccd: [com.apple.TCC:access] AttributionChain: responsible={TCCDProcess: identifier=com.helm.agent, pid=2692, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO},
+2026-12-28 10:18:44.583499+0000 0x328b     Default     0x14e52              154    0    tccd: [com.apple.TCC:access] AUTHREQ_ATTRIBUTION: msgID=2723.2, attribution={responsible={TCCDProcess: identifier=com.helm.agent, pid=2692, auid=0, euid=0, responsible_path=/usr/local/bin/helm-agent, binary_path=/usr/local/bin/helm-agent}, accessing={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, requesting={TCCDProcess: identifier=com.helm.io, pid=2723, auid=501, euid=0, binary_path=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO}, },
+2026-12-28 10:18:44.584538+0000 0x328b     Info        0x14e52              154    0    tccd: [com.apple.TCC:access] IDENTITY_ATTRIBUTION: /usr/local/bin/helm-agent[2723]: from cache: = /usr/local/bin/helm-agent, type 1 (90/194)
+2026-12-28 10:18:44.584569+0000 0x328b     Default     0x14e52              154    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2723.2, subject=/usr/local/bin/helm-agent,
++ rows
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,client_type,auth_value,auth_reason,length(csreq),hex(csreq) from access where client like '\''%elm%'\'' or service in ('\''kTCCServiceAccessibility'\'','\''kTCCServiceScreenCapture'\'')'
++ tee /tmp/rows
++ cut -c1-90
+kTCCServiceAccessibility|/bin/bash|1|2|0||
+kTCCServiceAccessibility|/opt/hca/hosted-compute-agent|1|2|4||
+kTCCServiceAccessibility|/opt/hca/start_hca.sh|1|2|0||
+kTCCServiceAccessibility|/usr/bin/osascript|1|2|0||
+kTCCServiceAccessibility|/usr/libexec/sshd-keygen-wrapper|1|2|4|60|FADE0C000000003C0000000
+kTCCServiceAccessibility|/usr/local/opt/runner/provisioner/provisioner|1|2|4||
+kTCCServiceAccessibility|/usr/local/opt/runner/runprovisioner.sh|1|2|0||
+kTCCServiceAccessibility|com.apple.Terminal|0|2|0|48|FADE0C0000000030000000010000000600000
+kTCCServiceAccessibility|com.apple.dt.Xcode-Helper|0|2|0||
+kTCCServiceScreenCapture|/bin/bash|1|2|0||
+kTCCServiceScreenCapture|/opt/hca/hosted-compute-agent|1|2|4||
+kTCCServiceScreenCapture|/usr/local/opt/runner/provisioner/provisioner|1|2|4||
++ grep -i helm /tmp/rows
++ IFS='|'
++ read s c t a r l h
