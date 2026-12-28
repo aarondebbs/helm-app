@@ -5,7 +5,7 @@
 [![release](https://github.com/aarondebbs/helm-app/actions/workflows/release.yml/badge.svg)](https://github.com/aarondebbs/helm-app/actions/workflows/release.yml)
 
 Manage PCs from anywhere, on a cloud you own. One small background agent (Windows, Mac, Linux) plus a web console you host yourself on a
-Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://aarondebbs.github.io>
+Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://aarondebbs.github.io> ([watch the film](https://aarondebbs.github.io/#film))
 
 * **Agent:** a service that dials *out* to your server, so no inbound ports or firewall changes on the PCs. It only connects the PC;
   the console decides what the PC gets: management (**RMM**), **Antivirus**, **EDR**, or any mix.
