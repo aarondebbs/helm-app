@@ -92,6 +92,9 @@ func (a *Agent) cmdAgentUpdate(ctx context.Context, c *cmdCtx) (any, error) {
 		Auto bool `json:"auto"` // the server passes a tested version on; nobody pressed the button on purpose
 	}
 	_ = json.Unmarshal(c.args, &args)
+	if args.Auto && a.screenInUse() {
+		return map[string]string{"message": "a remote screen is open; the update comes later"}, nil // see updateLoop
+	}
 	msg, err := a.checkAndUpdate(ctx, !args.Auto)
 	if err != nil {
 		return nil, err
