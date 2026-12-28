@@ -208,7 +208,16 @@ func (u unixUSB) set(ctx context.Context, d usbDisk, state string) error {
 	if _, err := os.Stat(filepath.Join(iface, "driver")); err != nil {
 		return os.WriteFile("/sys/bus/usb/drivers_probe", []byte(filepath.Base(iface)), 0o200)
 	}
-	return u.readOnly(ctx, d.Dev, false)
+	if err := u.readOnly(ctx, d.Dev, false); err != nil {
+		return err
+	}
+	for _, m := range u.mountsOf(d.Dev) { // still open the way it was
+		if _, err := lrun(ctx, 20*time.Second, nil, "mount", "-o", "remount,rw", m.at); err != nil {
+			u.unmount(d.Dev) // it can be opened again, now for writing
+			break
+		}
+	}
+	return nil
 }
 
 func (unixUSB) readOnly(ctx context.Context, disk string, on bool) error {
