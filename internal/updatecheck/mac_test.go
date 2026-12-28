@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"helm/internal/agent"
 	"helm/internal/proto"
 )
 
@@ -141,7 +142,7 @@ func TestRealMacApp(t *testing.T) {
 	r.update()
 	r.wait("1.2.0", 4*time.Minute, "")
 	for end := time.Now().Add(3 * time.Minute); ; time.Sleep(time.Second) {
-		if b, _ := os.ReadFile("/Library/Application Support/Helm/app-update.json"); len(b) > 0 {
+		if b, _ := os.ReadFile(filepath.Join(agent.DefaultDataDir(), "app-update.json")); len(b) > 0 {
 			t.Logf("noted: %s", b)
 			break
 		}

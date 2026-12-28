@@ -5,3 +5,4 @@ sudo --preserve-env=HELM_MAC_IDENTITY,HELM_MAC_KEYCHAIN env "PATH=$PATH" HELM_RE
 # 2
 # 3
 # 4
+# 5

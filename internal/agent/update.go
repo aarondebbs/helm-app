@@ -63,6 +63,8 @@ func verParts(v string) [3]int {
 	return out
 }
 
+var errUpdating = errors.New("another update operation is running")
+
 func (a *Agent) updateLoop(ctx context.Context) {
 	if len(a.cfg.UpdatePubKey) == 0 {
 		return
@@ -74,7 +76,16 @@ func (a *Agent) updateLoop(ctx context.Context) {
 	}
 	for {
 		a.waitForScreen(ctx) // an update restarts the agent, which would end a remote screen
-		if msg, err := a.checkAndUpdate(ctx, false); err != nil {
+		msg, err := a.checkAndUpdate(ctx, false)
+		if errors.Is(err, errUpdating) { // the app on a Mac is just being replaced
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Minute):
+			}
+			continue
+		}
+		if err != nil {
 			a.log.Printf("update check: %v", err)
 		} else if msg != "" {
 			a.log.Printf("update: %s", msg)
@@ -125,7 +136,7 @@ func (a *Agent) checkAndUpdate(ctx context.Context, byHand bool) (string, error)
 		return "", errors.New("not connected")
 	}
 	if !a.updMu.TryLock() {
-		return "", errors.New("another update operation is running")
+		return "", errUpdating
 	}
 	defer a.updMu.Unlock()
 
