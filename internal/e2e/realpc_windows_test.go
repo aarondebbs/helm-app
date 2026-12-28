@@ -10,7 +10,7 @@ import (
 )
 
 // Everything for real, on a Windows machine that may be treated roughly: this agent as SYSTEM, its capture helper, the server
-// and the viewer. The helper is killed, the cable is pulled, and the person switches user; the session goes on each time.
+// and the viewer. The helper is killed, the cable is pulled, and the person's session leaves the screen; the session goes on each time.
 func TestRealScreenGoesOn(t *testing.T) {
 	if os.Getenv("HELM_REAL_PC") == "" {
 		t.Skip("HELM_REAL_PC is not set")
@@ -44,9 +44,13 @@ func TestRealScreenGoesOn(t *testing.T) {
 	time.AfterFunc(4*time.Second, cable.plug)
 	again("the cable was pulled", 10*time.Second)
 
-	// The person switches user: their Windows session leaves the screen, and the sign-in screen of a new one takes its place.
-	// (Signing out would end a test machine.)
+	// The person's Windows session leaves the screen for a moment. The test machines sign in again at once, and signing out ends
+	// them, so another session on the screen is tested with the stand-in PC (TestScreenFollowsTheWindowsSession).
 	out, err = exec.Command("powershell", "-NoProfile", "-Command", `Add-Type -Name W -Namespace X -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint WTSGetActiveConsoleSessionId(); [DllImport("wtsapi32.dll")] public static extern bool WTSDisconnectSession(System.IntPtr s, uint id, bool wait);'; $id=[X.W]::WTSGetActiveConsoleSessionId(); $id; [X.W]::WTSDisconnectSession([System.IntPtr]::Zero,$id,$true); Start-Sleep 2; [X.W]::WTSGetActiveConsoleSessionId(); query session`).CombinedOutput()
 	t.Logf("switched %s %v", out, err)
-	again("another Windows session came to the screen", 30*time.Second)
+	time.Sleep(12 * time.Second)
+	v.stillOpen(t)
+	seen := v.frames.Load()
+	v.Refresh()
+	until(t, "a picture after that", 30*time.Second, func() bool { return v.frames.Load() > seen })
 }

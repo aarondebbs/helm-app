@@ -372,3 +372,20 @@ func TestRestartedAgentAsksAgain(t *testing.T) {
 	_, _ = e.do("POST", "/api/devices/"+id+"/connect-now", map[string]any{})
 	until(t, "a picture again", 10*time.Second, func() bool { return v.backs.Load() == 1 })
 }
+
+// Someone signs out or switches user: another Windows session comes to the screen, and the picture follows it.
+func TestScreenFollowsTheWindowsSession(t *testing.T) {
+	t.Setenv("HELM_FAKE_CONSOLE", "1")
+	e := newEnv(t)
+	e.login()
+	id := e.enrolled(t)
+	v := e.watch(t, id, e.ts.URL)
+	until(t, "a picture", 5*time.Second, func() bool { return v.screens.Load() == 1 })
+	t.Setenv("HELM_FAKE_CONSOLE", "2")
+	until(t, "a picture of the new session", 15*time.Second, func() bool { return v.backs.Load() == 1 })
+	time.Sleep(8 * time.Second)
+	if v.breaks.Load() != 1 {
+		t.Fatalf("%d breaks", v.breaks.Load())
+	}
+	v.stillOpen(t)
+}
