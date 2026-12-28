@@ -141,6 +141,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] The camera button takes a picture of the screen without the chat window in it; it can be looked at and removed before sending.
 - [ ] A file can be attached with the paper clip, dropped on the window and pasted. It opens from the Inbox.
 - [ ] A file or picture sent from the console asks for a code. A file arrives as a card, and is saved in Downloads. Opening a saved program shows the usual Windows warning.
+- [ ] While you write in the console, the window on the PC says who is typing, under the last message and at the top.
 - [ ] After a restart of the PC the conversation is still there.
 - [ ] The first visit to the Inbox makes the chat key. A second browser or a phone asks for it and then shows the same chat, pictures included.
 - [ ] The safety code at the top of the window matches the one behind *End-to-end encrypted* in the console.

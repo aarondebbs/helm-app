@@ -37,6 +37,7 @@ window.helm, .helm .log, .helm .log viewport { background: %(bg)s; }
 .helm .bubble.admin { border-bottom-left-radius: 4px; }
 .helm .bubble.user { background: %(mine)s; border-color: %(mine)s; border-bottom-right-radius: 4px; }
 .helm .bubble label selection { background: %(accent)s; color: %(ink)s; }
+.helm .typing { color: %(accent)s; font-size: .88em; }
 .helm .tag { background: alpha(%(accent)s, .24); border-radius: 9px; padding: 8px; font-size: .85em; min-width: 26px; }
 .helm .fname { font-weight: 600; }
 .helm button.flat { background: none; border: none; box-shadow: none; padding: 2px; color: %(muted)s; border-radius: 9px; }
@@ -331,7 +332,8 @@ class Window(Gtk.ApplicationWindow):
         self.title.set_text(name)
         self.paint(d.get("accent") or "")
         ok = d["online"] and d["enabled"]
-        self.online(ok, "Chat is turned off for this computer" if not d["enabled"] else "Support is typing…" if ok and d.get("typing") else "Connected" if ok else "Not connected right now")
+        typing = (d.get("typer") or "Support") + " is typing…" if ok and d.get("typing") else ""
+        self.online(ok, "Chat is turned off for this computer" if not d["enabled"] else typing if typing else "Connected" if ok else "Not connected right now")
         for w in (self.clip, self.camera):
             w.set_visible(d.get("maxFile", 0) > 0)
         if not self.asked_logo:
@@ -350,7 +352,7 @@ class Window(Gtk.ApplicationWindow):
         if self.admin is not None and admin > self.admin and not self.is_active():
             self.set_urgency_hint(True)
         self.admin = admin
-        sig = json.dumps(msgs) + d.get("note", "") + str(datetime.date.today())
+        sig = json.dumps(msgs) + d.get("note", "") + typing + str(datetime.date.today())
         if sig == self.sig:
             return
         self.sig = sig
@@ -381,6 +383,10 @@ class Window(Gtk.ApplicationWindow):
             nxt = msgs[i + 1] if i + 1 < len(msgs) else None
             last = not nxt or nxt["from"] != m["from"] or (self.at(nxt) - at).total_seconds() > 300 or self.at(nxt).date() != day
             self.log.pack_start(self.bubble(m, at, last), False, False, 0)
+        if typing:
+            l = self.label(typing, "typing")
+            l.set_margin_start(4), l.set_margin_bottom(8)
+            self.log.pack_start(l, False, False, 0)
         self.log.show_all()
         if first:
             self.bottom = True

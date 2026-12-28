@@ -16,6 +16,7 @@ import (
 type chatState struct {
 	Messages []chatLine `json:"messages"`
 	Typing   bool       `json:"typing"` // support is writing
+	Typer    string     `json:"typer"`  // the name of who is
 	Online   bool       `json:"online"`
 	Enabled  bool       `json:"enabled"`
 	Org      string     `json:"org"`
@@ -63,6 +64,17 @@ func chatFetch(s TrayStatus, peek bool) (chatState, error) {
 		return st, errors.New("the Helm agent refused the request")
 	}
 	return st, json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&st)
+}
+
+// typing says who is writing, or "" when nobody is.
+func (s chatState) typing() string {
+	switch {
+	case !s.Typing || !s.Online || !s.Enabled:
+		return ""
+	case s.Typer != "":
+		return s.Typer + " is typing…"
+	}
+	return "Support is typing…"
 }
 
 // chatTellTyping lets support see that somebody here is writing.

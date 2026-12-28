@@ -270,12 +270,24 @@ func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request, sess *ses
 	writeJSON(w, 200, map[string]any{"messages": msgs, "online": a != nil, "typing": a != nil && chatIsTyping(id), "maxFile": int64(chatMaxFile), "pcKey": pcKey, "supportKey": supKey})
 }
 
+// chatName is how somebody at the console appears to the person at a PC: the full name from My account, else the user
+// name, unless that is only the usual "admin".
+func (s *Server) chatName(user string) string {
+	if a := s.st.account(user); a != nil && a.FullName != "" {
+		return a.FullName
+	}
+	if strings.EqualFold(user, "admin") {
+		return ""
+	}
+	return user
+}
+
 func chatIsTyping(id string) bool {
 	t, ok := chatTyping.Load(id)
 	return ok && time.Since(t.(time.Time)) < proto.ChatTypingFor
 }
 
-// handleChatTyping tells the PC that support is writing. It carries nothing of the text, and nothing is stored.
+// handleChatTyping tells the PC who of support is writing. It carries nothing of the text, and nothing is stored.
 func (s *Server) handleChatTyping(w http.ResponseWriter, r *http.Request, sess *session) {
 	id := r.PathValue("id")
 	if dev, ok := s.st.device(id); !ok || !dev.Approved {
@@ -283,7 +295,7 @@ func (s *Server) handleChatTyping(w http.ResponseWriter, r *http.Request, sess *
 		return
 	}
 	if a := s.hub.online(id); a != nil {
-		_ = a.send(proto.Frame{T: proto.TTyping})
+		_ = a.send(proto.Frame{T: proto.TTyping, Msg: s.chatName(sess.User)})
 	}
 	writeJSON(w, 200, map[string]any{})
 }

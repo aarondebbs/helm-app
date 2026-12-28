@@ -40,6 +40,7 @@ struct ChatMessage: Decodable, Equatable {
 struct ChatState: Decodable {
     var messages: [ChatMessage]
     var typing: Bool?
+    var typer: String?
     var online: Bool
     var enabled: Bool
     var org: String?
@@ -335,7 +336,7 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private var theme = ChatTheme(dark: true, accent: "")
     private var accent = ""
     private var state: ChatState?
-    private var shown: (messages: [ChatMessage], day: String, note: String)?
+    private var shown: (messages: [ChatMessage], day: String, note: String, typing: String)?
     private var pictures: [String: NSImage] = [:]
     private var fetching: Set<String> = []
     private var files: [Outgoing] = []
@@ -608,7 +609,7 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         let org = state?.org ?? ""
         name.stringValue = org.isEmpty ? "Chat with support" : org + " support"
         window.title = name.stringValue
-        status.stringValue = problem ?? (state == nil ? "Connecting…" : state?.enabled == false ? "Chat is turned off for this Mac" : canSend ? (state?.typing == true ? "Support is typing…" : "Connected") : "Not connected right now")
+        status.stringValue = problem ?? (state == nil ? "Connecting…" : state?.enabled == false ? "Chat is turned off for this Mac" : canSend ? (typing.isEmpty ? "Connected" : typing) : "Not connected right now")
         dot.fill = state == nil && problem == nil ? theme.muted : canSend ? theme.ok : theme.bad
         let f = (state?.maxFile ?? 0) == 0
         clip.isHidden = f
@@ -619,16 +620,23 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         window.invalidateCursorRects(for: send)
     }
 
+    /// Who is writing, or nothing.
+    private var typing: String {
+        guard canSend, state?.typing == true else { return "" }
+        let who = state?.typer ?? ""
+        return (who.isEmpty ? "Support" : who) + " is typing…"
+    }
+
     private func draw() {
         guard let msgs = state?.messages else { return }
         let f = DateFormatter()
         f.dateStyle = .short
         let today = f.string(from: Date())
-        let note = state?.note ?? ""
-        if let s = shown, s.messages == msgs, s.day == today, s.note == note { return }
+        let note = state?.note ?? "", typing = self.typing
+        if let s = shown, s.messages == msgs, s.day == today, s.note == note, s.typing == typing { return }
         // Someone who scrolled up to read stays there, unless they have just written something themselves.
         let end = shown == nil || atEnd || (msgs.last?.mine == true && msgs.last != shown?.messages.last)
-        shown = (msgs, today, note)
+        shown = (msgs, today, note, typing)
         empty.isHidden = !msgs.isEmpty
         log.subviews.forEach { $0.removeFromSuperview() }
         var above = log.topAnchor, gap: CGFloat = 12, day = "", made: [NSLayoutConstraint] = []
@@ -681,7 +689,15 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
                 gap = 14
             }
         }
-        made.append(log.bottomAnchor.constraint(equalTo: above, constant: msgs.isEmpty ? 0 : 10))
+        if !typing.isEmpty {
+            let l = small(typing)
+            l.textColor = theme.accent
+            l.lineBreakMode = .byTruncatingTail
+            l.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            place(l, .leading)
+            made.append(l.trailingAnchor.constraint(lessThanOrEqualTo: log.trailingAnchor, constant: -14))
+        }
+        made.append(log.bottomAnchor.constraint(equalTo: above, constant: msgs.isEmpty && typing.isEmpty ? 0 : 10))
         NSLayoutConstraint.activate(made)
         if end { toEnd() }
     }

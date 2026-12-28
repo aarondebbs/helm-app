@@ -420,6 +420,14 @@ func TestChatTyping(t *testing.T) {
 		}
 		return
 	}
+	typer := func() string {
+		var v struct{ Typer string }
+		if r, err := http.Get(local + "/m"); err == nil {
+			_ = json.NewDecoder(r.Body).Decode(&v)
+			r.Body.Close()
+		}
+		return v.Typer
+	}
 	until := func(what string, want bool, got func() struct{ Typing bool }) {
 		t.Helper()
 		for i := 0; i < 50; i++ {
@@ -439,6 +447,19 @@ func TestChatTyping(t *testing.T) {
 		t.Fatal(st)
 	}
 	until("PC", true, pc)
+	if n := typer(); n != "" { // the usual user name "admin" says nothing
+		t.Fatalf("name: %q", n)
+	}
+	if st, b := e.do("PUT", "/api/account/profile", map[string]string{"fullName": "Anna Vella"}); st != 200 {
+		t.Fatalf("%d %s", st, b)
+	}
+	e.do("POST", id+"/chat/typing", nil)
+	for i := 0; i < 50 && typer() == ""; i++ {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if n := typer(); n != "Anna Vella" {
+		t.Fatalf("name: %q", n)
+	}
 	if st := c.send("Hi"); st != 200 {
 		t.Fatal(st)
 	}
@@ -446,7 +467,8 @@ func TestChatTyping(t *testing.T) {
 }
 
 // Not a test. HELM_PREVIEW_CHAT=<seconds> starts a console and one PC with a conversation. The console's address and cookie
-// are in /tmp/preview.txt, with the PC's ID and the chat key; the chat window finds the agent through HELM_PUBLIC_DIR. HELM_PREVIEW_PIC is a picture to send.
+// are in /tmp/preview.txt, with the PC's ID and the chat key; the chat window finds the agent through HELM_PUBLIC_DIR. HELM_PREVIEW_PIC is a picture to send, and
+// HELM_PREVIEW_TYPING=1 keeps support typing.
 func TestPreviewChat(t *testing.T) {
 	secs, pub := os.Getenv("HELM_PREVIEW_CHAT"), os.Getenv("HELM_PUBLIC_DIR")
 	if secs == "" || pub == "" {
@@ -489,5 +511,10 @@ func TestPreviewChat(t *testing.T) {
 	say("pc", "That worked, thank you!")
 	_ = os.WriteFile("/tmp/preview.txt", []byte(e.ts.URL+"\n"+e.cookie+"\n"+dev.ID+"\n"+c.code+"\n"), 0o600)
 	d, _ := time.ParseDuration(secs + "s")
-	time.Sleep(d)
+	start := time.Now()
+	e.do("PUT", "/api/account/profile", map[string]string{"fullName": "Anna Vella"})
+	for end := time.Now().Add(d); os.Getenv("HELM_PREVIEW_TYPING") != "" && time.Now().Before(end); time.Sleep(3 * time.Second) {
+		e.do("POST", id+"/chat/typing", nil)
+	}
+	time.Sleep(time.Until(start.Add(d)))
 }

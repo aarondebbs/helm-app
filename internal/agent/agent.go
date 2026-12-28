@@ -74,6 +74,7 @@ type Agent struct {
 	chatMu      sync.Mutex
 	chat        []chatLine
 	chatTyping  time.Time // when support was last writing (guarded by chatMu)
+	chatTyper   string    // and who that is; empty when the portal does not say
 	chatTold    time.Time // when the portal was last told that the person here is writing (guarded by chatMu)
 	chatKeys    chatKeys  // guarded by chatMu, as is chatOwn
 	chatOwn     *ecdh.PrivateKey
@@ -379,7 +380,7 @@ func (a *Agent) session(ctx context.Context) error {
 			a.chatIncoming(f.ID, p)
 		case proto.TTyping:
 			a.chatMu.Lock()
-			a.chatTyping = time.Now()
+			a.chatTyping, a.chatTyper = time.Now(), strings.Join(strings.Fields(cleanText(f.Msg, 60)), " ")
 			a.chatMu.Unlock()
 		case proto.TApproved:
 			a.log.Printf("approved by administrator")

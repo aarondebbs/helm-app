@@ -204,7 +204,9 @@ versions, and PCs whose agent is older than 2.1.0, get the simpler line-by-line 
 Open **Inbox** (or a PC's **Chat** tab) and write to a PC. A chat window opens at the PC, and the person replies from there;
 the reply comes back to your Inbox, and you get a Telegram or e-mail alert if you have those on (rule *New chat message*).
 The alert says who wrote, never what was written.
-While one side writes, the other side sees that they are typing; the text itself is only passed on when it is sent. This needs agent 2.1.7.
+While one side writes, the other side sees that they are typing; the text itself is only passed on when it is sent.
+The person at the PC reads your name, such as *Anna is typing*, under the last message and at the top of the window. It is the full name from **My account**, or your user name
+when that is empty; a user called `admin` without a full name shows as *Support*. This needs agent 2.1.13.
 Your messages show *delivered* and then *seen* once the person has the chat in front of them, and the person sees when you
 have read theirs. Chat follows the *Request support* setting of the install profile.
 

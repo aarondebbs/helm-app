@@ -299,6 +299,7 @@ type measureFunc func(s string, font, width int) (w, h int)
 type chatItem struct {
 	day    string
 	note   string // about the encryption, on top
+	typing string // who is writing, at the end
 	msg    chatLine
 	bubble image.Rectangle
 	text   image.Rectangle
@@ -349,8 +350,8 @@ func showsPicture(m chatLine) bool {
 	return m.File != nil && (m.File.Image == "png" || m.File.Image == "jpeg" || m.File.Image == "gif") && m.File.W > 0 && m.File.H > 0
 }
 
-// arrange lays the messages out for a window of the given width, under a note, and returns the total height.
-func arrange(note string, msgs []chatLine, width int, s float64, now time.Time, measure measureFunc) ([]chatItem, int) {
+// arrange lays the messages out for a window of the given width, between a note and who is typing, and returns the total height.
+func arrange(note, typing string, msgs []chatLine, width int, s float64, now time.Time, measure measureFunc) ([]chatItem, int) {
 	px := func(v float64) int { return int(math.Round(v * s)) }
 	side, y := px(16), px(14)
 	maxW := min((width-2*side)*82/100, px(520))
@@ -413,6 +414,11 @@ func arrange(note string, msgs []chatLine, width int, s float64, now time.Time, 
 			y += mh + px(14)
 		}
 		out = append(out, it)
+	}
+	if typing != "" {
+		_, h := measure(typing, cfSmall, width)
+		out = append(out, chatItem{typing: typing, metaR: image.Rect(side+px(4), y, width-side-px(4), y+h)})
+		y += h + px(12)
 	}
 	return out, y
 }

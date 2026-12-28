@@ -1,6 +1,9 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.13', date: '2026-12-28', title: 'Your name while you type', better: [
+    'The chat window on the PC now says who is typing, with your name, under the last message and at the top. It is the full name from My account.',
+  ] },
   { v: '2.1.12', date: '2026-12-28', title: 'Agents that start without the server', new: [
     'Agents remember your name, colours, logo and support text, so a PC that starts while your server is off looks the same as always and says that the server does not answer.',
   ], better: [

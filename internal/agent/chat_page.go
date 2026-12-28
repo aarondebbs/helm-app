@@ -19,6 +19,7 @@ header b{font-weight:600;font-size:15px}#logo{height:24px;max-width:96px;object-
 .m.user{align-self:flex-end;background:var(--me);border-bottom-right-radius:4px}
 .t{display:block;margin-top:2px;font-size:11px;color:var(--mute)}
 #note{align-self:center;text-align:center;white-space:pre-line;font-size:12px;line-height:1.5;color:var(--mute);max-width:30em}
+#who{font-size:12px;color:var(--accent);padding:0 4px}
 #empty{margin:auto;text-align:center;color:var(--mute);max-width:24em}
 form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:var(--panel)}
 textarea{flex:1;resize:none;height:42px;max-height:110px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
@@ -44,16 +45,16 @@ function file(m){var f=m.file;if(!f)return '';var u=base+'/file/'+f.id,n=esc(f.n
   return f.image?'<a href="'+u+'" target="_blank" rel="noopener"><img alt="'+n+'" src="'+u+'"></a>':'<a class="f" href="'+u+'?save=1" download="'+n+'">'+n+'<small>'+(f.size>1048575?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB')+' · Save</small></a>'}
 function hm(iso){var d=new Date(iso);return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
 function draw(d){
-  document.getElementById('dot').className=d.online?'on':'';
-  document.getElementById('state').textContent=d.enabled===false?'Chat is turned off':d.online?(d.typing?'Support is typing…':'Connected'):'Not connected';
+  var who=d.online&&d.typing?(d.typer||'Support')+' is typing…':'';document.getElementById('dot').className=d.online?'on':'';
+  document.getElementById('state').textContent=d.enabled===false?'Chat is turned off':d.online?(who||'Connected'):'Not connected';
   if(d.logo){var lg=document.getElementById('logo');if(lg.hidden){lg.src=base+'/logo';lg.hidden=false}}
   if(/^#[0-9a-fA-F]{6}$/.test(d.accent||'')){var a=d.accent,r=parseInt(a.substr(1,2),16),g=parseInt(a.substr(3,2),16),b=parseInt(a.substr(5,2),16),st=document.documentElement.style;st.setProperty('--accent',a);st.setProperty('--accent-ink',(0.299*r+0.587*g+0.114*b)>150?'#10181a':'#ffffff')}
   if(d.org)document.getElementById('title').textContent=d.org+' support';
   t.disabled=s.disabled=!d.online||d.enabled===false;max=d.maxFile||0;c.hidden=!max;c.disabled=t.disabled;
-  var sig=JSON.stringify([d.messages,d.note]),top=d.note?'<div id="note">'+esc(d.note)+'</div>':'';if(sig===last)return;last=sig;
+  var sig=JSON.stringify([d.messages,d.note,who]),top=d.note?'<div id="note">'+esc(d.note)+'</div>':'';if(sig===last)return;last=sig;
   var near=log.scrollHeight-log.scrollTop-log.clientHeight<80;
   if(!d.messages.length){log.innerHTML=top+'<div id="empty">Write to the person who looks after this PC. They will see your message in Helm.</div>';return}
-  log.innerHTML=top+d.messages.map(function(m){return '<div class="m '+m.from+'">'+file(m)+esc(m.text)+'<span class="t">'+(m.from==='admin'?'Support · ':'')+hm(m.at)+(m.from!=='user'?'':m.read?' · Seen':m.wait?' · Waiting':'')+'</span></div>'}).join('');
+  log.innerHTML=top+d.messages.map(function(m){return '<div class="m '+m.from+'">'+file(m)+esc(m.text)+'<span class="t">'+(m.from==='admin'?'Support · ':'')+hm(m.at)+(m.from!=='user'?'':m.read?' · Seen':m.wait?' · Waiting':'')+'</span></div>'}).join('')+(who?'<div id="who">'+esc(who)+'</div>':'');
   if(near||!log.dataset.seen){pin=true;log.scrollTop=log.scrollHeight;log.dataset.seen=1}
 }
 function send(f){if(!f||!max)return;err.textContent='';if(f.size>max){err.textContent='The file is too large (at most '+(max>>20)+' MB)';return}

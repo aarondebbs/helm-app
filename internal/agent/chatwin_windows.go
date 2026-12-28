@@ -460,7 +460,7 @@ func chatLayout() {
 	pMoveWindow.Call(c.input, uintptr(left), uintptr(c.compose.Min.Y+(boxH-eh)/2), uintptr(max(10, right-left-c.px(8))), uintptr(eh+c.px(1)), 1)
 
 	hdc, _, _ := pGetDC.Call(c.wnd)
-	c.items, c.total = arrange(c.shown.Note, c.shown.Messages, w, c.scale, time.Now(), func(s string, f, width int) (int, int) { return c.measure(hdc, s, f, width) })
+	c.items, c.total = arrange(c.shown.Note, c.shown.typing(), c.shown.Messages, w, c.scale, time.Now(), func(s string, f, width int) (int, int) { return c.measure(hdc, s, f, width) })
 	pReleaseDC.Call(c.wnd, hdc)
 	if c.stick {
 		c.scroll = c.total
@@ -600,7 +600,7 @@ func chatApply() {
 	if !c.have || st.Org != c.shown.Org {
 		pSetWindowText.Call(c.wnd, uintptr(unsafe.Pointer(wstr(chatTitle(st.Org)))))
 	}
-	sig := fmt.Sprint(st.Online, st.Enabled, st.Typing, st.Org, st.Accent, st.MaxFile, st.Note, time.Now().YearDay())
+	sig := fmt.Sprint(st.Online, st.Enabled, st.typing(), st.Org, st.Accent, st.MaxFile, st.Note, time.Now().YearDay())
 	admin := 0
 	for _, m := range st.Messages {
 		sig += m.ID
@@ -1120,6 +1120,8 @@ func (c *chatWin) draw(g *chatPainter, w, h int) {
 			switch {
 			case it.note != "":
 				g.text(it.note, r, cfSmall, t.muted, 0x10|tCenter)
+			case it.typing != "":
+				g.text(it.typing, r, cfSmall, t.accent, tLine)
 			case it.day != "":
 				g.text(it.day, r, cfSmall, t.muted, tLine|tCenter)
 			case it.mine:
@@ -1129,7 +1131,7 @@ func (c *chatWin) draw(g *chatPainter, w, h int) {
 			}
 		}
 		b := mv(it.bubble)
-		if it.day != "" || it.note != "" || b.Max.Y <= c.body.Min.Y || b.Min.Y >= c.body.Max.Y {
+		if it.day != "" || it.note != "" || it.typing != "" || b.Max.Y <= c.body.Min.Y || b.Min.Y >= c.body.Max.Y {
 			continue
 		}
 		rad, tail := float64(c.px(14)), float64(c.px(4))
@@ -1200,8 +1202,8 @@ func (c *chatWin) draw(g *chatPainter, w, h int) {
 		state = "Chat is turned off for this PC"
 	case c.have && !c.shown.Online:
 		dot, state = t.bad, "Not connected right now"
-	case c.have && c.shown.Typing:
-		dot, state = t.ok, "Support is typing…"
+	case c.have && c.shown.typing() != "":
+		dot, state = t.ok, c.shown.typing()
 	case c.have:
 		dot, state = t.ok, "Connected"
 	}

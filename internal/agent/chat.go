@@ -215,7 +215,7 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 			msgs[i].Key = nil
 		}
 		note := a.chatNote()
-		typing := time.Since(a.chatTyping) < proto.ChatTypingFor
+		typing, typer := time.Since(a.chatTyping) < proto.ChatTypingFor, a.chatTyper
 		a.chatMu.Unlock()
 		a.stMu.Lock()
 		unread, online := a.tray.ChatUnread, a.tray.State == "connected"
@@ -233,7 +233,7 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 			a.sendFrame(proto.Frame{T: proto.TChat, ID: proto.ChatSeen}) // lets the console show "seen"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"messages": msgs, "typing": typing && online, "online": online, "enabled": sup, "org": title, "accent": accent, "logo": hasLogo, "maxFile": maxFile, "note": note})
+		_ = json.NewEncoder(w).Encode(map[string]any{"messages": msgs, "typing": typing && online, "typer": typer, "online": online, "enabled": sup, "org": title, "accent": accent, "logo": hasLogo, "maxFile": maxFile, "note": note})
 	}, false))
 	mux.HandleFunc("POST /chat/{tok}/typing", guard(func(w http.ResponseWriter, r *http.Request) {
 		a.stMu.Lock()

@@ -29,11 +29,15 @@ func TestChatArrange(t *testing.T) {
 	for _, width := range []int{340, 440, 1200} {
 		for _, s := range []float64{1, 1.5, 2} {
 			w := int(float64(width) * s)
-			items, total := arrange("End-to-end encrypted.\nSafety code", msgs, w, s, now, measure)
+			items, total := arrange("End-to-end encrypted.\nSafety code", "Aaron is typing…", msgs, w, s, now, measure)
 			if n := items[0]; n.note == "" || n.metaR.Dx() >= w || n.metaR.Max.Y > items[1].metaR.Min.Y {
 				t.Fatalf("note: %+v", n)
 			}
-			items = items[1:]
+			who := items[len(items)-1]
+			if who.typing == "" || who.metaR.Max.Y > total || who.metaR.Min.Y < items[len(items)-2].metaR.Max.Y {
+				t.Fatalf("typing: %+v", who)
+			}
+			items = items[1 : len(items)-1]
 			if len(items) != 6 || items[0].day != "Yesterday" || items[2].day != "Today" {
 				t.Fatalf("days: %+v", items)
 			}

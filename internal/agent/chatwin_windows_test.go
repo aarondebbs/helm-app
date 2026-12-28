@@ -121,7 +121,21 @@ func TestChatWindow(t *testing.T) {
 	if !cw.canSend() || len(cw.items) < 8 {
 		t.Fatalf("the conversation is not there: %d items, %+v", len(cw.items), cw.shown)
 	}
+	a.chatMu.Lock()
+	a.chatTyping, a.chatTyper = time.Now().Add(time.Hour), "Anna Vella"
+	a.chatMu.Unlock()
+	pump(2500 * time.Millisecond)
+	if last := cw.items[len(cw.items)-1]; last.typing != "Anna Vella is typing…" {
+		t.Errorf("the window does not say who is typing: %+v", last)
+	}
 	shotOf(t, "chat-1")
+	a.chatMu.Lock()
+	a.chatTyping = time.Time{}
+	a.chatMu.Unlock()
+	pump(2500 * time.Millisecond)
+	if last := cw.items[len(cw.items)-1]; last.typing != "" {
+		t.Error("still typing")
+	}
 	cw.scrollBy(-cw.total) // the note about the encryption is on top
 	pump(200 * time.Millisecond)
 	shotOf(t, "chat-top")
