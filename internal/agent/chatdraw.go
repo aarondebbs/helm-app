@@ -298,6 +298,7 @@ type measureFunc func(s string, font, width int) (w, h int)
 // conversation, in pixels.
 type chatItem struct {
 	day    string
+	note   string // about the encryption, on top
 	msg    chatLine
 	bubble image.Rectangle
 	text   image.Rectangle
@@ -327,6 +328,8 @@ func chatMeta(m chatLine) string {
 		return "Support · " + s
 	case m.Read:
 		return s + " · Seen"
+	case m.Wait:
+		return s + " · Waiting"
 	}
 	return s + " · Sent"
 }
@@ -346,12 +349,17 @@ func showsPicture(m chatLine) bool {
 	return m.File != nil && (m.File.Image == "png" || m.File.Image == "jpeg" || m.File.Image == "gif") && m.File.W > 0 && m.File.H > 0
 }
 
-// arrange lays the messages out for a window of the given width and returns the total height.
-func arrange(msgs []chatLine, width int, s float64, now time.Time, measure measureFunc) ([]chatItem, int) {
+// arrange lays the messages out for a window of the given width, under a note, and returns the total height.
+func arrange(note string, msgs []chatLine, width int, s float64, now time.Time, measure measureFunc) ([]chatItem, int) {
 	px := func(v float64) int { return int(math.Round(v * s)) }
 	side, y := px(16), px(14)
 	maxW := min((width-2*side)*82/100, px(520))
 	var out []chatItem
+	if note != "" {
+		_, h := measure(note, cfSmall, width-4*side)
+		out = append(out, chatItem{note: note, metaR: image.Rect(2*side, y, width-2*side, y+h)})
+		y += h + px(12)
+	}
 	day := ""
 	for i, m := range msgs {
 		if d := chatDay(m.At, now); d != day {

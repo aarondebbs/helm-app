@@ -1255,6 +1255,8 @@ async function viewActivity() {
         case 'file_upload': return T('', 'Uploaded a file to', dev, 'pc', 'download');
         case 'wake': return T('', 'Sent a wake-up signal to', dev, 'pc', 'zap');
         case 'chat_file_sent': return T('', 'Sent a file in the chat to', dev, 'pc', 'chat');
+        case 'chat_key_made': return T('', 'Turned on end-to-end encryption for the chats', '', 'pc', 'chat', 'ok');
+        case 'chat_key_replaced': return T('', 'Made a new chat key', '', 'pc', 'chat', 'warn');
         case 'chat_sent': return T('', 'Sent a chat message to', dev, 'pc', 'chat');
         case 'support_requested': return T('', 'Asked for support from', dev, 'pc', 'chat', 'warn');
         case 'scan_run': case 'scan_started': return T('', 'Started a security scan on', dev || 'all PCs', 'sec', 'shield');

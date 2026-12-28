@@ -891,10 +891,16 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 				s.supportRequest(dev.ID, f.Msg, ip)
 			}
 		case proto.TChat:
-			if a.approved.Load() && f.ID == proto.ChatSeen {
+			if !a.approved.Load() {
+				break
+			}
+			switch f.ID {
+			case proto.ChatSeen:
 				s.chatSeen(dev.ID)
-			} else if a.approved.Load() {
-				s.chatFromUser(dev.ID, dev.Name, f.Msg)
+			case proto.ChatWaiting:
+				s.chatWaiting(dev)
+			default:
+				s.chatFromUser(dev, f)
 			}
 		case proto.TTyping:
 			if a.approved.Load() {

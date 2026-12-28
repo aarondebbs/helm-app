@@ -350,7 +350,7 @@ class Window(Gtk.ApplicationWindow):
         if self.admin is not None and admin > self.admin and not self.is_active():
             self.set_urgency_hint(True)
         self.admin = admin
-        sig = json.dumps(msgs) + str(datetime.date.today())
+        sig = json.dumps(msgs) + d.get("note", "") + str(datetime.date.today())
         if sig == self.sig:
             return
         self.sig = sig
@@ -364,6 +364,11 @@ class Window(Gtk.ApplicationWindow):
             s.set_line_wrap(True), s.set_justify(Gtk.Justification.CENTER), s.set_max_width_chars(36), s.set_xalign(.5)
             e.pack_start(t, False, False, 0), e.pack_start(s, False, False, 0)
             self.log.pack_start(e, True, True, 0)
+        if d.get("note"):
+            l = self.label(d["note"], "day")
+            l.set_line_wrap(True), l.set_justify(Gtk.Justification.CENTER), l.set_max_width_chars(44), l.set_xalign(.5), l.set_selectable(True), l.set_can_focus(False)
+            l.set_margin_top(8), l.set_margin_bottom(8)
+            self.log.pack_start(l, False, False, 0)
         day = None
         for i, m in enumerate(msgs):
             at = self.at(m)
@@ -402,7 +407,7 @@ class Window(Gtk.ApplicationWindow):
         row.pack_start(b, False, False, 0)
         if last:
             t = at.strftime("%H:%M")
-            l = self.label(t + (" · Seen" if m.get("read") else " · Sent") if mine else "Support · " + t, "meta")
+            l = self.label(t + (" · Seen" if m.get("read") else " · Waiting" if m.get("wait") else " · Sent") if mine else "Support · " + t, "meta")
             l.set_xalign(1 if mine else 0), l.set_margin_bottom(10)
             row.pack_start(l, False, False, 0)
         return row

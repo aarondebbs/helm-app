@@ -1,6 +1,27 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.10', date: '2026-12-28', title: 'Updates that cannot lock you out', new: [
+    'Try new versions on a test PC first: choose a PC of your own under Settings > Updates. A new agent goes there first, and the other PCs wait until you press Release, or follow by themselves after 1 hour, 24 hours or 3 days without problems.',
+    'You get an alert when a version runs well on the test PC, and when one was stopped because it did not.',
+    'Windows PCs go back to the previous agent by themselves when a new one does not start, cannot reach your server or is removed by an antivirus program. Mac and Linux PCs could already do this. It works for every update after this one.',
+  ], better: [
+    'An alert names the PC when an update was taken back there, with the reason.',
+    'PCs never get an agent version that your server has just taken back itself.',
+    'A laptop that sleeps during an update no longer counts that time as a failed connection.',
+  ], fixed: [
+    'The server stopped with an error at every restart, before the changes of the last seconds were saved.',
+  ] },
+  { v: '2.1.9', date: '2026-12-28', title: 'Chats only you can read', new: [
+    'Support chats are end-to-end encrypted, with their pictures and files. They are locked in your browser and opened only on the PC, and the other way round. Your server and its backups cannot read them.',
+    'One chat key opens the chats in your browsers. Make it the first time you open the Inbox and save it well: every other browser or phone asks for it once, and nobody can restore it.',
+    'A safety code on both sides shows that nobody sits in between. Click End-to-end encrypted under a chat to see it.',
+  ], better: [
+    'Telegram, e-mail and phone alerts for a chat message say who wrote, not what was written.',
+    'Pictures in a chat open in front of the conversation, with a button to save them.',
+    'Pictures sent from the console now ask for a fresh code like other files, because the server can no longer see what a file is.',
+    'Update your PCs before you write to them: older agents cannot read encrypted messages.',
+  ] },
   { v: '2.1.8', date: '2026-12-28', title: 'Remote screens that stay connected', new: [
     'A remote screen reconnects by itself when the connection breaks, in Helm Viewer and in the browser. The picture is back within seconds, and the person at the PC is not asked again.',
     'It also continues when the PC loses its connection, restarts, or when someone signs out or switches user there. Helm waits up to 5 minutes for the PC.',

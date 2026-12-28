@@ -200,6 +200,7 @@ versions, and PCs whose agent is older than 2.1.0, get the simpler line-by-line 
 
 Open **Inbox** (or a PC's **Chat** tab) and write to a PC. A chat window opens at the PC, and the person replies from there;
 the reply comes back to your Inbox, and you get a Telegram or e-mail alert if you have those on (rule *New chat message*).
+The alert says who wrote, never what was written.
 While one side writes, the other side sees that they are typing; the text itself is only passed on when it is sent. This needs agent 2.1.7.
 Your messages show *delivered* and then *seen* once the person has the chat in front of them, and the person sees when you
 have read theirs. Chat follows the *Request support* setting of the install profile.
@@ -217,8 +218,8 @@ Nothing opens when nobody is signed in at a screen.
 
 **Pictures and files** go both ways. Use the paper clip, drop files on the conversation, or paste a picture. The person at the PC
 also has a camera button that takes a picture of the screen; it waits above the text field, where they can look at it, and is
-only sent when they press Send. On a Mac, macOS asks once for permission to record the screen. Sending anything other than a
-picture from the console asks for a fresh authenticator code. A file that arrives is saved in Downloads when the person asks for it and is
+only sent when they press Send. On a Mac, macOS asks once for permission to record the screen. Sending a
+file or picture from the console asks for a fresh authenticator code. A file that arrives is saved in Downloads when the person asks for it and is
 never opened by itself.
 
 | Limit | |
@@ -228,9 +229,35 @@ never opened by itself.
 | All files on the server | 2 GB, then the oldest are removed |
 | Messages and files | kept for 30 days |
 
-The files are stored on your Helm server, in `chatfiles` in its data folder. They are not part of the backups. The PC keeps its own copy
+The encrypted files are stored on your Helm server, in `chatfiles` in its data folder. They are not part of the backups. The PC keeps its own copy
 of the conversation for 30 days too, so the chat is still there after a restart or without a connection. Whoever uses that PC
 can read it. Deleting a PC in the console deletes its messages and files on the server.
+
+### End-to-end encryption
+
+Messages, pictures and files are encrypted in your browser and opened only on the PC, and the other way round. The server stores
+and forwards them without being able to read them; that holds for its backups too. It still sees which PC a message belongs to, when it
+was sent, how large it is and whether it was read.
+
+**Set it up once.** Open **Inbox** (or **Settings > Support chat**) and choose *Make the chat key*. Helm shows a key of 32 letters and
+digits one time. Save it in your password manager and confirm it with its last four characters. From then on all chats are encrypted; there
+is nothing to switch on per PC. Until the key exists, a message written at a PC waits there, and you get an alert that somebody wants to chat.
+
+**Every other browser or phone** asks for the chat key once. *Settings > Support chat > Lock chats in this browser* takes it away again, for
+example on a borrowed computer. Browsers only encrypt on an `https` address (or `localhost`), so open the console there.
+
+**A lost chat key** cannot be restored. *I no longer have it* (or *Make a new key*) makes another one. Earlier messages then stay readable
+only in browsers that already had the old key, and on the PC itself. The chat window on each PC says that support has a new key.
+
+**The safety code** shows that nobody sits in between. Click *End-to-end encrypted* under a chat and compare the 30 digits with those at the top of the chat
+window on the PC, for example over the phone. If a PC gets another key, the console asks you before it sends anything there. That is
+normal after Helm was installed again on that PC.
+
+**Agents need 2.1.9.** You can still read what an older agent sends, marked *not encrypted*, but you can write to that PC only after
+its update. Messages from before the encryption keep that mark and go away after 30 days like all others.
+
+What the encryption does not cover: whoever uses the PC can read the chat on it, and the console page itself comes from your server, so
+the server and its updates must stay in your hands.
 
 ## Updates on each operating system
 

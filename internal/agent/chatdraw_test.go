@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"crypto/ecdh"
+	"crypto/rand"
 	"image"
 	"os"
 	"path/filepath"
@@ -27,13 +29,17 @@ func TestChatArrange(t *testing.T) {
 	for _, width := range []int{340, 440, 1200} {
 		for _, s := range []float64{1, 1.5, 2} {
 			w := int(float64(width) * s)
-			items, total := arrange(msgs, w, s, now, measure)
+			items, total := arrange("End-to-end encrypted.\nSafety code", msgs, w, s, now, measure)
+			if n := items[0]; n.note == "" || n.metaR.Dx() >= w || n.metaR.Max.Y > items[1].metaR.Min.Y {
+				t.Fatalf("note: %+v", n)
+			}
+			items = items[1:]
 			if len(items) != 6 || items[0].day != "Yesterday" || items[2].day != "Today" {
 				t.Fatalf("days: %+v", items)
 			}
 			y := 0
 			for _, it := range items {
-				if it.day != "" {
+				if it.day != "" || it.note != "" {
 					continue
 				}
 				if it.bubble.Min.Y < y || it.bubble.Min.X < 0 || it.bubble.Max.X > w || it.bubble.Max.Y > total {
@@ -89,11 +95,20 @@ func TestChatHistory(t *testing.T) {
 	_ = os.MkdirAll(a.chatDir(), 0o700)
 	_ = os.WriteFile(filepath.Join(a.chatDir(), id), []byte("x"), 0o600)
 	a.chatAppend(chatLine{ID: "old", From: "admin", Text: "too old", At: time.Now().Add(-31 * 24 * time.Hour), File: &proto.ChatFile{ID: id, Name: "x"}})
-	a.chatIncoming("m1", "hello", nil)
-	a.chatIncoming("m1", "hello", nil) // delivered twice
+	support, _ := ecdh.P256().GenerateKey(rand.Reader)
+	a.chatSetSupport(support.PublicKey().Bytes())
+	push := func(b proto.ChatBody) (p proto.ChatPush) {
+		p.Seal, _ = proto.SealChat(proto.SealToPC, support, a.chatPublicKey(), b)
+		return
+	}
+	hello := push(proto.ChatBody{ID: "m1", Text: "hello"})
+	a.chatIncoming("s1", hello)
+	a.chatIncoming("s1", hello) // delivered twice
 	a.chatAppend(chatLine{ID: "u1", From: "user", Text: "hi", At: time.Now()})
-	a.chatIncoming(proto.ChatSeen, "", nil)
-	a.chatIncoming("bad", "", &proto.ChatFile{ID: "../../x", Name: "x"})
+	a.chatMarkRead()
+	bad := push(proto.ChatBody{ID: "bad", File: &proto.ChatBodyFile{Name: "x", Size: 1, Key: make([]byte, 32)}})
+	bad.File = "../../x"
+	a.chatIncoming("s2", bad)
 
 	b := start("https://one")
 	if !b.chatHas("m1") || b.chatHas("bad") {

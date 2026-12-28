@@ -32,6 +32,7 @@ struct ChatMessage: Decodable, Equatable {
     var text: String
     var at: String
     var read: Bool?
+    var wait: Bool?
     var file: ChatFile?
     var mine: Bool { from == "user" }
 }
@@ -44,6 +45,7 @@ struct ChatState: Decodable {
     var org: String?
     var accent: String?
     var maxFile: Int64?
+    var note: String?
 }
 
 struct ChatError: LocalizedError {
@@ -333,7 +335,7 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private var theme = ChatTheme(dark: true, accent: "")
     private var accent = ""
     private var state: ChatState?
-    private var shown: (messages: [ChatMessage], day: String)?
+    private var shown: (messages: [ChatMessage], day: String, note: String)?
     private var pictures: [String: NSImage] = [:]
     private var fetching: Set<String> = []
     private var files: [Outgoing] = []
@@ -622,10 +624,11 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         let f = DateFormatter()
         f.dateStyle = .short
         let today = f.string(from: Date())
-        if let s = shown, s.messages == msgs, s.day == today { return }
+        let note = state?.note ?? ""
+        if let s = shown, s.messages == msgs, s.day == today, s.note == note { return }
         // Someone who scrolled up to read stays there, unless they have just written something themselves.
         let end = shown == nil || atEnd || (msgs.last?.mine == true && msgs.last != shown?.messages.last)
-        shown = (msgs, today)
+        shown = (msgs, today, note)
         empty.isHidden = !msgs.isEmpty
         log.subviews.forEach { $0.removeFromSuperview() }
         var above = log.topAnchor, gap: CGFloat = 12, day = "", made: [NSLayoutConstraint] = []
@@ -649,6 +652,16 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         let clock = DateFormatter()
         clock.timeStyle = .short
         clock.dateStyle = .none
+        if !note.isEmpty { // about the encryption
+            let l = NSTextField(wrappingLabelWithString: note)
+            l.font = .systemFont(ofSize: 11)
+            l.textColor = theme.muted
+            l.alignment = .center
+            l.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            place(l, .centerX)
+            made.append(l.widthAnchor.constraint(equalTo: log.widthAnchor, constant: -48))
+            gap = 14
+        }
         for (i, m) in msgs.enumerated() {
             let at = chatDate(m.at), d = f.string(from: at)
             if d != day {
@@ -664,7 +677,7 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
             gap = 4
             if next == nil || next?.from != m.from || nextAt.timeIntervalSince(at) > 300 || f.string(from: nextAt) != d {
                 let t = clock.string(from: at)
-                place(small(m.mine ? t + (m.read == true ? " · Seen" : " · Sent") : "Support · " + t), m.mine ? .trailing : .leading)
+                place(small(m.mine ? t + (m.read == true ? " · Seen" : m.wait == true ? " · Waiting" : " · Sent") : "Support · " + t), m.mine ? .trailing : .leading)
                 gap = 14
             }
         }

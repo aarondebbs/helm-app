@@ -655,7 +655,7 @@ func CleanupOldBinary() {
 	if err != nil {
 		return
 	}
-	_ = os.Remove(exe + ".old") // from versions before 2.1.8
+	_ = os.Remove(exe + ".old") // from versions before 2.1.10
 	old, _ := filepath.Glob(exe + ".old-*")
 	for _, f := range old {
 		_ = os.Remove(f)

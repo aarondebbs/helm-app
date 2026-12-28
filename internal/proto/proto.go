@@ -19,7 +19,7 @@ const (
 	TRevoked  = "revoked"  // server -> agent
 	TConfig   = "config"   // server -> agent: deploy profile (Data is a Config)
 	TSupport  = "support"  // agent -> server: the person at the PC asked for help (Msg)
-	TChat     = "chat"     // both ways: a chat message (Msg); server -> agent carries the message ID in ID
+	TChat     = "chat"     // both ways: a sealed chat message (Data is a ChatPush to the PC, a ChatSeal from it); server -> agent carries the message ID in ID
 	TTyping   = "typing"   // both ways: somebody is writing a chat message; repeated every few seconds while they do
 	TOpenFail = "openfail" // agent -> server: refused a TOpen (SID, Err)
 	TOpenWait = "openwait" // agent -> server: the person at the PC is being asked (SID); Msg "now" when a TOpenNow may skip that
@@ -96,6 +96,7 @@ type Hello struct {
 	Model       string   `json:"model,omitempty"`
 	Control     bool     `json:"control,omitempty"`   // the agent can block USB drives and programs
 	ChatFiles   bool     `json:"chatFiles,omitempty"` // the chat on this PC can show and send files
+	ChatKey     []byte   `json:"chatKey,omitempty"`   // public key that chat messages for this PC are sealed with (see chatseal.go)
 
 	Undone  *UndoneUpdate `json:"undone,omitempty"`  // the last agent update was taken back on this PC
 	Started int64         `json:"started,omitempty"` // when the agent's process started (Unix time)
@@ -219,10 +220,10 @@ type Config struct {
 	Accent       string `json:"accent,omitempty"`      // brand colour as #rrggbb, used in the chat window
 	Logo         string `json:"logo,omitempty"`        // PNG, base64; only on the wire, the agent keeps it in memory
 	ChatFileMax  int64  `json:"chatFileMax,omitempty"` // largest file the chat takes, in bytes; 0 when the server takes none
+	ChatKey      []byte `json:"chatKey,omitempty"`     // public key of support, for sealing chat messages; empty until support has made one
 }
 
-// ChatFile is a picture or file sent with a chat message. In a TChat frame it is the Data; its content is fetched over
-// HTTP from /api/agent/chat/file/<ID>.
+// ChatFile is a picture or file of a chat message, as the windows show it.
 type ChatFile struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
