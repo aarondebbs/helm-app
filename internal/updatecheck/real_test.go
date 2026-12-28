@@ -284,7 +284,8 @@ func TestRealUpdate(t *testing.T) {
 				t.Fatal("1.5.0 did not start\n" + r.logs())
 			}
 		}
-		if err := os.Rename(r.exe, filepath.Join(r.dir, "quarantine.exe")); err != nil {
+		// not in the test's own folder: the tray icon may still run from it when that is removed
+		if err := os.Rename(r.exe, filepath.Join(os.TempDir(), "quarantine.exe")); err != nil {
 			t.Fatal(err)
 		}
 		run(t, "taskkill", "/F", "/FI", "SERVICES eq "+agent.ServiceName)
