@@ -31,12 +31,7 @@ var (
 	procCMDeviceID    = cfgmgr32.NewProc("CM_Get_Device_IDW")
 	procCMDisable     = cfgmgr32.NewProc("CM_Disable_DevNode")
 	procCMEnable      = cfgmgr32.NewProc("CM_Enable_DevNode")
-	versionDLL        = syscall.NewLazyDLL("version.dll")
-	procVerSize       = versionDLL.NewProc("GetFileVersionInfoSizeW")
-	procVerInfo       = versionDLL.NewProc("GetFileVersionInfoW")
-	procVerQuery      = versionDLL.NewProc("VerQueryValueW")
 	procProcSession   = kernel32.NewProc("ProcessIdToSessionId")
-	procFullImageName = kernel32.NewProc("QueryFullProcessImageNameW")
 	guidDiskInterface = syscall.GUID{Data1: 0x53f56307, Data2: 0xb6bf, Data3: 0x11d0, Data4: [8]byte{0x94, 0xf2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b}}
 )
 
@@ -433,7 +428,7 @@ func processPath(pid uint32) string {
 	defer syscall.CloseHandle(h)
 	buf := make([]uint16, 1024)
 	n := uint32(len(buf))
-	if r, _, _ := procFullImageName.Call(uintptr(h), 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n))); r == 0 {
+	if r, _, _ := procImageName.Call(uintptr(h), 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n))); r == 0 {
 		return ""
 	}
 	return syscall.UTF16ToString(buf[:n])
@@ -445,19 +440,19 @@ func fileNames(path string) []string {
 	if err != nil {
 		return nil
 	}
-	size, _, _ := procVerSize.Call(uintptr(unsafe.Pointer(p)), 0)
+	size, _, _ := procVersionSize.Call(uintptr(unsafe.Pointer(p)), 0)
 	if size == 0 || size > 1<<20 {
 		return nil
 	}
 	buf := make([]byte, size)
-	if r, _, _ := procVerInfo.Call(uintptr(unsafe.Pointer(p)), 0, size, uintptr(unsafe.Pointer(&buf[0]))); r == 0 {
+	if r, _, _ := procVersionInfo.Call(uintptr(unsafe.Pointer(p)), 0, size, uintptr(unsafe.Pointer(&buf[0]))); r == 0 {
 		return nil
 	}
 	query := func(what string) []byte {
 		q, _ := syscall.UTF16PtrFromString(what)
 		var at unsafe.Pointer
 		var n uint32
-		if r, _, _ := procVerQuery.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&at)), uintptr(unsafe.Pointer(&n))); r == 0 || at == nil || n == 0 {
+		if r, _, _ := procVersionValue.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&at)), uintptr(unsafe.Pointer(&n))); r == 0 || at == nil || n == 0 {
 			return nil
 		}
 		off := uintptr(at) - uintptr(unsafe.Pointer(&buf[0]))

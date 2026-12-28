@@ -15,9 +15,9 @@
 <meta property="og:image" content="https://aarondebbs.github.io/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=36eea20cd7">
+<link rel="stylesheet" href="style.css?v=1f0887d91d">
 <script>document.documentElement.classList.add("js")</script>
-<script src="festive.js?v=36eea20cd7"></script>
+<script src="festive.js?v=1f0887d91d"></script>
 </head>
 <body class="p-whats-new">
 <a class="skip" href="#main">Skip to content</a>
@@ -30,8 +30,8 @@
   </div>
 </header>
 <main id="main">
-<section class="pagehead"><div class="wrap"><h1>What's new</h1><p class="lead">The latest release is 2.1.1. Each one is also on <a href="https://github.com/aarondebbs/helm-app/releases">GitHub</a>.</p></div></section>
-<div class="wrap releases"><article class="release latest" id="v2.1.1"><h2><span class="ver">2.1.1</span> Fixes in one click, screens without waiting</h2><p class="reldate">27 December 2026</p><h4>New</h4><ul><li>Apply recommended fixes: one button on a PC’s Findings page updates vulnerable programs, installs missing updates and corrects risky settings. Afterwards Helm scans the PC again, so “Done” means the finding is gone.</li><li>The same button on the Security page does it for several PCs at once, and every finding Helm can fix has its own button.</li><li>More can be fixed: password length and lockout, Windows Update turned off, PowerShell 2.0, LSA protection, automatic sign-in, ASLR on Linux, and open ports, which Helm can block and unblock in Windows Firewall.</li><li>A Python that no longer gets updates can be replaced with the current one, and a program without updates can be removed. Both wait for your tick.</li><li>Connect now: when nobody answers the question on the PC, an administrator can start the remote screen without waiting. It asks for your code if you have not entered it in the last few minutes, the PC shows that you are connected, and the activity log keeps it. PCs set to always ask are left out.</li><li>A PC that nobody has touched for 5 minutes no longer asks: the remote screen starts straight away.</li><li>Helm Viewer looks like the console, with its own bar for Ctrl+Alt+Del, clipboard, displays and full screen.</li></ul><h4>Improved</h4><ul><li>All vulnerabilities of one program are one row, because one update fixes them. Open the row to see each of them.</li><li>What can only be done at the PC, such as BitLocker, is marked “By hand”.</li><li>Remote screen opens in Helm Viewer on Windows computers. The page follows what happens there, and one click uses the browser instead. Your choice is remembered.</li><li>Helm Viewer keeps showing the state of the connection while nothing moves on the screen.</li></ul><h4>Fixed</h4><ul><li>Ctrl+Alt+Del now works on locked PCs and servers without changing a Windows setting first. If a policy forbids it, Helm tells you.</li><li>If the direct route opens but carries nothing, for example through some VPNs, the remote screen goes back to the way through the server within seconds.</li><li>The display of a locked PC no longer switches off during a remote session.</li><li>Open in Helm Viewer said “Application not found” after a portable copy had been deleted. Installing Helm Viewer repairs the link.</li><li>AnyDesk was reported with every vulnerability it ever had, whatever version was installed, because Helm misread its version number.</li><li>Vulnerabilities that only concern another operating system are no longer reported. The vulnerability data is downloaded again once after this update.</li><li>Windows Server 2025 was reported as out of support, with the end date of Windows 11 24H2.</li><li>An update that failed on the PC was sometimes shown as successful. Now you see the reason.</li><li>Updating a program could pick another one with a similar name.</li><li>The Linux fix for automatic security updates now also turns them on when they were installed but switched off.</li></ul></article><p class="olderlink">Looking for an earlier version? <a href="archive.html">Browse the archive of all 10 releases</a>.</p></div>
+<section class="pagehead"><div class="wrap"><h1>What's new</h1><p class="lead">The latest release is 2.1.4. Each one is also on <a href="https://github.com/aarondebbs/helm-app/releases">GitHub</a>.</p></div></section>
+<div class="wrap releases"><article class="release latest" id="v2.1.4"><h2><span class="ver">2.1.4</span> Encrypted drives, keys at hand</h2><p class="reldate">28 December 2026</p><h4>New</h4><ul><li>Disk encryption: turn BitLocker or FileVault on from a PC’s Findings page, or for a whole plan. Helm stores the recovery key.</li><li>Locked out? Show key gives you the recovery key, even while the PC is offline. It asks for a fresh code or passkey, and every viewing is logged.</li><li>Windows PCs that are already encrypted send their recovery key by themselves, and a key that was looked at is replaced afterwards.</li><li>Security has a Disk encryption page with every PC, its state and whether its key is stored.</li><li>See which app is in use: a status bar at the bottom of a PC’s pane names the active app on Windows PCs and Macs, or says that the PC is at its sign-in or lock screen. Window titles never leave the PC, nothing is stored, and the activity log keeps who looked.</li></ul><h4>Improved</h4><ul><li>Backups contain the recovery keys, so a restored server can still help a locked-out PC. Keep downloaded backups safe.</li></ul></article><p class="olderlink">Looking for an earlier version? <a href="archive.html">Browse the archive of all 13 releases</a>.</p></div>
 
 </main>
 <footer class="foot">
@@ -41,7 +41,7 @@
     <span class="links"><a href="https://github.com/aarondebbs/helm-app">Source</a><a href="https://github.com/aarondebbs/helm-app/releases">Releases</a><a href="docs.html">Docs</a><a href="whats-new.html">What's new</a></span></div>
   </div>
 </footer>
-<script src="site.js?v=36eea20cd7"></script>
-<script src="scroll.js?v=36eea20cd7" defer></script>
+<script src="site.js?v=1f0887d91d"></script>
+<script src="scroll.js?v=1f0887d91d" defer></script>
 </body>
 </html>

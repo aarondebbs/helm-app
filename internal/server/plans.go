@@ -55,6 +55,7 @@ type PlanFixes struct {
 // PlanPC is how the PC itself is configured.
 type PlanPC struct {
 	FastStartupOff bool   `json:"fastStartupOff"` // Windows: lets Wake-on-LAN wake the PC from a full shutdown
+	Encrypt        bool   `json:"encrypt"`        // turn BitLocker or FileVault on; never on a server
 	HideTray       bool   `json:"hideTray"`
 	NoSupportBtn   bool   `json:"noSupportBtn"`
 	SupportText    string `json:"supportText"`
@@ -761,7 +762,7 @@ func (s *Server) autoFix() {
 			_, err := s.callCmd(d.ID, "fix.apply", args, "auto-fix")
 			detail := d.Name + ": " + f.Title
 			if err != nil {
-				detail += " could not be fixed: " + err.Error()
+				detail += " could not be fixed: " + plainError(err.Error())
 			}
 			s.audit.add(AuditEntry{IP: "server", Action: "auto_fix", Device: d.ID, Detail: detail})
 			if applied++; applied >= 3 {

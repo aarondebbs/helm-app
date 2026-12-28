@@ -69,6 +69,8 @@ type Agent struct {
 
 	chatMu      sync.Mutex
 	chat        []chatLine
+	chatRead    bool // the stored conversation has been loaded
+	chatGetMu   sync.Mutex
 	chatLast    time.Time // last message sent from this PC, for rate limiting
 	supportMu   sync.Mutex
 	supportLast time.Time // last support request from the status window, for rate limiting
@@ -80,11 +82,14 @@ type Agent struct {
 	self *selfEngine // self management: what the plan lets the agent do on its own
 
 	control *controlEngine // USB and app control: what the plan does not let the PC open
+	diskMu  sync.Mutex     // one change of disk encryption or recovery keys at a time
+	escrows sync.Map       // report id -> chan string: the server's answer to a report that holds keys
 
 	cmdSem   chan struct{}
 	updMu    sync.Mutex // serialises Windows Update / winget / self-update operations
 	screenMu sync.Mutex // one screen session at a time
 
+	focus   focusWatch
 	opening sync.Map // sid -> *opening: screen sessions that have not started yet
 }
 
@@ -347,7 +352,11 @@ func (a *Agent) session(ctx context.Context) error {
 				a.setControl(pol)
 			}
 		case proto.TChat:
-			a.chatIncoming(f.ID, f.Msg)
+			var file *proto.ChatFile
+			if len(f.Data) > 0 && json.Unmarshal(f.Data, &file) != nil {
+				file = nil
+			}
+			a.chatIncoming(f.ID, f.Msg, file)
 		case proto.TApproved:
 			a.log.Printf("approved by administrator")
 			a.setState("connected")
@@ -358,6 +367,8 @@ func (a *Agent) session(ctx context.Context) error {
 			a.runCommand(ctx, f)
 		case proto.TOpen:
 			go a.handleOpen(ctx, f)
+		case proto.TDisk:
+			a.diskFrame(ctx, f)
 		case proto.TOpenNow, proto.TOpenStop:
 			if o, ok := a.opening.Load(f.SID); ok {
 				o.(*opening).tell(f.T)
@@ -407,6 +418,7 @@ func (a *Agent) collectHello() proto.Hello {
 	h := proto.Hello{Version: a.cfg.Version, Hostname: host, OS: helloOS(), OSVersion: osv, Edition: ed,
 		Arch: runtime.GOARCH, User: user, MACs: macs, IPs: ips, ConsentMode: a.cfg.ConsentMode, CanRDP: canHostRDP(ed), Control: true, Chassis: detectChassis(ed)}
 	h.Vendor, h.Model = detectMake()
+	h.ChatFiles = true
 	return h
 }
 

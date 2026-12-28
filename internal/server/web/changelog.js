@@ -1,6 +1,37 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.4', date: '2026-12-28', title: 'Encrypted drives, keys at hand', new: [
+    'Disk encryption: turn BitLocker or FileVault on from a PC\u2019s Findings page, or for a whole plan. Helm stores the recovery key.',
+    'Locked out? Show key gives you the recovery key, even while the PC is offline. It asks for a fresh code or passkey, and every viewing is logged.',
+    'Windows PCs that are already encrypted send their recovery key by themselves, and a key that was looked at is replaced afterwards.',
+    'Security has a Disk encryption page with every PC, its state and whether its key is stored.',
+    'See which app is in use: a status bar at the bottom of a PC\u2019s pane names the active app on Windows PCs and Macs, or says that the PC is at its sign-in or lock screen. Window titles never leave the PC, nothing is stored, and the activity log keeps who looked.',
+  ], better: [
+    'Backups contain the recovery keys, so a restored server can still help a locked-out PC. Keep downloaded backups safe.',
+  ] },
+  { v: '2.1.3', date: '2026-12-28', title: 'Reliable scans, a fairer score', new: [], better: [
+    'Vulnerabilities that have no update no longer lower the security score. They stay in the list, marked \u201cno update available\u201d, and count again as soon as an update appears.',
+    'Each scan checks which programs have a newer version, so Helm offers Update only when there is one.',
+    'When a check fails, Helm says which one and why in plain words. The full error report is under Technical details.',
+  ], fixed: [
+    'Security scans of some Windows PCs failed with \u201cThe string is missing the terminator\u201d. Scripts that started at the same moment overwrote each other on the PC, so a check could also run with the text of another one. This is repaired for every script Helm runs on Windows.',
+  ] },
+  { v: '2.1.2', date: '2026-12-27', title: 'Support chat as an app', new: [
+    'The chat at the PC is now a window of its own on Windows, Mac and Linux instead of a web page. It has your brand colour and follows the light or dark setting of the computer.',
+    'Pictures and files go both ways: use the paper clip, drop them on the conversation or paste them. Files can be up to 25 MB and are stored on your Helm server for 30 days.',
+    'The person at the PC can send a picture of the screen with one click. They see it first, and it is only sent when they press Send.',
+    'The conversation stays on the PC for 30 days, also after a restart or without a connection.',
+    'Linux desktops have \u201cChat with support\u201d among their programs.',
+  ], better: [
+    'People at a PC see when you have read their message.',
+    '\u201cSeen\u201d now means that the chat was in front of the person, not only open somewhere in the background.',
+    'The Inbox stays at the newest message while pictures load.',
+    'Macs: open the new Helm package once on each Mac to get the chat window. Until then the chat keeps opening in the browser.',
+  ], fixed: [
+    'On Linux, the agent now keeps the status it shares with the desktop in a folder that only the system can write to.',
+    'Deleting a PC now also deletes its conversation.',
+  ] },
   { v: '2.1.1', date: '2026-12-27', title: 'Fixes in one click, screens without waiting', new: [
     'Apply recommended fixes: one button on a PC\u2019s Findings page updates vulnerable programs, installs missing updates and corrects risky settings. Afterwards Helm scans the PC again, so \u201cDone\u201d means the finding is gone.',
     'The same button on the Security page does it for several PCs at once, and every finding Helm can fix has its own button.',

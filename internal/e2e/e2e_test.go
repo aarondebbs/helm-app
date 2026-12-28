@@ -30,6 +30,9 @@ import (
 	"helm/internal/ws"
 )
 
+// testVersion is what the server says it is. The preview shows the version being released instead.
+var testVersion = "2.1.3"
+
 const adminPW = "Correct-Horse-9-Battery"
 
 type env struct {
@@ -49,7 +52,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	dir := t.TempDir()
 	dataDir := filepath.Join(dir, "srv")
-	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: "2.1.0"})
+	srv, err := server.New(server.Config{DataDir: dataDir, Dev: true, Version: testVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +109,7 @@ func (e *env) login() {
 
 func (e *env) startAgent(t *testing.T, token string) (context.CancelFunc, string) {
 	t.Helper()
-	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: "2.1.0",
+	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: testVersion,
 		AllowInsecure: true, ConsentMode: e.consent, UpdatePubKey: e.pub},
 		log.New(io.Discard, "", 0))
 	if err != nil {

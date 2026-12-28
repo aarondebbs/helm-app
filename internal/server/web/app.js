@@ -1229,7 +1229,7 @@ async function viewActivity() {
     const CMD = { exec: 'ran a command', 'process.kill': 'ended a program', 'service.control': 'changed a service', power: 'sent a power action', 'updates.install': 'installed system updates', 'updates.check': 'checked for updates',
       'file.delete': 'deleted a file', 'file.rename': 'renamed a file', 'file.mkdir': 'made a folder', 'file.list': 'browsed files', 'av.scan': 'ran an antivirus scan', 'av.update': 'updated antivirus intelligence', 'av.status': 'checked antivirus',
       'edr.isolate': 'isolated the PC from the network', 'edr.release': 'released the PC from isolation', 'edr.snapshot': 'took an EDR snapshot', 'agent.update': 'updated the agent', 'agent.uninstall': 'removed the agent', 'rdp.enable': 'turned Remote Desktop on', 'rdp.disable': 'turned Remote Desktop off',
-      inventory: 'collected the hardware inventory', 'software.list': 'listed installed software', 'winget.upgrade': 'updated an app', 'winget.install': 'installed an app', 'winget.uninstall': 'removed an app', 'fix.apply': 'applied a security fix', 'port.block': 'changed a port rule', msg: 'sent a message', 'scan.software': 'scanned software', 'scan.config': 'scanned settings', 'scan.ports': 'scanned ports' };
+      inventory: 'collected the hardware inventory', 'software.list': 'listed installed software', 'winget.upgrade': 'updated an app', 'winget.install': 'installed an app', 'winget.uninstall': 'removed an app', 'fix.apply': 'applied a security fix', 'disk.encrypt': 'turned on disk encryption', 'disk.rotate': 'replaced a recovery key', 'port.block': 'changed a port rule', msg: 'sent a message', 'scan.software': 'scanned software', 'scan.config': 'scanned settings', 'scan.ports': 'scanned ports' };
     const T = (who, text, pc, cat, ic, tone) => ({ who, text, pc, cat, ic, tone });
     const describe = r => {
       const dev = r.device ? (names[r.device] || 'a PC') : '', det = r.detail || '', a = r.action;
@@ -1250,9 +1250,11 @@ async function viewActivity() {
         case 'device_deleted': return T('', 'Removed', dev || det, 'pc', 'warn', 'bad');
         case 'device_edited': return T('', 'Edited the name, group or notes of', dev, 'pc', 'gear');
         case 'command': { const n = det.split(' ')[0]; return T('', (CMD[n] || 'ran ' + n).replace(/^./, c => c.toUpperCase()) + ' on', dev, 'pc', n.startsWith('edr') || n.startsWith('av') ? 'shield' : 'zap', n === 'edr.isolate' || n === 'file.delete' || n === 'agent.uninstall' ? 'bad' : ''); }
+        case 'app_in_use': return T('', 'Looked at which app is in use on', dev, 'pc', 'video');
         case 'file_download': return T('', 'Downloaded a file from', dev, 'pc', 'download');
         case 'file_upload': return T('', 'Uploaded a file to', dev, 'pc', 'download');
         case 'wake': return T('', 'Sent a wake-up signal to', dev, 'pc', 'zap');
+        case 'chat_file_sent': return T('', 'Sent a file in the chat to', dev, 'pc', 'chat');
         case 'chat_sent': return T('', 'Sent a chat message to', dev, 'pc', 'chat');
         case 'support_requested': return T('', 'Asked for support from', dev, 'pc', 'chat', 'warn');
         case 'scan_run': case 'scan_started': return T('', 'Started a security scan on', dev || 'all PCs', 'sec', 'shield');
@@ -1296,6 +1298,12 @@ async function viewActivity() {
         case 'package_added': case 'package_uploaded': return T('', 'Added a software package', '', 'admin', 'box');
         case 'deploy': return T('', 'Installed software on', dev || 'PCs', 'pc', 'box');
         case 'update_software': return T('', 'Updated ' + det + ' on', dev, 'pc', 'box');
+        case 'disk_key_stored': return T('', 'Stored a disk recovery key of', dev, 'sec', 'key', 'ok');
+        case 'disk_key_viewed': return T(r.user || 'Someone', 'looked at the disk recovery key of', dev, 'sec', 'key', 'warn');
+        case 'disk_key_typed': return T(r.user || 'Someone', 'entered the disk recovery key of', dev, 'sec', 'key');
+        case 'disk_keys_deleted': return T(r.user || 'Someone', 'deleted the disk recovery keys of ' + (det || 'a removed PC'), '', 'sec', 'warn', 'bad');
+        case 'disk_key_replaced': return T('', /^failed/.test(det) ? 'Could not replace the disk recovery key (' + det.slice(8) + ') of' : 'Replaced the disk recovery key of', dev, 'sec', 'key', /^failed/.test(det) ? 'bad' : 'ok');
+        case 'auto_encrypt': return T('', /^failed/.test(det) ? 'The plan could not turn on disk encryption (' + det.slice(8) + ') on' : 'The plan turned on disk encryption on', dev, 'sec', 'shield', /^failed/.test(det) ? 'bad' : 'ok');
         case 'fixes_started': return T(r.user || '', 'Started security fixes (' + det + ') on', dev, 'sec', 'shield');
         case 'fixes_finished': return T('', 'Security fixes finished, ' + det + ', on', dev, 'sec', 'shield', /: /.test(det) ? 'bad' : 'ok');
         case 'network_scan': return T('', 'Scanned the network', '', 'pc', 'net');

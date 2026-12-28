@@ -65,7 +65,7 @@ def page(fname, title, desc, body, og='img/og.png', extra=''):
 '''
 
 def dshot(name, alt, cap, w=1280, h=800):
-    return '<div class="docshot">' + shot('img/docs-' + name.replace('.png', '.webp'), alt, w, h) + '<p class="cap">' + html.escape(cap) + '</p></div>'
+    return f'<div class="docshot{" narrow" if w < 600 else ""}">' + shot('img/docs-' + name.replace('.png', '.webp'), alt, w, h) + '<p class="cap">' + html.escape(cap) + '</p></div>'
 
 def shot(src, alt, w=1440, h=900, lazy=True):
     l = ' loading="lazy"' if lazy else ''
@@ -194,7 +194,7 @@ home = f'''<section class="hero">
 features = '<section class="pagehead black"><div class="wrap"><h1>Everything it does.<br><span class="glow">Nothing you don\'t need.</span></h1><p class="lead">All the tools to look after other people\'s computers, on one page you can open anywhere.</p></div></section>\n'
 STORY = [
     ('Your whole fleet at a glance.', 'Every machine with its live load, group and a security score from 0 to 100. Search, filter, and act on many PCs at once. A PC that is offline is hatched, so quiet never looks like broken.', 'pcs', 'The PCs list: each machine with live CPU and memory, its group and a security score.'),
-    ('Open any PC and fix it.', 'Vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, a real terminal, files, processes, services, event logs, and a chat with the person at the PC.', 'pc-detail', 'One PC open in a side pane: processor, memory and drive, 30 days of reachability, and a menu of tools.'),
+    ('Open any PC and fix it.', 'Vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, a real terminal, files, processes, services, event logs, and a chat with the person at the PC that takes pictures and files.', 'pc-detail', 'One PC open in a side pane: processor, memory and drive, 30 days of reachability, and a menu of tools.'),
     ('See what is risky first.', 'Known vulnerabilities, missing updates and risky settings, worst first. Tick the fixes you want, and Helm Cloud applies them and checks the PC again. Matches are marked as potentially affected; Helm Cloud never tries to exploit anything to prove it.', 'security', 'The Security page listing findings across the fleet, worst first.'),
 ]
 steps = ''.join('<article class="step%s" data-step="%d"><h2>%s</h2><p>%s</p><div class="inlineshot">%s</div></article>' % (' on' if i == 0 else '', i, html.escape(t), html.escape(d), pic(src, alt)) for i, (t, d, src, alt) in enumerate(STORY))
@@ -212,6 +212,8 @@ for t, d in [
     ('Plans', 'Name a set of modules and settings once and put PCs on it. Change the plan, and they all follow. Any PC can differ where it must.'),
     ('Self management', 'The agent installs updates and restarts, applies safe fixes, removes threats and keeps apps and services healthy on its own.'),
     ('The antivirus you have', 'Helm Cloud drives Microsoft Defender, ClamAV or XProtect, installs one where it is missing and keeps its definitions fresh.'),
+    ('Disk encryption', 'Turn on BitLocker or FileVault from the console. The recovery key is stored on your server, ready when someone is locked out.'),
+    ('App in use', 'See which app is in use on a PC while its page is open. Only the app is named, never the document.'),
     ('Isolate a PC', 'One click cuts a suspicious PC off from the network. It is released by itself after the time you choose.'),
     ('Automation', 'A script library in PowerShell and Bash, schedules, patch windows, and a result for every PC.'),
     ('Alerts where you are', 'Phone notifications, e-mail or Telegram. Quiet hours hold back what can wait.'),
@@ -305,7 +307,7 @@ sudo tailscale funnel --bg 8787</code></pre>
 
 # ---------------------------------------------------------------- docs
 def sec(i, t, body): return f'<section id="{i}"><h2>{t}</h2>{body}</section>\n'
-toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('fixes','Fixing security findings'),('security','Security')]
+toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('chat','Chat with the person at a PC'),('fixes','Fixing security findings'),('encryption','Disk encryption'),('security','Security')]
 docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm Cloud. The full text is in the <a href="' + REPO + '#readme">README</a>.')
 docs += '<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in toc) + '</ul></nav><div class="prose">\n'
 docs += sec('overview', 'How it fits together', '''<p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
@@ -345,11 +347,21 @@ docs += sec('alerts', 'Alerts', '''<p>Alerts arrive as phone notifications, by e
 <p>On the <b>Alerts</b> page you can add rules of your own, and let a rule run a script from your library when it raises an alert. A script runs at most three times a day for the same PC and rule.</p>
 <p><b>Watched devices</b>, on the same page, are routers, printers, cameras and NAS boxes that one of your PCs checks: whether it answers, whether a port is open or whether a web page loads. Choose a PC that is always on.</p>
 <p>The page of an offline PC says what is known about the reason, and the PC adds what went wrong when it is back.</p>''')
+docs += sec('chat', 'Chat with the person at a PC', '''<p>Write to a PC from the <b>Inbox</b> or from its <b>Chat</b> tab. A chat window opens at the PC. It is part of the agent on Windows, Mac and Linux, has your brand colour, and never takes the keyboard away from someone who is typing.</p>
+<p>Pictures and files go both ways: use the paper clip, drop them on the conversation or paste them. With the camera button, the person at the PC sends you a picture of the screen, after having looked at it. Files can be up to 25 MB, are stored on your own server and are removed after 30 days.</p>
+<p>A Mac that was set up before 2.1.2 needs the new Helm package opened once. On Linux the window needs GTK 3 for Python, which most desktops have; without it the chat opens in a browser.</p>
+''' + dshot('inbox.png', 'The Inbox: a conversation with the person at a PC, with a picture of their screen and a PDF.', 'The conversation in the console.') + dshot('chat.png', 'The chat window on the PC with the same conversation, a picture and a PDF to save.', 'The same conversation at the PC.', 420, 650) + '''''')
 docs += sec('fixes', 'Fixing security findings', '''<p>Open a PC, choose <b>Findings</b> and press <b>Apply recommended fixes</b>. Helm Cloud lists what it can do: update programs with known vulnerabilities, install missing updates and correct risky settings. These are ticked for you.</p>
-<p>Steps that change how the PC works, such as removing a program, blocking a port or restarting, are listed apart and wait for your tick. What needs a person at the PC, such as BitLocker, is listed as well.</p>
+<p>Steps that change how the PC works, such as removing a program, blocking a port or restarting, are listed apart and wait for your tick. What needs a person at the PC, such as Secure Boot, is listed as well.</p>
 <p>The work goes on when you close the page. At the end the PC is scanned again, so <b>Done</b> means the finding is gone. If something needs a restart or has no update, the line says so.</p>
 <p>The same button on the <b>Security</b> page applies the recommended steps on several PCs at once.</p>
+<p>A vulnerability that has no update yet stays in the list but does not lower the score of the PC. It counts again when an update appears.</p>
 ''' + dshot('fixes.png', 'Apply fixes on a PC: recommended steps are ticked, the others wait for a decision.', 'Choose the fixes for a PC. Nothing disruptive is ticked for you.') + '''''')
+docs += sec('encryption', 'Disk encryption', '''<p>Open a PC, choose <b>Findings</b> and press <b>Turn on BitLocker</b>, or <b>Turn on FileVault</b> on a Mac. To do it for every PC on a plan, switch on <b>Encrypt the system drive</b> in that plan. Plans never encrypt a server.</p>
+<p>On Windows, Helm Cloud stores the recovery key on your server first and only then turns encryption on. It starts after the next restart. On a Mac, the person confirms it with their own password at the next sign-out or sign-in. Windows PCs that are already encrypted send their key by themselves.</p>
+<p>When someone is locked out, press <b>Show key</b>, compare the key ID with the one on their screen and read out the digits. It works while the PC is offline, asks for a fresh authenticator code or passkey, and is written to the activity log. A BitLocker key that was looked at is replaced once the PC is back online.</p>
+<p>The keys are stored encrypted and are part of every backup, so keep downloaded backups safe.</p>
+''' + dshot('encryption.png', 'The Disk encryption tab of the Security page: every PC, the state of its system drive and whether its recovery key is stored.', 'Every PC, the state of its drive and whether its key is stored.') + '''''')
 docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs authenticate with a per-device secret that the server stores hashed.</li>
 <li>Passwords are at least 12 characters. Sign-in uses an authenticator code with replay protection, lockouts, and sessions that end after 30 minutes idle or 12 hours.</li>
 <li>Everything an agent reports is treated as untrusted text by the console.</li>

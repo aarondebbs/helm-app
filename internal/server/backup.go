@@ -80,6 +80,17 @@ func (s *Server) makeBackup(kind string) (backupInfo, error) {
 	if err := add("db.json", dbb); err != nil {
 		return backupInfo{}, err
 	}
+	if s.vault != nil {
+		kb, sec, err := s.vault.files()
+		if err != nil {
+			return backupInfo{}, err
+		}
+		if kb != nil {
+			if err := errors.Join(add(vaultFile, kb), add(vaultSecret, sec)); err != nil {
+				return backupInfo{}, err
+			}
+		}
+	}
 	if ab, err := os.ReadFile(filepath.Join(s.cfg.DataDir, "audit.jsonl")); err == nil {
 		if err := add("audit.jsonl", ab); err != nil {
 			return backupInfo{}, err
@@ -193,6 +204,34 @@ func readBackup(b []byte) (stateJSON, dbJSON []byte, err error) {
 	return stateJSON, dbJSON, nil
 }
 
+// vaultFromBackup returns the two files with the disk recovery keys, or nil for a backup without them.
+func vaultFromBackup(b []byte) (js, sec []byte) {
+	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		return nil, nil
+	}
+	for _, f := range zr.File {
+		if (f.Name != vaultFile && f.Name != vaultSecret) || f.UncompressedSize64 > backupMaxFile {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return nil, nil
+		}
+		p, err := io.ReadAll(io.LimitReader(rc, backupMaxFile))
+		_ = rc.Close()
+		if err != nil {
+			return nil, nil
+		}
+		if f.Name == vaultFile {
+			js = p
+		} else {
+			sec = p
+		}
+	}
+	return js, sec
+}
+
 // restoreBackup replaces the live state with an archive's content.
 func (s *Server) restoreBackup(b []byte) error {
 	stateJSON, dbJSON, err := readBackup(b)
@@ -209,6 +248,11 @@ func (s *Server) restoreBackup(b []byte) error {
 	}
 	if _, err := s.makeBackup("prerestore"); err != nil {
 		return fmt.Errorf("could not save a safety copy first: %w", err)
+	}
+	if js, sec := vaultFromBackup(b); js != nil && sec != nil { // first: without the keys the rest must not change either
+		if err := s.vault.merge(js, sec); err != nil {
+			return fmt.Errorf("the recovery keys in this backup could not be read, so nothing was changed: %w", err)
+		}
 	}
 	if d.Devices == nil {
 		d.Devices = map[string]*Device{}

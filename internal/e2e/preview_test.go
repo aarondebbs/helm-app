@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,13 +23,16 @@ func TestPreviewConsole(t *testing.T) {
 	if os.Getenv("HELM_PREVIEW_NATIVE") != "" { // the agents behave as on a real Linux PC, with a real terminal
 		t.Setenv("HELM_FIXTURES", "")
 	}
+	if v, err := os.ReadFile("../../VERSION"); err == nil {
+		testVersion = strings.TrimSpace(string(v))
+	}
 	e := newEnv(t)
 	e.login()
 	for i := 0; i < 4; i++ {
 		_, b := e.do("POST", "/api/tokens", map[string]any{"label": "demo", "hours": 1, "maxUses": 1})
 		var tk struct{ Token string }
 		_ = json.Unmarshal(b, &tk)
-		a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: tk.Token, DataDir: t.TempDir(), Version: "2.1.1",
+		a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: tk.Token, DataDir: t.TempDir(), Version: testVersion,
 			AllowInsecure: true, ConsentMode: agent.ConsentPromptIfPresent, UpdatePubKey: e.pub}, log.New(io.Discard, "", 0))
 		if err != nil {
 			t.Fatal(err)

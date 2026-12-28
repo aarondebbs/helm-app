@@ -13,7 +13,7 @@ function emptyPlanSettings() {
     patch: { useGlobal: true, enabled: false, days: [], startHour: 3, hours: 4, allowReboot: false, securityOnly: false, programs: false },
     av: { quickDaily: true, fullWeekly: true, from: 1, to: 6, realtime: false },
     fixes: { auto: false, ids: [] },
-    pc: { fastStartupOff: false, hideTray: false, noSupportBtn: false, supportText: '' },
+    pc: { fastStartupOff: false, encrypt: false, hideTray: false, noSupportBtn: false, supportText: '' },
     self: { enabled: false, mode: 'local', updates: false, fixes: false, threats: false, upkeep: false },
     control: { usb: 'allow', apps: [] },
   };
@@ -104,6 +104,7 @@ function planSettingsEditor(initial, opt) {
 
   const pcSec = () => section('pc', 'PC and agent', 'How the PC itself is set up.', p => [
     opt.os && opt.os !== 'windows' ? null : setRow('Turn Windows Fast Startup off', 'Lets Wake-on-LAN wake the PC from a full shutdown. Start-up can be a little slower.', sw(p, 'fastStartupOff')),
+    opt.os === 'linux' ? null : setRow('Encrypt the system drive', (opt.os === 'darwin' ? 'Turns on FileVault. The person at the Mac confirms it with their password.' : opt.os ? 'Turns on BitLocker, which starts after the next restart.' : 'Turns on BitLocker or FileVault. Windows starts after the next restart, and on a Mac the person confirms it with their password.') + ' Helm stores the recovery key. Servers are left out.', sw(p, 'encrypt')),
     setRow('Show the Helm icon in the tray', 'The icon next to the clock, with the connection status and the support contact.', toggle(!p.hideTray, v => { p.hideTray = !v; })),
     setRow('Show the Request support button', 'Lets the person at the PC ask you for help.', toggle(!p.noSupportBtn, v => { p.noSupportBtn = !v; })),
     h('label', { class: 'field' }, h('span', null, 'Support contact'), h('input', { type: 'text', maxLength: 200, value: p.supportText || '', placeholder: 'e.g. IT desk: it@example.com, ext 4400', oninput: e => { p.supportText = e.target.value; } }))]);
@@ -179,6 +180,7 @@ async function viewPlans() {
     const c = s.control || {};
     if (c.usb === 'block' || c.usb === 'read') bits.push('USB drives ' + (c.usb === 'block' ? 'blocked' : 'read only'));
     if ((c.apps || []).length) bits.push(c.apps.length + (c.apps.length === 1 ? ' program' : ' programs') + ' blocked');
+    if (s.pc.encrypt) bits.push('disk encryption');
     return bits.join(' · ');
   };
   const card = p => h('div', { class: 'panel stack plancard' + (p.settings.self.enabled ? ' selfplan' : '') },

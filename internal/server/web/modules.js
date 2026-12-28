@@ -80,6 +80,33 @@ function sessionLauncher(body, dev, id, kind) {
     h('div', null, h('a', { class: 'btn primary', href: `#/session/${id}/${kind}`, target: '_blank', rel: 'noopener' }, 'Open ' + label + ' in a new tab ↗'))));
 }
 
+// The status bar at the bottom of a PC's pane: the app in use there. Helm asks only while this pane is open and visible.
+// Linux does not say which app is in use, and an older agent does not know the question; then there is no bar.
+function appInUse(dev, id) {
+  const text = h('b'), bar = h('div', { class: 'dstatus hidden' }, h('span', { class: 'dsico', 'aria-hidden': 'true' }), h('span', { class: 'dslabel' }, 'Active app'), text);
+  if (S.role === 'viewer') return bar;
+  let timer = 0, over = false;
+  const ask = async () => {
+    const d = dev(); let wait = 2500;
+    if (!d.online || !d.approved || !d.onboarded || !hasMod(d, 'rmm') || osKey(d) === 'linux') bar.classList.add('hidden');
+    else if (!document.hidden) {
+      try {
+        const { res, data } = await rawFetch('POST', `/api/devices/${id}/focus`, {});
+        if (over) return;
+        if (res.ok) {
+          const t = data.secure ? 'Sign-in or lock screen' : data.app || 'No app';
+          if (text.textContent !== t) text.textContent = text.title = t;
+          bar.classList.toggle('quiet', data.secure || !data.app); bar.classList.remove('hidden');
+        } else { bar.classList.add('hidden'); if (res.status === 401 || res.status === 403) return; wait = 20000; }
+      } catch (e) { bar.classList.add('hidden'); wait = 10000; }
+    }
+    if (!over) timer = setTimeout(ask, wait);
+  };
+  onLeave(() => { over = true; clearTimeout(timer); });
+  ask();
+  return bar;
+}
+
 let PANE = null; // { id, tab, dev, base }
 
 const TAB_FN = () => ({ overview: tabOverview, updates: tabUpdates, processes: tabProcesses, services: tabServices, terminal: (b, d, i) => sessionLauncher(b, d, i, 'terminal'), files: tabFiles, chat: tabChat, screen: (b, d, i) => sessionLauncher(b, d, i, 'screen'),
@@ -147,7 +174,7 @@ async function openDevicePane(id, tab) {
     if (!tabOnly) drawHead();
     main.scrollTop = 0;
   };
-  clear(pane).append(head, h('div', { class: 'dbody' }, nav, main));
+  clear(pane).append(head, h('div', { class: 'dbody' }, nav, main), appInUse(() => st.dev, id));
   requestAnimationFrame(() => pane.classList.add('in'));
 
   const t = setInterval(async () => {

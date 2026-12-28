@@ -107,7 +107,7 @@ $bl = $null
 try { $bl = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop } catch { }
 if ($bl) {
   if ("$($bl.ProtectionStatus)" -eq 'On' -or $bl.ProtectionStatus -eq 1) { Add-Check 'bitlocker' 'System drive encrypted (BitLocker)' 'Data protection' 'medium' 'pass' 'BitLocker protection is on.' '' }
-  else { Add-Check 'bitlocker' 'System drive encrypted (BitLocker)' 'Data protection' 'medium' 'fail' 'The system drive is not protected by BitLocker.' 'Enable BitLocker (or device encryption) and back up the recovery key.' }
+  else { Add-Check 'bitlocker' 'System drive encrypted (BitLocker)' 'Data protection' 'medium' 'fail' 'The system drive is not protected by BitLocker.' 'Turn it on under Disk encryption on this PC''s Security page. Helm Cloud keeps the recovery key.' }
 } else { Add-Check 'bitlocker' 'System drive encrypted (BitLocker)' 'Data protection' 'medium' 'na' 'BitLocker status is not available on this edition.' '' }
 
 # --- SMBv1
