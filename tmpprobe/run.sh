@@ -12,7 +12,7 @@ grant() { # what the switch in System Settings writes: the client with the requi
 clean() { sudo sqlite3 "$DB" "delete from access where client like '%elm%'"; sudo killall tccd; sleep 1; }
 openssl rand -hex 32 > "$RUNNER_TEMP/t.key"
 sudo mkdir -p "/Library/Application Support/Helm"; echo '{}' | sudo tee "/Library/Application Support/Helm/agent.conf"
-build() { go build -ldflags "-X main.v=$1" -o bin/a$1 ./tmpprobe; sed -i '' "s/^let captures/let build$1 = \"$1\"; let captures/" installer/macos/HelmIO.swift; installer/build-pkg.sh 0.0.$1 bin/a$1 arm64 bin/$1.pkg >/dev/null 2>&1; }
+build() { go build -ldflags "-X main.v=$1" -o bin/a$1 ./tmpprobe; sed -i '' "s/^let captures/let build$1 = \"$1\"; let captures/" installer/macos/HelmIO.swift; installer/build-pkg.sh 0.0.$1 bin/a$1 $(go env GOARCH) bin/$1.pkg >/dev/null 2>&1; }
 inst() { sudo installer -pkg bin/$1.pkg -target / >/dev/null; sleep 3; codesign -dr- "$A" 2>&1 | grep desig; }
 mkdir -p bin; eval "$(installer/mac-identity.sh "$RUNNER_TEMP/t.key")"
 build 3; build 4
