@@ -93,9 +93,14 @@ async function open(opts) {
 // lossless: small text in a picture of a screen goes soft otherwise, and these pictures stay small anyway.
 // At most 2560 wide: a phone unpacks the whole picture into memory, and a page full of larger ones stutters
 const save = async (p, name) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-vf', "scale='min(2560,iw)':-1:flags=lanczos", '-c:v', 'libwebp', '-lossless', '1', '-compression_level', '6', path.join(OUT, name + '.webp')]); if (!['phone-pcs', 'docs-fixes', 'docs-encryption', 'docs-hardware', 'docs-usb', 'docs-route'].includes(name)) fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
+const saveScene = async (what, name) => { const f = `/tmp/scene-${name}.png`; await what.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-vf', 'scale=2560:-1:flags=lanczos', '-c:v', 'libwebp', '-lossless', '1', '-compression_level', '6', path.join(OUT, 'scene', name + '.webp')]); console.log('scene', name, fs.statSync(path.join(OUT, 'scene', name + '.webp')).size); };
 const go = async (p, h) => { await p.goto('about:blank'); await p.goto(url + '/' + h); await p.waitForTimeout(1800); };
 { const { p, id, close } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 3 });
-  await go(p, '#/'); await save(p, 'home'); await go(p, '#/devices'); await save(p, 'pcs'); await go(p, '#/d/' + id); await save(p, 'pc-detail'); await go(p, '#/security'); await save(p, 'security'); await close(); }
+  await go(p, '#/'); await save(p, 'home'); await go(p, '#/devices'); await save(p, 'pcs'); await go(p, '#/d/' + id); await save(p, 'pc-detail'); await go(p, '#/security'); await save(p, 'security');
+  // the PC list of the home page's scene: every row on its own, then the page without its rows (site/img/scene)
+  await go(p, '#/devices'); const rows = p.locator('.pcitem'), n = await rows.count();
+  for (let i = 0; i < n; i++) await saveScene(rows.nth(i), 'row' + i);
+  await p.evaluate(() => document.querySelectorAll('.pcitem').forEach(e => { e.style.visibility = 'hidden'; })); await saveScene(p, 'fleet'); await close(); }
 { const { p, id, close } = await open({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
   await go(p, '#/d/' + id + '/security'); await p.click('text=Apply recommended fixes'); await p.waitForSelector('.fixpick'); await p.waitForTimeout(500); await save(p, 'docs-fixes'); await go(p, '#/security/disks'); await save(p, 'docs-encryption');
   failing = true; await go(p, '#/d/' + id); await p.locator('h3', { hasText: 'Hardware health' }).evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(500); await save(p, 'docs-hardware'); failing = false;

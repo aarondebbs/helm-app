@@ -1,6 +1,19 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.15', date: '2026-12-28', title: 'A calmer console', new: [
+    'Everything that switches a PC off, on or to sleep is behind one Power button at the top of its page. It also wakes a PC that is offline.',
+    'One Edit button changes the name, group, tags and notes of a PC.',
+  ], better: [
+    'Home starts with what needs you, before the numbers and the chart. A layout you changed yourself stays as it is.',
+    'The menu of a PC starts with Overview, Remote screen, Chat and Files. The rest is in three groups.',
+    'On a phone the top of a PC page takes less than half the room, the processor, memory and drive numbers fit in two rows, and the labels of the chart can be read.',
+    'Windows, Mac and Linux PCs have marks in the style of the console, and Antivirus has an icon of its own.',
+    'Colour is kept for the main button and the page you are on. Tags and filters are quiet.',
+    'RMM is now called Remote management and EDR is called Threat detection.',
+  ], fixed: [
+    'Restart and Shut down ignored the time and the message you had chosen, and always used 30 seconds without a message.',
+  ] },
   { v: '2.1.14', date: '2026-12-28', title: 'Macs that update themselves completely', new: [
     'Macs now update the Helm app in the menu bar, with its chat window and the screen capture, together with the agent. Nobody has to open the Helm package again, also on Macs that run an older version now.',
     'If the new app does not stay open, the Mac goes back to the one before by itself. The app follows your test PC and the Release button like the agent does.',
