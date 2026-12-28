@@ -119,6 +119,15 @@ func TestRealMacApp(t *testing.T) {
 	r.waitApp("1.0.0", time.Minute)
 	pid := macMenuPid()
 
+	// newest puts the agent on a published version. It may have found that by itself while the package was being built.
+	newest := func(version string) {
+		t.Helper()
+		if ds := r.devices(); len(ds) == 1 && ds[0].Hello.Version != version {
+			r.cmd(r.id, "agent.update", nil)
+		}
+		r.wait(version, 4*time.Minute, "")
+	}
+
 	// the agent comes first; its package reaches the server later, as it does when GitHub has no Mac free
 	r.publish("1.1.0", "")
 	r.update()
@@ -139,8 +148,7 @@ func TestRealMacApp(t *testing.T) {
 	// an app that does not stay open is taken back, and the agent stays
 	r.publish("1.2.0", "")
 	r.offerPkg("1.2.0", r.pkg("1.2.0", true))
-	r.update()
-	r.wait("1.2.0", 4*time.Minute, "")
+	newest("1.2.0")
 	for end := time.Now().Add(3 * time.Minute); ; time.Sleep(time.Second) {
 		if b, _ := os.ReadFile(filepath.Join(agent.DefaultDataDir(), "app-update.json")); len(b) > 0 {
 			t.Logf("noted: %s", b)
@@ -153,14 +161,13 @@ func TestRealMacApp(t *testing.T) {
 	r.waitApp("1.1.0", time.Minute)
 
 	// a package that someone changed on the server is refused
-	r.publish("1.3.0", "")
 	good := r.pkg("1.3.0", false)
 	r.offerPkg("1.3.0", good)
 	changed := filepath.Join(r.dataDir, "dist", "Helm-Agent-macos-"+runtime.GOARCH+".pkg")
 	orig, _ := os.ReadFile(changed)
 	_ = os.WriteFile(changed, append(orig, 'x'), 0o644)
-	r.update()
-	r.wait("1.3.0", 4*time.Minute, "")
+	r.publish("1.3.0", "")
+	newest("1.3.0")
 	time.Sleep(20 * time.Second)
 	r.waitApp("1.1.0", 10*time.Second)
 	if !strings.Contains(r.logs(), "checksum") {
