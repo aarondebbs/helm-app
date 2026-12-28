@@ -1,6 +1,14 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.10', date: '2026-12-28', title: 'A shorter route for remote screens', new: [
+    'Remote screens can take one open port of your own server instead of the detour through its web address, so clicks and typing answer sooner. Switch it on under Settings > Remote screen; it is off until you do.',
+    'Helm can open the port on your router by itself, and shows the exact steps when the router does not allow that.',
+    'Check the route has your PCs and your browser try the port and tells you whether it works from outside.',
+  ], better: [
+    'A direct connection now often works between two different networks, not only within one.',
+    'The status line names the way the picture takes: direct, or short route. When neither works, the session stays on the usual way.',
+  ] },
   { v: '2.1.8', date: '2026-12-28', title: 'Remote screens that stay connected', new: [
     'A remote screen reconnects by itself when the connection breaks, in Helm Viewer and in the browser. The picture is back within seconds, and the person at the PC is not asked again.',
     'It also continues when the PC loses its connection, restarts, or when someone signs out or switches user there. Helm waits up to 5 minutes for the PC.',

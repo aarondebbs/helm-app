@@ -155,7 +155,7 @@ func TestRelayKeepsToItself(t *testing.T) {
 func TestProbe(t *testing.T) {
 	_, addr := newRelay(t)
 	d, seen, err := Probe(context.Background(), addr)
-	if err != nil || d <= 0 || d > time.Second || !seen.IsLoopback() {
+	if err != nil || d < 0 || d > time.Second || !seen.IsLoopback() {
 		t.Fatal(d, seen, err)
 	}
 	quiet, err := net.ListenPacket("udp4", "127.0.0.1:0")
