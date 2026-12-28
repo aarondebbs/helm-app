@@ -1,6 +1,15 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.6', date: '2026-12-28', title: 'USB drives and programs under control', new: [
+    'A plan can block USB drives or make them read only. Keyboards, mice, printers and charging keep working. Set it under Plans > USB and programs; it is off until you turn it on.',
+    'Approve a client\u2019s own drive once, for one PC or for every PC, or allow all drives on a PC for 1 or 24 hours. The lock comes back by itself.',
+    'A plan can name programs that may not run. Helm closes them as soon as they open.',
+    'Every PC has a USB and programs page with the drives that are plugged in, the approved ones and what was blocked.',
+    'The person at the PC is told why a drive or program does not open, with your support contact.',
+  ], better: [
+    'The rules are kept on the PC, so they also hold while it cannot reach your server.',
+  ] },
   { v: '2.1.5', date: '2026-12-28', title: 'Know before a disk fails', new: [
     'Hardware health: twice a day every PC reports what its disks and battery say about themselves. You see it on the PC\u2019s Overview, and Check now asks again.',
     'An alert when a disk shows early signs of failure, and a critical one when it is failing or getting worse quickly. The critical one also reaches you during quiet hours.',

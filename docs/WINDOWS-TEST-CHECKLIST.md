@@ -19,6 +19,8 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Power: *Lock*, *Restart in 30 s* then *Cancel pending*; message pop-up shows on the signed-in user's desktop.
 - [ ] Files: browse, upload a file, download it, rename, delete; try deleting `C:\Windows` (must be refused).
 - [ ] Terminal: PowerShell (`whoami` → `nt authority\system`), cmd.
+- [ ] USB: on a plan with USB drives *Blocked*, plug in a stick: it does not open and a message appears. Approve it under *USB and programs*: it opens without replugging. *Read only*: a file opens, saving fails. *Allowed*: everything works again.
+- [ ] Programs: add `notepad.exe` to the plan, start Notepad: it closes with a message. A renamed copy closes too.
 
 ## Remote screen (most important to verify)
 - [ ] User signed in, consent *prompt_if_present*: Allow prompt appears on the user's screen; Deny → console shows refusal; Allow → picture, mouse, keyboard, scroll, typing of text and shortcuts (Ctrl+C etc.) work; the banner is visible and clicking it ends the session.

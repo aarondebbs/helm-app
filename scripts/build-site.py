@@ -214,6 +214,7 @@ for t, d in [
     ('The antivirus you have', 'Helm Cloud drives Microsoft Defender, ClamAV or XProtect, installs one where it is missing and keeps its definitions fresh.'),
     ('Disk encryption', 'Turn on BitLocker or FileVault from the console. The recovery key is stored on your server, ready when someone is locked out.'),
     ('Hardware health', 'An alert when a disk shows signs of failure or a laptop battery is worn, so you can act while there is still time.'),
+    ('USB and program control', 'Block USB drives or make them read only, and name programs that may not run. Approve a single drive, or unlock a PC for an hour.'),
     ('App in use', 'See which app is in use on a PC while its page is open. Only the app is named, never the document.'),
     ('Isolate a PC', 'One click cuts a suspicious PC off from the network. It is released by itself after the time you choose.'),
     ('Automation', 'A script library in PowerShell and Bash, schedules, patch windows, and a result for every PC.'),
@@ -308,7 +309,7 @@ sudo tailscale funnel --bg 8787</code></pre>
 
 # ---------------------------------------------------------------- docs
 def sec(i, t, body): return f'<section id="{i}"><h2>{t}</h2>{body}</section>\n'
-toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('chat','Chat with the person at a PC'),('fixes','Fixing security findings'),('encryption','Disk encryption'),('hardware','Hardware health'),('security','Security')]
+toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('chat','Chat with the person at a PC'),('fixes','Fixing security findings'),('encryption','Disk encryption'),('hardware','Hardware health'),('usb','USB drives and programs'),('security','Security')]
 docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm Cloud. The full text is in the <a href="' + REPO + '#readme">README</a>.')
 docs += '<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in toc) + '</ul></nav><div class="prose">\n'
 docs += sec('overview', 'How it fits together', '''<p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
@@ -369,6 +370,13 @@ docs += sec('hardware', 'Hardware health', '''<p>Twice a day every PC reports wh
 <li>A plan can also show a message on the PC when its disk is failing. This is off until you turn it on.</li></ul>
 <p>Windows PCs and Macs need nothing extra. On Linux, press <b>Install it</b> in the panel to add the free tool smartmontools. Virtual machines, SD cards and many USB drives do not report their condition and show as <b>Not reported</b>. Some disks fail without any sign, so keep your backups.</p>
 ''' + dshot('hardware.png', 'The Hardware health panel of a PC: one good SSD and one failing hard disk, with the reasons.', 'One disk is fine, the other should be replaced now.') + '''''')
+docs += sec('usb', 'USB drives and programs', '''<p>Open <b>Plans</b>, edit a plan of your own and choose <b>USB and programs</b>. USB drives can be allowed, read only or blocked, and you can list programs that may not run. To set it for one PC only, open the PC\'s <b>Plan</b> tab.</p>
+<ul><li>Only USB sticks and disks are affected. Keyboards, mice, printers and charging keep working, and a disk the PC runs from is never touched.</li>
+<li>If a PC backs up to a USB disk, approve that disk on the PC\'s <b>USB and programs</b> page before you turn blocking on.</li>
+<li><b>Allow for 1 hour</b> or <b>24 hours</b> lets every drive work on that PC, and ends by itself.</li>
+<li>A listed program is closed as soon as it opens. One that is open when you add it stays until it is closed, so nobody loses work.</li></ul>
+<p>The person at the PC is told why something does not open, with your support contact. The rules also hold while the PC cannot reach your server. Phones connected as a camera or media player are not blocked. On a Mac, a drive can appear for a few seconds before Helm closes it.</p>
+''' + dshot('usb.png', 'The USB and programs page of a PC: USB drives are blocked, one approved drive works and another is blocked.', 'The approved drive works, the other one does not open.') + '''''')
 docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs authenticate with a per-device secret that the server stores hashed.</li>
 <li>Passwords are at least 12 characters. Sign-in uses an authenticator code with replay protection, lockouts, and sessions that end after 30 minutes idle or 12 hours.</li>
 <li>Everything an agent reports is treated as untrusted text by the console.</li>

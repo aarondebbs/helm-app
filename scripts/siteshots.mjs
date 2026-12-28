@@ -30,6 +30,10 @@ let failing = false;
 const HEALTH = () => ({ at: new Date(now - 2 * 3600e3).toISOString(), needsTool: false, batteries: [], disks: [
   { id: '1', model: 'Samsung SSD 980 500GB', bus: 'NVMe', kind: 'ssd', size: 500107862016, wear: 7, temp: 38, hours: 9120, state: 'ok', why: [] },
   ...(failing ? [{ id: '2', model: 'Seagate ST1000LM035', bus: 'SATA', kind: 'hdd', size: 1000204886016, temp: 41, hours: 28711, realloc: 24, state: 'critical', why: ['The disk itself reports that it is about to fail.', '8 read errors that could not be corrected.', '24 worn-out sectors replaced from the reserve.'] }] : [])] });
+// the USB and programs page, for the picture in the docs
+const STICK = { id: '0781:5581:4C530001230987', name: 'SanDisk Ultra' }, DISK = { id: '0BC2:2322:NA9QKXYZ', name: 'Seagate Expansion' };
+const CONTROL = { control: { usb: 'block', apps: ['Steam', 'uTorrent'] }, supported: true, drives: [{ ...DISK, device: 'x', at: new Date(now - 9 * DAY).toISOString() }] };
+const BLOCKED = [{ kind: 'apps', ok: true, detail: 'Closed Steam', at: new Date(now - 26 * 3600e3).toISOString() }, { kind: 'usb', ok: true, detail: 'Blocked the USB drive SanDisk Ultra', drive: STICK.id, name: STICK.name, at: new Date(now - 240e3).toISOString() }];
 const at = i => ({ id: ids[i], name: EXAMPLE[i][0], online: !!EXAMPLE[i][9] });
 const step = (what, target, label, title, safe, note = '') => ({ id: what + '|' + target, do: what, label, title, safe, note });
 const FINDINGS = () => [
@@ -67,6 +71,9 @@ async function open(opts) {
   await p.route('**/api/**', async r => {
     const u = new URL(r.request().url()).pathname, send = o => r.fulfill({ json: o });
     if (u.endsWith('/focus')) return send({ app: 'Microsoft Excel', secure: false });
+    if (u.endsWith('/cmd') && r.request().postDataJSON().name === 'usb.list') return send({ status: 'ok', data: { drives: [{ ...STICK, state: 'block' }, { ...DISK, state: 'allow' }] } });
+    if (u.endsWith('/control')) return send(CONTROL);
+    if (u.endsWith('/plan')) return send({ log: BLOCKED });
     if (r.request().method() !== 'GET') return r.fulfill({ json: {} });
     if (u === '/api/devices') return send(list());
     if (u === '/api/devices/' + base.id) return send({ ...list()[0], health: HEALTH() });
@@ -80,13 +87,14 @@ async function open(opts) {
   });
   return { p, id: base.id, close: () => c.close() };
 }
-const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); if (!['phone-pcs', 'docs-fixes', 'docs-encryption', 'docs-hardware'].includes(name)) fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
+const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); if (!['phone-pcs', 'docs-fixes', 'docs-encryption', 'docs-hardware', 'docs-usb'].includes(name)) fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
 const go = async (p, h) => { await p.goto('about:blank'); await p.goto(url + '/' + h); await p.waitForTimeout(1800); };
 { const { p, id, close } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await go(p, '#/'); await save(p, 'home'); await go(p, '#/devices'); await save(p, 'pcs'); await go(p, '#/d/' + id); await save(p, 'pc-detail'); await go(p, '#/security'); await save(p, 'security'); await close(); }
 { const { p, id, close } = await open({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
   await go(p, '#/d/' + id + '/security'); await p.click('text=Apply recommended fixes'); await p.waitForSelector('.fixpick'); await p.waitForTimeout(500); await save(p, 'docs-fixes'); await go(p, '#/security/disks'); await save(p, 'docs-encryption');
-  failing = true; await go(p, '#/d/' + id); await p.locator('h3', { hasText: 'Hardware health' }).evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(500); await save(p, 'docs-hardware'); failing = false; await close(); }
+  failing = true; await go(p, '#/d/' + id); await p.locator('h3', { hasText: 'Hardware health' }).evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(500); await save(p, 'docs-hardware'); failing = false;
+  await go(p, '#/d/' + id + '/control'); await p.waitForTimeout(500); await save(p, 'docs-usb'); await close(); }
 { const { p, id, close } = await open({ ...devices['iPhone 13'], defaultBrowserType: undefined, viewport: { width: 390, height: 844 } });
   await go(p, '#/'); await save(p, 'phone-home'); await go(p, '#/devices'); await save(p, 'phone-pcs'); await go(p, '#/d/' + id); await save(p, 'phone-pc'); await close(); }
 await b.close();
