@@ -352,6 +352,23 @@ press. Full-screen video is limited by the connection and the PC's processor.
 On a Mac with macOS 12.3 or later the system delivers the picture already scaled, and only when something changed. This part
 belongs to the Mac package, not to the agent's automatic update: open the new `.pkg` once on each Mac to get it.
 
+### When the connection breaks
+
+A remote screen goes on by itself after a break, in Helm Viewer and in the browser. Helm Cloud notices a dead connection within
+about 15 seconds, shows *Reconnecting…*, and brings the picture back as soon as it can.
+
+- **Your side breaks** (Wi-Fi, a sleeping laptop, another network): you have 3 minutes to come back to the same session.
+- **The PC's side breaks** (its connection, a restart, someone signs out or switches user): your window stays open and Helm Cloud
+  waits up to 5 minutes for the PC.
+
+The person at the PC is not asked again when the session goes on within 3 minutes. They are asked as usual when someone else has
+signed in there meanwhile, or when the agent was restarted. Closing the window, *Disconnect*, signing out of the console and a click on the banner
+at the PC end the session for good. On Windows the banner is for the person at the PC: when you click it from afar it moves
+aside, so you can reach what is under it.
+
+An agent that wants to update itself, and a server with scheduled updates, wait until no remote screen is open. An update you start
+by hand runs at once. The PC needs agent 2.1.8, and Helm Viewer has to be 2.1.8 as well; install it again from *Download agent*.
+
 ### Direct route
 
 When the PC and the viewing computer can reach each other, for example in the same office or through a VPN, the picture and the
