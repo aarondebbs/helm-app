@@ -190,6 +190,9 @@ way, or the connection was lost, and whether other PCs behind the same connectio
 back, its agent reports what it ran into: no network, no internet, a name (DNS) problem, a wrong clock, or a server it could not
 reach.
 
+A PC does not need the server to start. The agent runs, shows its icon (unless you hid it) with your name and support text, and
+says what is wrong. It tries again about every minute, so PCs return by themselves soon after the server does.
+
 ## Terminal
 
 The terminal is a real one on Windows (10 version 1809 or later), Mac and Linux: colours, arrow keys, tab completion, Ctrl+C and

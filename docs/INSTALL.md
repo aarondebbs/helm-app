@@ -50,6 +50,8 @@ three times in a row or does not answer within five minutes: the server goes bac
 alert. Agents do the same when the new agent does not start, keeps stopping or cannot reach the server for 30 minutes: Mac
 and Linux from 2.0.7 on, Windows from 2.1.10 on. On Windows the previous agent watches the new one from outside, so it also
 helps when an antivirus program removes the new file. An agent can only undo updates that start from one of these versions.
+From 2.1.12 on, time in which the previous agent could not reach the server either does not count, so a good update stays
+when your server is off for a while.
 
 ### Try new agents on a test PC first
 

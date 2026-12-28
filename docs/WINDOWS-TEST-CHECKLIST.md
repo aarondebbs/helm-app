@@ -111,6 +111,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] The Helm icon appears in the taskbar notification area within ~30 s of install and after sign-in; left and right click both open the menu.
 - [ ] Menu shows org, status, this PC, support text; there is no *Open Helm portal* item; *Request support* raises an alert in the portal.
 - [ ] Icon turns amber while pending/connecting and grey when offline; disappears when *Show the Helm icon* is off.
+- [ ] Stop the server, restart the PC and sign in: the icon appears with your organisation and says that the server does not answer. Start the server: the PC is online within about two minutes.
 - [ ] Switch users (Fast User Switching): each user gets their own icon. Restart Explorer: the icon comes back.
 - [ ] Upgrade and uninstall the MSI: no "files in use" prompt and no reboot request (the service stops the icons first).
 
