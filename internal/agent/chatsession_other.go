@@ -213,7 +213,7 @@ func (u desktopUser) openChat(s TrayStatus, by bool) {
 }
 
 // macChat leaves the chat to the menu-bar app. It opens its window by itself when a message comes in. An app from before
-// 2.1.2 cannot do that, and it stays in place until the Helm package is installed again.
+// 2.1.2 cannot do that; it is replaced soon after the agent (see macapp.go).
 func (u desktopUser) macChat(by bool) bool {
 	b, err := os.ReadFile(menuApp + "/Contents/Info.plist")
 	if err != nil || !strings.Contains(string(b), "HelmNativeChat") || exec.Command("pgrep", "-x", "-u", u.uid, "HelmMenu").Run() != nil {

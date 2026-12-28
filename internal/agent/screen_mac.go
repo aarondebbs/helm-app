@@ -85,7 +85,7 @@ type macIO struct {
 
 func startMacIO(ctx context.Context, path string) (*macIO, error) {
 	if _, err := os.Stat(path); err != nil {
-		return nil, fmt.Errorf("the Helm menu-bar app is not installed on this Mac (install the .pkg again)")
+		return nil, fmt.Errorf("the Helm menu-bar app is not installed on this Mac (open the Helm package on it once)")
 	}
 	cmd := exec.CommandContext(ctx, path)
 	in, err := cmd.StdinPipe()

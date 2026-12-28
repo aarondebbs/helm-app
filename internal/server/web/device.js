@@ -206,6 +206,7 @@ function tabOverview(body, dev, id) {
         h('dt', null, 'Make and model'), h('dd', null, makeText(dev) || '–'),
         h('dt', null, 'Architecture'), h('dd', null, hello.arch || '–'),
         h('dt', null, 'Agent'), h('dd', null, hello.version || '–'),
+        hello.app ? [h('dt', null, 'Helm app'), h('dd', null, hello.app === hello.version ? hello.app : hello.app + ', follows the agent by itself')] : null,
         h('dt', null, 'Addresses'), h('dd', null, (hello.ips || []).join(', ') || '–'),
         h('dt', null, 'MAC'), h('dd', null, (hello.macs || []).join(', ') || '–'),
         h('dt', null, 'Remote screen'), h('dd', null, { prompt_if_present: 'Asks first if someone is using it', always_prompt: 'Always asks first', unattended: 'Unattended (no prompt)' }[hello.consentMode] || hello.consentMode || '–'),

@@ -64,9 +64,11 @@ jobs:
           for arch in arm64 amd64; do
             GOOS=darwin GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$VERSION -X main.updatePubKey=$PUB" -o bin/helm-agent-darwin-$arch ./cmd/helm-agent
             installer/build-pkg.sh "$VERSION" bin/helm-agent-darwin-$arch $arch extra/Helm-Agent-macos-$arch.pkg
+            pkgutil --expand-full extra/Helm-Agent-macos-$arch.pkg "$RUNNER_TEMP/x-$arch"
+            cp "$RUNNER_TEMP/x-$arch/Payload/usr/local/bin/helm-agent" extra/helm-agent-darwin-$arch # the same program, signed
           done
       - uses: actions/upload-artifact@v4
-        with: { name: macos-pkg, path: extra/*.pkg }
+        with: { name: macos-pkg, path: extra/ }
   build:
     needs: [check, macos-pkg]
     # Runs even when the macOS job is cancelled or never got a machine, so a release is never held up by it.

@@ -53,6 +53,11 @@ helps when an antivirus program removes the new file. An agent can only undo upd
 From 2.1.12 on, time in which the previous agent could not reach the server either does not count, so a good update stays
 when your server is off for a while.
 
+On a Mac the agent also updates the Helm app in the menu bar, which has the chat window and the screen capture. It does so
+from 2.1.14 on, within about ten minutes after the new agent has connected, while someone is signed in and no remote screen
+or chat is in use. The app comes out of the signed Mac package of the same version. When it does not stay open, the one
+before is put back.
+
 ### Try new agents on a test PC first
 
 Under **Settings → Updates → Try new versions on a test PC first**, choose one or more PCs of your own. A new agent then
