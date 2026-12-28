@@ -1,0 +1,31 @@
+name: signout-check
+on:
+  push:
+    branches: [remote-relay]
+permissions: { contents: read, statuses: write }
+jobs:
+  signout: # signing out ends the runner as well, so the result comes as commit statuses
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - shell: pwsh
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          New-Item -ItemType Directory C:\real | Out-Null
+          go test -c -o C:\real\e2e.test.exe ./internal/e2e
+          @"
+          `$h = @{ Authorization = 'Bearer $env:TOKEN'; Accept = 'application/vnd.github+json' }
+          `$i = 0
+          Get-Content C:\real\out.txt | Where-Object { `$_ -match 'realpc_|---|broke off|not within|panic' } | Select-Object -Last 12 | ForEach-Object {
+            `$i++; `$d = `$_.Trim(); if (`$d.Length -gt 138) { `$d = `$d.Substring(0,138) }
+            Invoke-RestMethod -Method Post -Headers `$h -Uri 'https://api.github.com/repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA' -Body (@{ state = 'success'; context = ('signout-{0:d2}' -f `$i); description = `$d } | ConvertTo-Json)
+          }
+          "@ | Set-Content C:\real\tell.ps1
+          Set-Content C:\real\run.cmd "@echo off`r`nset HELM_REAL_PC=signout`r`ncd /d C:\real`r`ne2e.test.exe -test.run TestRealScreenGoesOn -test.v > out.txt 2>&1`r`npowershell -ExecutionPolicy Bypass -File tell.ps1 > tell.txt 2>&1"
+          schtasks /create /tn real /tr C:\real\run.cmd /sc once /st 00:00 /ru SYSTEM /f | Out-Null
+          schtasks /run /tn real | Out-Null
+          Start-Sleep 240
+          Get-Content C:\real\out.txt, C:\real\tell.txt

@@ -393,6 +393,8 @@ func helperError(d []byte) string {
 	return m.Msg
 }
 
+var whoIsHere = loggedOnUser // for tests
+
 // keptScreen remembers the last remote screen, so that it can go on after a break without asking the person at the PC again.
 // The server names the session with a secret; only that name carries it on, and only for a short while.
 type keptScreen struct {
@@ -418,7 +420,7 @@ func (k *keptScreen) takeOver(args proto.OpenArgs, consent string) (mine, ask bo
 		k.gone = k.n
 		k.cancel()
 	}
-	user, _ := loggedOnUser()
+	user, _ := whoIsHere()
 	other := user != k.user && (consent == ConsentAlwaysPrompt || user != "" && k.user != "")
 	late := !k.ended.IsZero() && time.Since(k.ended) > proto.CarryOnFor
 	return true, other || late || k.viewOnly && !args.ViewOnly
@@ -431,7 +433,7 @@ type keptRun struct {
 
 // begin notes that a session has started, with the consent it needed.
 func (k *keptScreen) begin(args proto.OpenArgs, cancel func()) keptRun {
-	user, _ := loggedOnUser()
+	user, _ := whoIsHere()
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.n++

@@ -49,12 +49,9 @@ jobs:
       - name: The window
         shell: bash
         run: VIEWER_EXE="C:/Program Files/Helm Viewer/Helm-Viewer.exe" go test ./cmd/helm-viewer -run TestWindow -v -count=1
-  real-pc: # server, agent as SYSTEM and viewer on one machine: the helper is killed, the cable pulled, the person signed out
+  real-pc: # server, agent as SYSTEM and viewer on one machine: the helper is killed and the cable pulled
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix: { how: [stay, signout] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -64,7 +61,7 @@ jobs:
         run: |
           New-Item -ItemType Directory C:\real | Out-Null
           go test -c -o C:\real\e2e.test.exe ./internal/e2e
-          Set-Content C:\real\run.cmd "@echo off`r`nset HELM_REAL_PC=${{ matrix.how }}`r`ncd /d C:\real`r`ne2e.test.exe -test.run TestRealScreenGoesOn -test.v > out.txt 2>&1`r`necho %errorlevel% > code.txt"
+          Set-Content C:\real\run.cmd "@echo off`r`nset HELM_REAL_PC=1`r`ncd /d C:\real`r`ne2e.test.exe -test.run TestRealScreenGoesOn -test.v > out.txt 2>&1`r`necho %errorlevel% > code.txt"
           schtasks /create /tn real /tr C:\real\run.cmd /sc once /st 00:00 /ru SYSTEM /f | Out-Null
           schtasks /run /tn real | Out-Null
           foreach ($i in 1..60) { if (Test-Path C:\real\code.txt) { break }; Start-Sleep 4 }

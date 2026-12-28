@@ -8,7 +8,8 @@ import (
 )
 
 func TestKeptScreen(t *testing.T) {
-	user := func(u string) { t.Setenv("USER", u) }
+	defer func(f func() (string, bool)) { whoIsHere = f }(whoIsHere)
+	user := func(u string) { whoIsHere = func() (string, bool) { return u, u != "" } }
 	name := proto.OpenArgs{Keep: "secret"}
 	fresh := func() *keptScreen {
 		k := &keptScreen{}
