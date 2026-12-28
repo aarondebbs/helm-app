@@ -47,7 +47,27 @@ reconnect within seconds). **Update PCs now** rolls the new agent out; PCs verif
 
 When this server runs 2.0.7 or later, an update is tried once before it is installed, and undone when the new version stops
 three times in a row or does not answer within five minutes: the server goes back to the previous version and raises an
-alert. Mac and Linux agents from 2.0.7 on do the same when the new agent keeps stopping or cannot reach the server for 30 minutes.
+alert. Agents do the same when the new agent does not start, keeps stopping or cannot reach the server for 30 minutes: Mac
+and Linux from 2.0.7 on, Windows from 2.1.10 on. On Windows the previous agent watches the new one from outside, so it also
+helps when an antivirus program removes the new file. An agent can only undo updates that start from one of these versions.
+
+### Try new agents on a test PC first
+
+Under **Settings → Updates → Try new versions on a test PC first**, choose one or more PCs of your own. A new agent then
+goes to them first, and every other PC stays on the version it runs. *The other PCs follow* decides what happens next:
+
+* **When I press Release** (the usual way): when the new agent has run well for an hour, you get an alert, and the other PCs
+  wait until you press **Release**.
+* **After 1 hour, 24 hours or 3 days without problems**: the other PCs follow by themselves.
+
+"Runs well" means that the PC stayed connected for at least 30 minutes, the agent did not keep restarting, and it answered a
+full inventory at the end. If the test PC goes back to the version before, or the agent keeps restarting or stops answering,
+the version is stopped and you get an alert. The next version starts over. A released version is stopped as well when two PCs
+take it back.
+
+Without a test PC, new agents go to all PCs at once. **Update agent now** on a PC always installs the newest version there,
+tested or not, and an installer that you download always contains the newest agent. PCs never get an agent version that this
+server has just taken back itself.
 
 Rolling back is safe for the program but an older version may not understand data a newer one saved; restore the
 automatic backup (Settings, Backups) if something looks wrong.

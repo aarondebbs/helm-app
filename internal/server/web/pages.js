@@ -535,12 +535,48 @@ async function viewSettings() {
       h('div', { class: 'updsechead' }, h('b', null, 'Agent builds ready to roll out')),
       rel.length ? h('div', { class: 'updplat' }, rel.map(([k, v]) => h('span', { class: 'updchip' }, h('span', { class: 'sdot ok' }), platName(k), h('b', null, v)))) : h('div', { class: 'muted' }, 'None imported yet. Press Update PCs now.'),
       h('div', { class: 'updsetrow' },
-        h('div', null, h('b', null, 'Roll agent updates out automatically'), h('div', { class: 'muted small-text' }, 'New agent versions install on PCs without you pressing anything.')),
+        h('div', null, h('b', null, 'Roll agent updates out automatically'), h('div', { class: 'muted small-text' }, 'Helm fetches new agent versions by itself. With a test PC, they go there first.')),
         manualAgents),
-      h('div', { class: 'row' }, actionButton('Update PCs now', async () => { await save(true); await api('POST', '/api/update/agents', {}); toast('Agent releases imported. PCs update themselves within minutes.', 'ok'); drawUpd(); })));
+      h('div', { class: 'row' }, actionButton('Update PCs now', async () => { await save(true); await api('POST', '/api/update/agents', {}); toast(u.rollout.testPcs.length ? 'Fetched. The test PC gets it first.' : 'Fetched. PCs update themselves within a few hours.', 'ok'); drawUpd(); })));
     clear(updBox).append(hero,
       !u.keyConfigured ? h('div', { class: 'notice warn' }, 'This server was built without a release key, so cloud updates are switched off. Install a build made with build.sh.') : null,
-      u.error ? h('div', { class: 'notice bad' }, u.error) : null, note, fleet, plat, serverWindowBox(u), versionsBox(u));
+      u.error ? h('div', { class: 'notice bad' }, u.error) : null, note, fleet, rolloutBox(u, devs), plat, serverWindowBox(u), versionsBox(u));
+  };
+  // Which PCs try a new agent first, and how far the newest version has got.
+  const rolloutBox = (u, devs) => {
+    const r = u.rollout, ids = new Set(r.testPcs.map(p => p.id)), ro = S.role === 'viewer';
+    const put = async (body) => { await api('PUT', '/api/update/rollout', { testPcs: [...ids], waitHours: r.waitHours, ...body }); drawUpd(); };
+    const add = h('select', { 'aria-label': 'Add a test PC' }, h('option', { value: '' }, ids.size ? 'Add another PC\u2026' : 'Choose a PC\u2026'),
+      devs.filter(d => !ids.has(d.id)).sort((a, b) => a.name.localeCompare(b.name)).map(d => h('option', { value: d.id }, d.name)));
+    add.onchange = async () => { if (!add.value) return; ids.add(add.value); try { await put({}); toast('New versions go to this PC first', 'ok'); } catch (e) { toast(e.message, 'bad'); drawUpd(); } };
+    const wait = h('select', { 'aria-label': 'When the other PCs follow' }, [[0, 'When I press Release'], [1, 'After 1 hour without problems'], [24, 'After 24 hours without problems'], [72, 'After 3 days without problems']].map(([v, l]) => h('option', { value: v, selected: v === r.waitHours }, l)));
+    wait.onchange = async () => { try { await put({ waitHours: Number(wait.value) }); toast('Saved', 'ok'); } catch (e) { toast(e.message, 'bad'); drawUpd(); } };
+    const on = p => vnorm(p.version) === vnorm(r.version);
+    const chip = p => h('span', { class: 'updchip' }, h('span', { class: 'sdot ' + (r.stage === 'failed' ? 'bad' : on(p) && p.online ? 'ok' : 'wait') }), h('a', { href: '#/d/' + p.id }, p.name),
+      h('span', { class: 'muted' }, on(p) ? (p.online ? 'runs ' + p.version : 'has ' + p.version + ', offline') : r.stage === 'failed' ? 'runs ' + (p.version || '?') : p.online ? 'gets ' + r.version + ' next' : 'offline'),
+      ro ? null : h('button', { class: 'ghost small', 'aria-label': 'Stop testing on ' + p.name, title: 'Stop testing on this PC', onclick: async () => {
+        if (ids.size === 1 && !(await confirmDialog('Without a test PC, new versions go to all PCs at once.', 'Remove'))) return;
+        ids.delete(p.id); try { await put({}); } catch (e) { toast(e.message, 'bad'); drawUpd(); }
+      } }, '\u00d7'));
+    const others = r.waiting === 1 ? '1 PC does' : r.waiting + ' PCs do';
+    const release = (label, ask, cls) => ro ? null : actionButton(label, async () => {
+      if (!(await confirmDialog(ask, label))) return;
+      await api('POST', '/api/update/release', { version: r.version }); toast('Released. Online PCs update within minutes.', 'ok'); drawUpd();
+    }, cls);
+    let state = null;
+    if (ids.size && r.version) {
+      if (r.stage === 'testing') state = h('div', { class: 'notice row spread' }, h('span', null, r.testPcs.some(on) ? 'Agent ' + r.version + ' is being tried since ' + fmtAgo(r.testPcs.filter(on).map(p => p.since).filter(Boolean).sort()[0] || r.since) + '.' : 'Agent ' + r.version + ' waits for a test PC to install it.', ' The other PCs stay on the version they run.'),
+        release('Release now', 'Agent ' + r.version + ' has not proved itself yet. Give it to all PCs anyway?', ''));
+      else if (r.stage === 'ready') state = h('div', { class: 'notice ok row spread' }, h('span', null, h('b', null, 'Agent ' + r.version + ' runs well. '), r.waiting ? others + ' not have it yet.' : 'Every PC has it.'), release('Release', 'Give agent ' + r.version + ' to all PCs?', 'primary'));
+      else if (r.stage === 'released') state = h('div', { class: 'muted small-text' }, 'Agent ' + r.version + ' is released to all PCs.');
+    }
+    if (r.stage === 'failed') state = h('div', { class: 'notice bad row spread' }, h('span', null, h('b', null, 'Agent ' + r.version + ' was stopped: '), r.why + '. PCs without it stay on the version they run.'),
+      release('Release anyway', 'This version did not work: ' + r.why + '. Give it to all PCs anyway?', 'danger'));
+    return h('section', { class: 'updsec' }, h('div', { class: 'updsechead' }, h('b', null, 'Try new versions on a test PC first')),
+      state,
+      ids.size ? h('div', { class: 'updplat' }, r.testPcs.map(chip)) : h('div', { class: 'muted small-text' }, 'No test PC is chosen, so new agent versions go to all PCs at once. Choose a PC of your own; a Windows PC is best, because most problems show up there.'),
+      ro ? null : h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Test PCs'), add), ids.size ? h('label', { class: 'field' }, h('span', null, 'The other PCs follow'), wait) : null),
+      h('div', { class: 'muted small-text' }, 'A PC on which a new agent does not start or cannot connect goes back to the version before by itself.'));
   };
   // Scheduled server updates: Helm installs a newer release of itself inside this window, never during a remote session.
   const serverWindowBox = (u) => {

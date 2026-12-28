@@ -53,6 +53,8 @@ func main() {
 		os.Exit(agent.RunChat(os.Args[2:]))
 	case "tray":
 		os.Exit(agent.RunTray(os.Args[2:]))
+	case "update-watch": // Windows: started by the agent itself during an update
+		agent.RunUpdateWatch(log.New(newLogWriter(filepath.Join(agent.DefaultDataDir(), "update.log")), "", log.LstdFlags))
 	case "service":
 		err := agent.RunService(agent.ServiceName, func(ctx context.Context) { runAgent(ctx, nil) })
 		if err != nil {
@@ -112,7 +114,7 @@ func runAgent(ctx context.Context, o *overrides) {
 		}
 	}
 	if o == nil && agent.GuardUpdate(data, version, logger) {
-		os.Exit(1) // systemd or launchd starts the version that was put back
+		os.Exit(1) // the service manager starts the version that was put back
 	}
 	exe, _ := os.Executable()
 	a, err := agent.New(agent.Config{Server: server, EnrollToken: token, ConsentMode: consent, DataDir: data,

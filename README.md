@@ -59,6 +59,8 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 * **Hardware health:** warns when a disk shows signs of failure or a laptop battery is worn, on Windows, Mac and Linux.
 * **USB and program control:** blocks USB drives or makes them read only, and closes programs you name, per plan or PC. Approve
   a single drive, or unlock a PC for 1 or 24 hours.
+* **Safe updates:** a new agent goes to your test PC first and to the others when you release it. A PC or server on which a
+  new version does not work goes back to the one before by itself.
 * **Console:** vulnerability scanner with CVE matching that also applies the recommended fixes and checks the result, alerts by push, e-mail and Telegram, reports,
   quiet hours, repair scripts that run on an alert, watched routers and printers, sign-in with a passkey, users with roles,
   daily backups with an encrypted copy elsewhere, an outside alarm, a brand colour, installable on a phone.

@@ -9,13 +9,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
+
+	"helm/internal/proto"
 )
 
-// On Linux and macOS an update of the agent keeps the previous program until the new one has reached the server. A new
-// version that keeps stopping, or that cannot connect, is replaced by the previous one, so a bad release can not cut off
-// a machine for good. (Windows keeps its own copy, see applyUpdate in plat_windows.go.)
+// An update of the agent keeps the previous program until the new one has reached the server. A new version that keeps
+// stopping, or that cannot connect, is replaced by the previous one, so a bad release can not cut off a machine for good.
+// On Windows the previous program also watches the new one from the outside (superviseUpdate), because an antivirus
+// program may take the new file away, and then nothing of it is left to notice.
 
 type updateMark struct {
 	From   string    `json:"from"`
@@ -28,12 +32,21 @@ type updateMark struct {
 	Why    string    `json:"why,omitempty"`
 }
 
+// guardWait is how long a new version may take to reach the server. It is a string so that a test build can shorten it.
+var guardWait = "30m"
+
+func guardConnect() time.Duration {
+	if d, err := time.ParseDuration(guardWait); err == nil && d > 0 {
+		return d
+	}
+	return 30 * time.Minute
+}
+
 const (
-	guardStarts  = 4                // this many starts without reaching the server put the previous version back
-	guardConnect = 30 * time.Minute // and so does this long without reaching it
-	guardSettle  = time.Minute      // connected for this long counts as working
-	retryUndone  = 24 * time.Hour   // an undone version is tried again after a day: perhaps only the network was down
-	maxUndone    = 3                // but not for ever
+	guardStarts = 4              // this many starts without reaching the server put the previous version back
+	guardSettle = time.Minute    // connected for this long counts as working
+	retryUndone = 24 * time.Hour // an undone version is tried again after a day: perhaps only the network was down
+	maxUndone   = 3              // but not for ever
 )
 
 func (a *Agent) markPath() string { return updateMarkPath(a.cfg.DataDir) }
@@ -59,12 +72,61 @@ func (m *updateMark) save(dir string) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, updateMarkPath(dir))
+	return patiently(func() error { return os.Rename(tmp, updateMarkPath(dir)) })
 }
 
-// undo puts the previous program back in one step.
+func removeMark(dir string) error { return removeFile(updateMarkPath(dir)) }
+
+func removeFile(path string) error {
+	return patiently(func() error {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	})
+}
+
+// patiently tries again for two seconds on Windows, where a file cannot be replaced or removed while another process
+// (the watcher, a virus scanner) happens to be reading it.
+func patiently(fn func() error) error {
+	err := fn()
+	for i := 0; err != nil && runtime.GOOS == "windows" && i < 20; i++ {
+		time.Sleep(100 * time.Millisecond)
+		err = fn()
+	}
+	return err
+}
+
+// nextProgram and prevProgram name the files next to the installed program during an update.
+func nextProgram(exe string) string { return besideProgram(exe, "new") }
+func prevProgram(exe string) string { return besideProgram(exe, "prev") }
+
+func besideProgram(exe, what string) string {
+	if runtime.GOOS == "windows" { // it only runs files that end in .exe
+		return strings.TrimSuffix(exe, ".exe") + "." + what + ".exe"
+	}
+	return exe + "." + what
+}
+
+// undo puts the previous program back. Outside Windows that is one step.
 func (m *updateMark) undo(dir, why string) error {
-	if err := os.Rename(m.Exe+".prev", m.Exe); err != nil {
+	prev := prevProgram(m.Exe)
+	if runtime.GOOS == "windows" { // a running program can be renamed there, but not replaced
+		if _, err := os.Stat(prev); err != nil {
+			return err
+		}
+		failed := asideName(m.Exe)
+		moved := patiently(func() error { return os.Rename(m.Exe, failed) })
+		if moved != nil && !errors.Is(moved, os.ErrNotExist) {
+			return moved
+		}
+		if err := patiently(func() error { return os.Rename(prev, m.Exe) }); err != nil {
+			if moved == nil {
+				_ = os.Rename(failed, m.Exe)
+			}
+			return err
+		}
+	} else if err := os.Rename(prev, m.Exe); err != nil {
 		return err
 	}
 	m.Undone, m.Why, m.At, m.Starts = true, why, time.Now(), 0
@@ -80,8 +142,8 @@ func GuardUpdate(dir, version string, l *log.Logger) bool {
 		return false
 	}
 	if m.To != version { // installed by hand or by a package since
-		_ = os.Remove(updateMarkPath(dir))
-		_ = os.Remove(m.Exe + ".prev")
+		_ = removeMark(dir)
+		_ = os.Remove(prevProgram(m.Exe))
 		return false
 	}
 	m.Starts++
@@ -105,12 +167,16 @@ func (a *Agent) watchUpdate(ctx context.Context, wait time.Duration, exit func()
 	if m == nil || m.Undone || m.To != a.cfg.Version {
 		return
 	}
-	select {
-	case <-ctx.Done():
-		return
-	case <-a.reached:
-		return
-	case <-time.After(wait):
+	// Counted in small steps: the hours a laptop spends asleep must not use up the time.
+	const steps = 60
+	for range steps {
+		select {
+		case <-ctx.Done():
+			return
+		case <-a.reached:
+			return
+		case <-time.After(wait / steps):
+		}
 	}
 	if err := m.undo(a.cfg.DataDir, "it did not reach the server"); err != nil {
 		a.log.Printf("update to %s did not reach the server and version %s could not be put back: %v", m.To, m.From, err)
@@ -128,8 +194,11 @@ func (a *Agent) confirmUpdate() {
 		if m == nil || m.Undone || m.To != a.cfg.Version {
 			return
 		}
-		_ = os.Remove(a.markPath())
-		_ = os.Remove(m.Exe + ".prev")
+		if err := removeMark(a.cfg.DataDir); err != nil {
+			a.log.Printf("update to %s works, but that could not be noted: %v", m.To, err)
+			return
+		}
+		_ = os.Remove(prevProgram(m.Exe)) // on Windows it may still be running; CleanupOldBinary removes it later
 		a.log.Printf("update to %s works", m.To)
 	})
 }
@@ -150,14 +219,28 @@ func (a *Agent) mayInstall(version string, byHand bool) error {
 	return nil
 }
 
-// installAgent puts the program next to the running one, runs it once, keeps the running one as <exe>.prev and swaps
-// them in one step. There is no moment without a program at exe.
+// undone is what the server is told about an update that was taken back here.
+func (a *Agent) undone() *proto.UndoneUpdate {
+	m := readUpdateMark(a.cfg.DataDir)
+	if m == nil || !m.Undone {
+		return nil
+	}
+	return &proto.UndoneUpdate{Version: m.To, Why: m.Why, At: m.At}
+}
+
+// asideName is an unused name for a program file that is on its way out.
+func asideName(exe string) string {
+	return fmt.Sprintf("%s.old-%d", exe, time.Now().UnixNano())
+}
+
+// installAgent puts the program next to the running one, runs it once, keeps the running one as prevProgram and swaps
+// them. Outside Windows there is no moment without a program at exe.
 func (a *Agent) installAgent(ctx context.Context, exe, newExe, version string) error {
 	b, err := os.ReadFile(newExe)
 	if err != nil {
 		return err
 	}
-	next, prev := exe+".new", exe+".prev"
+	next, prev := nextProgram(exe), prevProgram(exe)
 	if err := writeProgram(next, b); err != nil {
 		_ = os.Remove(next)
 		return err
@@ -167,10 +250,16 @@ func (a *Agent) installAgent(ctx context.Context, exe, newExe, version string) e
 		return err
 	}
 	if err := os.Remove(prev); err != nil && !errors.Is(err, os.ErrNotExist) {
-		_ = os.Remove(next)
-		return err
+		if os.Rename(prev, asideName(exe)) != nil { // on Windows one that still runs can be moved away
+			_ = os.Remove(next)
+			return err
+		}
 	}
-	if err := os.Link(exe, prev); err != nil { // a file system without hard links
+	lerr := errors.ErrUnsupported // Windows needs a file of its own: a linked one counts as running, too
+	if runtime.GOOS != "windows" {
+		lerr = os.Link(exe, prev)
+	}
+	if lerr != nil {
 		old, rerr := os.ReadFile(exe)
 		if rerr == nil {
 			rerr = writeProgram(prev, old)
@@ -188,12 +277,112 @@ func (a *Agent) installAgent(ctx context.Context, exe, newExe, version string) e
 		_ = os.Remove(next)
 		return err
 	}
-	if err := os.Rename(next, exe); err != nil {
+	if err := swapProgram(next, exe); err != nil {
 		_ = os.Remove(next)
-		_ = os.Remove(a.markPath())
+		_ = removeMark(a.cfg.DataDir)
 		return err
 	}
 	return nil
+}
+
+func swapProgram(next, exe string) error {
+	if runtime.GOOS != "windows" {
+		return os.Rename(next, exe)
+	}
+	old := asideName(exe)
+	if err := os.Rename(exe, old); err != nil {
+		return err
+	}
+	if err := patiently(func() error { return os.Rename(next, exe) }); err != nil {
+		_ = os.Rename(old, exe)
+		return err
+	}
+	return nil
+}
+
+// service is the installed agent as seen from outside.
+type service interface {
+	Running() bool
+	Start() error
+	Stop() error
+}
+
+// superviseUpdate restarts the agent on its new version and stays until that version has reached the server. When it does
+// not run, or does not get there in time, the previous version is put back. It runs in the previous program.
+func superviseUpdate(ctx context.Context, dir string, sv service, every, down, limit time.Duration, l *log.Logger) {
+	first := readUpdateMark(dir)
+	if first == nil || first.Undone {
+		return
+	}
+	if err := sv.Stop(); err != nil {
+		l.Printf("stop: %v", err)
+	}
+	if err := sv.Start(); err != nil {
+		l.Printf("start: %v", err)
+	}
+	why := ""
+	gone := 0
+	var waited, off time.Duration // counted in steps, so that sleep does not use up the time
+	for why == "" {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+		if _, err := os.Stat(updateMarkPath(dir)); errors.Is(err, os.ErrNotExist) {
+			if gone++; gone >= 2 { // twice, because the file is replaced now and then
+				l.Printf("version %s works", first.To)
+				return
+			}
+			continue
+		}
+		gone = 0
+		if m := readUpdateMark(dir); m != nil && (m.Undone || m.To != first.To) {
+			l.Printf("version %s was already taken back or replaced", first.To)
+			if m.Undone && !sv.Running() { // sooner than the service manager would
+				if err := sv.Start(); err != nil {
+					l.Printf("start: %v", err)
+				}
+			}
+			return
+		}
+		waited += every
+		if sv.Running() {
+			off = 0
+		} else if off += every; off >= down {
+			why = "it does not run on this PC"
+			if _, err := os.Stat(first.Exe); err != nil {
+				why = "its program file was removed, perhaps by an antivirus program"
+			}
+		} else if err := sv.Start(); err != nil {
+			l.Printf("start: %v", err)
+		}
+		if waited >= limit {
+			why = "it did not reach the server"
+		}
+	}
+	if err := sv.Stop(); err != nil {
+		l.Printf("stop: %v", err)
+	}
+	m := readUpdateMark(dir) // it may have settled while the service was stopping
+	if _, err := os.Stat(updateMarkPath(dir)); err == nil && m == nil {
+		m = first
+	}
+	if m != nil && !m.Undone {
+		if err := m.undo(dir, why); err != nil {
+			l.Printf("version %s could not be put back: %v", m.From, err)
+		} else {
+			l.Printf("%s: %s; went back to %s", m.To, why, m.From)
+		}
+	}
+	for i := 0; i < 10; i++ {
+		if err := sv.Start(); err == nil || sv.Running() {
+			return
+		} else {
+			l.Printf("start: %v", err)
+		}
+		time.Sleep(every)
+	}
 }
 
 // selfCheck runs a downloaded program once: it must start on this machine and report the announced version.

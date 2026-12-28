@@ -121,6 +121,12 @@ from a monitoring service outside your network, for example healthchecks.io or U
 is well. When it stops, because of a power cut, a broken router or a failed SD card, that service messages you. Nothing about
 your PCs is sent.
 
+## New versions of Helm Cloud
+
+New agents can go to a test PC of yours first, and reach the other PCs only when you press **Release**. Choose the PC under
+*Settings → Updates → Try new versions on a test PC first*. A PC on which a new agent does not start or cannot connect goes back to
+the version before by itself, and so does the server. [INSTALL.md](INSTALL.md#try-new-agents-on-a-test-pc-first) has the details.
+
 ## Patch window
 
 Settings, Updates, Patch window installs pending updates by itself on online PCs: pick the days, start time and length,

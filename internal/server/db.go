@@ -41,6 +41,8 @@ type Settings struct {
 	BackupCopy   BackupCopy    `json:"backupCopy"`
 	Quiet        QuietHours    `json:"quiet"`
 	ShortRoute   ShortRoute    `json:"shortRoute"`
+	// Rollout: which PCs try a new agent version first (see rollout.go).
+	Rollout RolloutSettings `json:"rollout"`
 }
 
 // GoogleSettings holds the OAuth client of the Google Cloud project and the one address allowed to sign in.
@@ -230,6 +232,7 @@ type dbData struct {
 	USBUnlock  map[string]time.Time                  `json:"usbUnlock,omitempty"` // device id -> USB drives are allowed until then
 	Notices    []Notice                              `json:"notices,omitempty"`   // what the owner must know about the server itself
 	BadUpdate  string                                `json:"badUpdate,omitempty"` // a server version that was installed here and undone
+	Rollout    *Rollout                              `json:"rollout,omitempty"`   // how far the newest agent version has got
 	Watches    []*Watch                              `json:"watches,omitempty"`   // routers, printers and other devices without an agent
 	Held       []HeldMsg                             `json:"held,omitempty"`      // alert messages waiting to be sent (quiet hours, grouping)
 	Maint      map[string]*Maintenance               `json:"maint,omitempty"`     // device id -> maintenance mode

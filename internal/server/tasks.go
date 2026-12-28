@@ -225,6 +225,9 @@ func firstLine(s string, max int) string {
 func (s *Server) hookTasks() {
 	prev := s.hub.onFinish
 	s.hub.onStart = func(j Job) {
+		if j.Name == "agent.update" && j.Actor != rolloutActor { // someone wants it on this PC, tested or not
+			s.byHand.Store(j.DeviceID, time.Now())
+		}
 		if _, ok := jobTasks[j.Name]; ok {
 			s.taskStart(j.ID, j.Name, jobTitle(j.Name, j.Args), j.DeviceID, j.Actor)
 		}

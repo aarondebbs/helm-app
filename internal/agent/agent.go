@@ -99,6 +99,9 @@ type Agent struct {
 	kept    keptScreen
 }
 
+// processStart tells the server a restart of the agent from a lost connection.
+var processStart = time.Now()
+
 // New creates an agent.
 func New(cfg Config, logger *log.Logger) (*Agent, error) {
 	cfg.Server = strings.TrimRight(strings.TrimSpace(cfg.Server), "/")
@@ -187,7 +190,7 @@ func (a *Agent) Run(ctx context.Context) {
 	go a.controlLoop(ctx)
 	go a.sleepWatch(ctx)
 	a.outage.begin(time.Now(), true)
-	go a.watchUpdate(ctx, guardConnect, func() { os.Exit(1) })
+	go a.watchUpdate(ctx, guardConnect(), func() { os.Exit(1) })
 	backoff := 3 * time.Second
 	for ctx.Err() == nil {
 		started := time.Now()
@@ -432,6 +435,7 @@ func (a *Agent) collectHello() proto.Hello {
 		Arch: runtime.GOARCH, User: user, MACs: macs, IPs: ips, ConsentMode: a.cfg.ConsentMode, CanRDP: canHostRDP(ed), Control: true, Chassis: detectChassis(ed)}
 	h.Vendor, h.Model = detectMake()
 	h.ChatFiles, h.ChatKey = true, a.chatPublicKey()
+	h.Undone, h.Started = a.undone(), processStart.Unix()
 	return h
 }
 

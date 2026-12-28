@@ -127,3 +127,101 @@ func TestAgentUpdateIsKeptOnceItWorked(t *testing.T) {
 		t.Error("nothing was tidied up")
 	}
 }
+
+// fakeService runs the "program" the way the service manager would: ok says whether the installed one stays up.
+type fakeService struct {
+	exe           string
+	ok            func(program string) bool
+	up            bool
+	starts, stops int
+	onStart       func(program string)
+}
+
+func (f *fakeService) Running() bool { return f.up }
+func (f *fakeService) Stop() error   { f.up = false; f.stops++; return nil }
+func (f *fakeService) Start() error {
+	f.starts++
+	b, err := os.ReadFile(f.exe)
+	if err != nil {
+		return err
+	}
+	if f.up = f.ok(string(b)); !f.up {
+		return os.ErrProcessDone
+	}
+	if f.onStart != nil {
+		f.onStart(string(b))
+	}
+	return nil
+}
+
+func TestUpdateIsWatchedFromOutside(t *testing.T) {
+	setup := func(t *testing.T) (*Agent, *fakeService) {
+		a, exe := guardAgent(t, "1.0.0")
+		next := filepath.Join(t.TempDir(), "new")
+		writeScript(t, next, "2.0.0")
+		if err := a.installAgent(context.Background(), exe, next, "2.0.0"); err != nil {
+			t.Fatal(err)
+		}
+		return a, &fakeService{exe: exe, up: true, ok: func(string) bool { return true }}
+	}
+	watch := func(a *Agent, f *fakeService) {
+		superviseUpdate(context.Background(), a.cfg.DataDir, f, time.Millisecond, 20*time.Millisecond, 200*time.Millisecond, a.log)
+	}
+	undone := func(t *testing.T, a *Agent, f *fakeService, why string) {
+		t.Helper()
+		holds(t, f.exe, "1.0.0")
+		u := a.undone()
+		if u == nil || u.Version != "2.0.0" || !strings.Contains(u.Why, why) || !f.up {
+			t.Errorf("undone %+v, running %v; want %q", u, f.up, why)
+		}
+	}
+	t.Run("works", func(t *testing.T) {
+		a, f := setup(t)
+		f.onStart = func(string) {
+			b := &Agent{cfg: a.cfg, log: a.log, reached: make(chan struct{})}
+			b.cfg.Version = "2.0.0"
+			b.confirmUpdate()
+		}
+		watch(a, f)
+		holds(t, f.exe, "2.0.0")
+		if f.stops != 1 || !f.up || a.undone() != nil {
+			t.Errorf("stops %d, running %v, undone %v", f.stops, f.up, a.undone())
+		}
+	})
+	t.Run("does not start", func(t *testing.T) {
+		a, f := setup(t)
+		f.ok = func(p string) bool { return !strings.Contains(p, "2.0.0") }
+		watch(a, f)
+		undone(t, a, f, "does not run")
+	})
+	t.Run("file taken away", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip()
+		}
+		a, f := setup(t)
+		f.ok = func(p string) bool {
+			if strings.Contains(p, "2.0.0") {
+				os.Remove(f.exe)
+				return false
+			}
+			return true
+		}
+		watch(a, f)
+		undone(t, a, f, "removed")
+	})
+	t.Run("never connects", func(t *testing.T) {
+		a, f := setup(t)
+		watch(a, f)
+		undone(t, a, f, "did not reach")
+	})
+	t.Run("already undone by itself", func(t *testing.T) {
+		a, f := setup(t)
+		f.onStart = func(p string) {
+			if strings.Contains(p, "2.0.0") {
+				_ = readUpdateMark(a.cfg.DataDir).undo(a.cfg.DataDir, "itself")
+			}
+		}
+		watch(a, f)
+		undone(t, a, f, "itself")
+	})
+}

@@ -76,6 +76,7 @@ type UpdateStatus struct {
 	Manual        bool              `json:"manualAgents"`
 	Imported      string            `json:"imported,omitempty"`
 	Platform      string            `json:"platform"`
+	Rollout       rolloutView       `json:"rollout"`
 }
 
 // canSelfUpdate says whether this build can replace its own binary and restart.
@@ -245,6 +246,7 @@ func (s *Server) updateStatus() UpdateStatus {
 	st.AgentReleases, st.KeyConfigured = s.listReleases(), u.pub != nil
 	st.ServerNewer = st.Latest != "" && s.cfg.Version != "dev" && semverNewer(st.Latest, s.cfg.Version)
 	st.CanApply = u.pub != nil && canSelfUpdate()
+	st.Rollout = s.rolloutView()
 	st.Platform = runtime.GOOS + "/" + runtime.GOARCH
 	return st
 }

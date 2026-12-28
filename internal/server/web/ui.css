@@ -611,7 +611,7 @@ html[data-text] .inbox { height: calc((100vh - 230px) / var(--z, 1)); }
 .updbehind { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .updplat { display: flex; flex-wrap: wrap; gap: 8px; }
 .updchip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel2); font-size: 13px; }
-.updchip .sdot { width: 7px; height: 7px; animation: none; } .updchip b { font-variant-numeric: tabular-nums; }
+.updchip .sdot { width: 7px; height: 7px; animation: none; } .updchip .sdot.wait { background: var(--accent); } .updchip b { font-variant-numeric: tabular-nums; }
 .updsetrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
 .updsetrow > :first-child { min-width: 0; }
 .timeline { list-style: none; margin: 0 0 10px; padding: 0 0 0 4px; position: relative; }

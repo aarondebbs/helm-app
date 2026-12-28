@@ -29,10 +29,12 @@ q "UPDATE \`Property\` SET \`Value\`='SERVER;TOKEN;CONSENT;ALLOWINSECURE;WIX_DOW
 q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('SvcRecovery',3170,'TARGETDIR','\"[System64Folder]sc.exe\" failure HelmAgent reset= 86400 actions= restart/5000/restart/15000/restart/60000')"
 q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('CleanRegistry',3170,'TARGETDIR','\"[System64Folder]reg.exe\" delete HKLM\\SOFTWARE\\Helm /f /reg:64')"
 q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('CleanData',3170,'TARGETDIR','\"[System64Folder]cmd.exe\" /c rd /s /q \"[CommonAppDataFolder]Helm\"')"
+q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('CleanUpdates',3170,'TARGETDIR','\"[System64Folder]cmd.exe\" /c del /q \"[INSTALLDIR]helm-agent.exe.old*\" \"[INSTALLDIR]helm-agent.prev.exe\" \"[INSTALLDIR]helm-agent.new.exe\"')"
 # before StartServices(5900), after InstallServices(5800); clean-up only on a real uninstall (not an upgrade)
 q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('SvcRecovery','NOT REMOVE',5850)"
 q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('CleanRegistry','REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE',3490)"
 q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('CleanData','REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE',3491)"
+q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('CleanUpdates','REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE',3492)"
 
 # --- summary: mark as 64-bit / Windows Installer 5.0
 echo "built $OUT ($(stat -c %s "$OUT") bytes)"

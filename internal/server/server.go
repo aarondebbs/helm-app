@@ -53,6 +53,8 @@ type Server struct {
 	oidc       oidcStore
 	upd        *updater
 	looks      focusLooks // see focus.go
+	byHand     sync.Map   // device id -> when someone pressed Update agent now (rollout.go)
+	pushed     sync.Map   // device id -> agent version it was told to get
 	loginIP    *limiter
 	loginAcct  *limiter
 	agentIP    *limiter
@@ -148,27 +150,33 @@ func (s *Server) Store() *Store { return s.st }
 func (s *Server) StartBackground() {
 	s.upSince.Store(time.Now())
 	s.cve.start()
-	s.wg.Add(19)
-	go s.loop(5*time.Minute, s.keepShortRoute)
-	go s.loop(time.Hour, s.autoBackup)
-	go s.loop(10*time.Minute, func() { s.copyBackups(false) })
-	go s.loop(time.Minute, s.alarmTick)
-	go s.loop(30*time.Second, s.runWatches)
-	go s.loop(time.Hour, s.autoUpdateCheck)
-	go s.loop(5*time.Minute, s.autoServerUpdate)
-	go s.loop(10*time.Minute, s.autoInventory)
-	go s.loop(10*time.Minute, s.autoHealth)
-	go s.loop(30*time.Second, s.evalAlerts)
-	go s.loop(5*time.Second, s.chatFlush)
-	go s.loop(time.Hour, s.chatPurge)
-	go s.loop(15*time.Second, s.runDueSchedules)
-	go s.loop(20*time.Second, s.runDueAppJobs)
-	go s.loop(time.Minute, s.sampleUptime)
-	go s.loop(5*time.Minute, s.autoScan)
-	go s.loop(2*time.Minute, s.autoPatch)
-	go s.loop(20*time.Minute, s.autoAV)
-	go s.loop(10*time.Minute, s.autoFix)
-	go s.loop(5*time.Minute, s.autoDisk)
+	s.every(5*time.Minute, s.keepShortRoute)
+	s.every(time.Hour, s.autoBackup)
+	s.every(10*time.Minute, func() { s.copyBackups(false) })
+	s.every(time.Minute, s.alarmTick)
+	s.every(30*time.Second, s.runWatches)
+	s.every(time.Hour, s.autoUpdateCheck)
+	s.every(5*time.Minute, s.autoServerUpdate)
+	s.every(time.Minute, s.rolloutTick)
+	s.every(10*time.Minute, s.autoInventory)
+	s.every(10*time.Minute, s.autoHealth)
+	s.every(30*time.Second, s.evalAlerts)
+	s.every(5*time.Second, s.chatFlush)
+	s.every(time.Hour, s.chatPurge)
+	s.every(15*time.Second, s.runDueSchedules)
+	s.every(20*time.Second, s.runDueAppJobs)
+	s.every(time.Minute, s.sampleUptime)
+	s.every(5*time.Minute, s.autoScan)
+	s.every(2*time.Minute, s.autoPatch)
+	s.every(20*time.Minute, s.autoAV)
+	s.every(10*time.Minute, s.autoFix)
+	s.every(5*time.Minute, s.autoDisk)
+}
+
+// every runs fn in the background until the server closes, which waits for it.
+func (s *Server) every(d time.Duration, fn func()) {
+	s.wg.Add(1)
+	go s.loop(d, fn)
 }
 
 func (s *Server) loop(every time.Duration, fn func()) {
@@ -298,6 +306,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/backups/{name}", s.authed(s.handleBackupDownload, false))
 	mux.HandleFunc("DELETE /api/backups/{name}", s.authed(s.handleBackupDelete, true))
 	mux.HandleFunc("POST /api/update/agents", s.authed(s.handleUpdateAgents, true))
+	mux.HandleFunc("PUT /api/update/rollout", s.authed(s.handleRolloutPut, true))
+	mux.HandleFunc("POST /api/update/release", s.authed(s.handleRolloutRelease, true))
 	mux.HandleFunc("POST /api/update/server", s.authed(s.handleUpdateServer, true))
 	mux.HandleFunc("GET /api/devices/{id}/inventory", s.authed(s.handleDeviceInventory, false))
 	mux.HandleFunc("PUT /api/account/profile", s.authed(s.handleProfileSet, true))

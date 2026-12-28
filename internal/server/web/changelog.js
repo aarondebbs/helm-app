@@ -9,6 +9,17 @@ const CHANGELOG = [
     'A direct connection now often works between two different networks, not only within one.',
     'The status line names the way the picture takes: direct, or short route. When neither works, the session stays on the usual way.',
   ] },
+  { v: '2.1.10', date: '2026-12-28', title: 'Updates that cannot lock you out', new: [
+    'Try new versions on a test PC first: choose a PC of your own under Settings > Updates. A new agent goes there first, and the other PCs wait until you press Release, or follow by themselves after 1 hour, 24 hours or 3 days without problems.',
+    'You get an alert when a version runs well on the test PC, and when one was stopped because it did not.',
+    'Windows PCs go back to the previous agent by themselves when a new one does not start, cannot reach your server or is removed by an antivirus program. Mac and Linux PCs could already do this. It works for every update after this one.',
+  ], better: [
+    'An alert names the PC when an update was taken back there, with the reason.',
+    'PCs never get an agent version that your server has just taken back itself.',
+    'A laptop that sleeps during an update no longer counts that time as a failed connection.',
+  ], fixed: [
+    'The server stopped with an error at every restart, before the changes of the last seconds were saved.',
+  ] },
   { v: '2.1.9', date: '2026-12-28', title: 'Chats only you can read', new: [
     'Support chats are end-to-end encrypted, with their pictures and files. They are locked in your browser and opened only on the PC, and the other way round. Your server and its backups cannot read them.',
     'One chat key opens the chats in your browsers. Make it the first time you open the Inbox and save it well: every other browser or phone asks for it once, and nobody can restore it.',

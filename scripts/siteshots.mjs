@@ -99,7 +99,7 @@ const go = async (p, h) => { await p.goto('about:blank'); await p.goto(url + '/'
   failing = true; await go(p, '#/d/' + id); await p.locator('h3', { hasText: 'Hardware health' }).evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(500); await save(p, 'docs-hardware'); failing = false;
   await go(p, '#/d/' + id + '/control'); await p.waitForTimeout(500); await save(p, 'docs-usb');
   await go(p, '#/settings'); await p.evaluate(() => { tryShortRoute = async () => 40; }); await p.locator('.setnav a', { hasText: 'Remote screen' }).click(); await p.waitForTimeout(400);
-  await p.getByRole('button', { name: 'Check the route' }).click(); await p.getByText('This browser').waitFor(); await p.locator('.toast').first().waitFor({ state: 'detached' }).catch(() => {}); await p.evaluate(() => scrollTo(0, 230)); await p.waitForTimeout(400); await save(p, 'docs-route'); await close(); }
+  await p.getByRole('button', { name: 'Check the route' }).click(); await p.getByText('This browser', { exact: true }).waitFor(); await p.locator('.toast').first().waitFor({ state: 'detached' }).catch(() => {}); await p.evaluate(() => scrollTo(0, 230)); await p.waitForTimeout(400); await save(p, 'docs-route'); await close(); }
 { const { p, id, close } = await open({ ...devices['iPhone 13'], defaultBrowserType: undefined, viewport: { width: 390, height: 844 } });
   await go(p, '#/'); await save(p, 'phone-home'); await go(p, '#/devices'); await save(p, 'phone-pcs'); await go(p, '#/d/' + id); await save(p, 'phone-pc'); await close(); }
 await b.close();
