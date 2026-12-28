@@ -15,9 +15,9 @@
 <meta property="og:image" content="https://aarondebbs.github.io/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=abc4a5a576">
+<link rel="stylesheet" href="style.css?v=b5b2582a96">
 <script>document.documentElement.classList.add("js")</script>
-<script src="festive.js?v=abc4a5a576"></script>
+<script src="festive.js?v=b5b2582a96"></script>
 </head>
 <body class="p-features">
 <a class="skip" href="#main">Skip to content</a>
@@ -62,6 +62,44 @@
   <header class="sechead rv"><h2>In your pocket, too.</h2><p>Open the console in your phone&rsquo;s browser and add it to the Home Screen. On an iPhone, notifications work from there only.</p></header>
   <div class="phones"><div class="phone rv"><img loading="lazy" decoding="async" src="img/phone-pcs.webp" width="1170" height="2532" alt="Helm Cloud on a phone: the list of PCs with their load and security score."></div><div class="phone rv"><img loading="lazy" decoding="async" src="img/phone-home.webp" width="1170" height="2532" alt="Helm Cloud on a phone: one thing needs you, seven of eight PCs online."></div><div class="phone rv"><img loading="lazy" decoding="async" src="img/phone-pc.webp" width="1170" height="2532" alt="Helm Cloud on a phone: one PC with its processor, memory and drive."></div></div>
 </div></section>
+<section class="grey hosting" id="hosting">
+  <div class="wrap">
+    <header class="sechead rv"><h2>Nothing in someone else&rsquo;s cloud.</h2></header>
+    <dl class="rv">
+      <div><dt>No open ports</dt><dd>Agents dial out to your server. There is nothing to open or forward on a client&rsquo;s network.</dd></div>
+      <div><dt>Runs on small hardware</dt><dd>One program and a few data files. A Raspberry Pi is enough.</dd></div>
+      <div><dt>Two-step sign-in</dt><dd>A passkey, a password with an authenticator code, or Google. Dangerous actions ask again.</dd></div>
+      <div><dt>Signed updates</dt><dd>The server and the agents check the signature first, and a backup is taken.</dd></div>
+      <div><dt>HTTPS without the chore</dt><dd>Publish the console with Tailscale Funnel. One command on the server.</dd></div>
+      <div><dt>Goes back by itself</dt><dd>A server or agent update that does not work is undone. You can also go back to any release.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="grey custom" id="custom">
+  <div class="wrap">
+    <header class="sechead rv"><h2>Make it yours.</h2><p>Pick a look and an accent. The preview changes as you go.</p></header>
+    <div class="customgrid">
+      <div class="controls" role="group" aria-label="Customize the console">
+        <div class="ctl"><span class="ctl-l">Look</span><div class="chips" data-ctl="look"></div></div>
+        <div class="ctl"><span class="ctl-l">Accent</span><div class="swatches" data-ctl="accent"></div></div>
+        <div class="ctl"><span class="ctl-l">Mode</span><div class="seg" data-ctl="mode"></div></div>
+        <div class="ctl"><span class="ctl-l">Density</span><div class="seg" data-ctl="density"></div></div>
+        <div class="ctl"><span class="ctl-l">Corners</span><div class="seg" data-ctl="shape"></div></div>
+      </div>
+      <div class="pv" id="pv" aria-label="Live preview of the customized console">
+        <aside class="pv-side"><div class="pv-brand"><span class="pv-logo"><svg viewBox="-35 -35 70 70" aria-hidden="true"><circle r="6.5" fill="currentColor"/><g transform="rotate(0)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(45)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(90)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(135)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(180)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(225)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></g><g transform="rotate(270)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g><g transform="rotate(315)"><line x1="10" y1="0" x2="22" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="currentColor"/></g></svg></span><b>Helm Cloud</b></div><span class="pv-nav on">Home</span><span class="pv-nav">PCs</span><span class="pv-nav">Security</span><span class="pv-nav">Software</span><span class="pv-nav">Settings</span></aside>
+        <div class="pv-main">
+          <h3>3 things need you.</h3>
+          <div class="pv-cards"><div><b>7 of 8</b><small>PCs online</small></div><div><b>94</b><small>Security score</small></div><div><b>3</b><small>Open alerts</small></div></div>
+          <div class="pv-list"><div><i class="bad"></i><span>Disk almost full</span><em>WAREHOUSE-PC</em></div><div><i class="warn"></i><span>Processor busy for 20 minutes</span><em>WAREHOUSE-PC</em></div><div><i></i><span>Offline for 5 hours</span><em>DANA-LAPTOP</em></div></div>
+          <span class="pv-btn">Scan all PCs</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="endcta"><div class="wrap rv"><h2>Ready to try it?</h2><p>A spare PC or a Raspberry Pi is all you need.</p><div class="cta"><a class="btn primary big" href="download.html">Download</a><a class="go" href="docs.html">Read the docs</a></div></div></section>
 
 </main>
@@ -72,7 +110,7 @@
     <span class="links"><a href="https://github.com/aarondebbs/helm-app">Source</a><a href="https://github.com/aarondebbs/helm-app/releases">Releases</a><a href="docs.html">Docs</a><a href="whats-new.html">What's new</a></span></div>
   </div>
 </footer>
-<script src="site.js?v=abc4a5a576"></script>
-<script src="scroll.js?v=abc4a5a576" defer></script>
+<script src="site.js?v=b5b2582a96"></script>
+<script src="scroll.js?v=b5b2582a96" defer></script><script src="custom.js?v=b5b2582a96" defer></script>
 </body>
 </html>

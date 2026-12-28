@@ -90,9 +90,11 @@ async function open(opts) {
   });
   return { p, id: base.id, close: () => c.close() };
 }
-const save = async (p, name, q = 88) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-c:v', 'libwebp', '-quality', String(q), path.join(OUT, name + '.webp')]); if (!['phone-pcs', 'docs-fixes', 'docs-encryption', 'docs-hardware', 'docs-usb', 'docs-route'].includes(name)) fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
+// lossless: small text in a picture of a screen goes soft otherwise, and these pictures stay small anyway.
+// At most 2560 wide: a phone unpacks the whole picture into memory, and a page full of larger ones stutters
+const save = async (p, name) => { const f = `/tmp/shot-${name}.png`; await p.screenshot({ path: f }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-vf', "scale='min(2560,iw)':-1:flags=lanczos", '-c:v', 'libwebp', '-lossless', '1', '-compression_level', '6', path.join(OUT, name + '.webp')]); if (!['phone-pcs', 'docs-fixes', 'docs-encryption', 'docs-hardware', 'docs-usb', 'docs-route'].includes(name)) fs.copyFileSync(path.join(OUT, name + '.webp'), path.join(OUT, '..', '..', 'docs', 'img', name + '.webp')); console.log(name, fs.statSync(path.join(OUT, name + '.webp')).size); };
 const go = async (p, h) => { await p.goto('about:blank'); await p.goto(url + '/' + h); await p.waitForTimeout(1800); };
-{ const { p, id, close } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+{ const { p, id, close } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 3 });
   await go(p, '#/'); await save(p, 'home'); await go(p, '#/devices'); await save(p, 'pcs'); await go(p, '#/d/' + id); await save(p, 'pc-detail'); await go(p, '#/security'); await save(p, 'security'); await close(); }
 { const { p, id, close } = await open({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
   await go(p, '#/d/' + id + '/security'); await p.click('text=Apply recommended fixes'); await p.waitForSelector('.fixpick'); await p.waitForTimeout(500); await save(p, 'docs-fixes'); await go(p, '#/security/disks'); await save(p, 'docs-encryption');
