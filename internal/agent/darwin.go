@@ -629,7 +629,7 @@ func (a *Agent) macScanConfig(ctx context.Context) (any, error) {
 		"The macOS application firewall is on.", "The macOS application firewall is off.", "System Settings → Network → Firewall → turn it on.")
 	fv, _ := lrun(ctx, 10*time.Second, nil, "fdesetup", "status")
 	add("filevault", "Disk encrypted (FileVault)", "Data protection", "high", strings.Contains(fv, "FileVault is On"),
-		"FileVault disk encryption is on.", "FileVault is not enabled: the disk can be read if the Mac is lost or stolen.", "System Settings → Privacy & Security → FileVault → Turn On.")
+		"FileVault disk encryption is on.", "FileVault is not enabled: the disk can be read if the Mac is lost or stolen.", "Turn it on under Disk encryption on this Mac's Security page. Helm Cloud keeps the recovery key.")
 	sip, _ := lrun(ctx, 10*time.Second, nil, "csrutil", "status")
 	add("sip", "System Integrity Protection enabled", "System", "high", strings.Contains(sip, "enabled"),
 		"System Integrity Protection is enabled.", "System Integrity Protection is disabled.", "Boot to Recovery and run 'csrutil enable'.")

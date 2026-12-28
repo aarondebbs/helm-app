@@ -22,7 +22,7 @@ function groupFindings(list) {
     for (const x of g.items) for (const d of x.devices || []) if (!devs[d.id] || !devs[d.id].step) devs[d.id] = d;
     const n = real.length, worst = SEV_ORDER.filter(s => real.some(x => x.severity === s)).map(s => real.filter(x => x.severity === s).length + ' ' + s);
     return { group: g.group, items: g.items, kind: 'cve', severity: top.severity, software: top.software, version: top.version, title: top.software + ': ' + n + ' known vulnerabilities',
-      detail: cap(worst.join(', ')) + '.', fix: (real.find(x => x.fix) || {}).fix, accepted: top.accepted, noFix: real.every(x => x.noFix), exploited: real.some(x => x.exploited),
+      detail: cap(worst.join(', ')) + '.', fix: (real.find(x => x.fix) || {}).fix, accepted: top.accepted, noFix: real.every(x => x.noFix), unscored: real.every(x => x.unscored), exploited: real.some(x => x.exploited),
       step: (real.find(x => x.step) || {}).step, devices: top.devices ? Object.values(devs) : undefined };
   });
 }
@@ -30,12 +30,20 @@ function groupFindings(list) {
 const nvdLink = x => x.cve ? h('a', { href: 'https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(x.cve), target: '_blank', rel: 'noopener noreferrer' }, 'NVD ↗') : null;
 const cvss = x => x.score ? h('span', { class: 'muted' }, 'CVSS ' + x.score.toFixed(1)) : null;
 
+// scanErrors tells in plain words which checks are missing. What the PC answered exactly is one click away.
+function scanErrors(v) {
+  return h('div', { class: 'notice warn scanerr' }, h('b', null, 'Some checks did not complete'),
+    h('ul', null, v.errors.map(e => h('li', null, e))),
+    h('p', { class: 'small-text' }, v.hasData ? 'The results below cover the other checks.' : 'Scan again in a few minutes.'),
+    v.errorDetails && v.errorDetails.length ? h('details', null, h('summary', null, 'Technical details'), h('pre', null, v.errorDetails.join('\n\n'))) : null);
+}
+
 // The text part of a finding, shared by the Security page and a PC's Security tab. open remembers unfolded programs.
 function findingText(x, open, extra) {
   const byHand = !x.step && !(x.devices || []).some(d => d.step) && !x.accepted && x.severity !== 'info';
   return h('div', { class: 'fmain2' },
     h('div', { class: 'ft' }, x.title, x.group && x.version && !x.devices ? h('span', { class: 'muted fver' }, 'version ' + x.version) : null, nvdLink(x), cvss(x),
-      x.accepted ? h('span', { class: 'badge' }, 'accepted risk') : null, x.noFix ? h('span', { class: 'badge' }, 'no update published') : null, x.exploited ? h('span', { class: 'badge kev' }, 'actively exploited') : null),
+      x.accepted ? h('span', { class: 'badge' }, 'accepted risk') : null, x.unscored && !x.accepted ? h('span', { class: 'badge', title: 'There is nothing newer to install, so this does not lower the score' }, 'no update available') : x.noFix ? h('span', { class: 'badge' }, 'no update available') : null, x.exploited ? h('span', { class: 'badge kev' }, 'actively exploited') : null),
     x.detail ? h('div', { class: 'fd' }, x.detail) : null,
     x.fix ? h('div', { class: byHand ? 'ff hand' : 'ff' }, byHand ? h('b', null, 'By hand: ') : '→ ', x.fix) : null,
     x.group ? h('details', { class: 'cves', open: open.has(x.group), ontoggle: e => { if (e.target.open) open.add(x.group); else open.delete(x.group); } },

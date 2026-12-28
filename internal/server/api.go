@@ -344,6 +344,7 @@ func (s *Server) handleApprove(w http.ResponseWriter, r *http.Request, sess *ses
 		a.setModules([]string{"rmm"})
 		a.approved.Store(true)
 		_ = a.send(proto.Frame{T: proto.TApproved})
+		s.diskConnected(a)
 	}
 	s.record(r, "device_approved", id, "")
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -411,6 +412,7 @@ func (s *Server) handleOnboard(w http.ResponseWriter, r *http.Request, sess *ses
 		a.setModules(mods)
 		a.approved.Store(true)
 		_ = a.send(proto.Frame{T: proto.TApproved})
+		s.diskConnected(a)
 	}
 	if req.PlanID != "" {
 		s.applyDevice(id) // options, agent settings and self management come from the plan
@@ -525,10 +527,13 @@ func (s *Server) handleDeleteDevice(w http.ResponseWriter, r *http.Request, sess
 	s.db.update(func(x *dbData) {
 		delete(x.Scans, id)
 		delete(x.FixRuns, id)
+		delete(x.Disk, id)
 		delete(x.Maint, id)
 		delete(x.Away, id)
 		delete(x.Health, id)
+		delete(x.Chat, id)
 	})
+	s.chatSweepFiles()
 	s.record(r, "device_deleted", id, "")
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -544,7 +549,7 @@ func (s *Server) handleCmd(w http.ResponseWriter, r *http.Request, sess *session
 		return
 	}
 	spec, ok := commands[req.Name]
-	if !ok || req.Name == "wol" {
+	if !ok || req.Name == "wol" || req.Name == "focus.get" {
 		writeErr(w, 400, "unknown command")
 		return
 	}
@@ -823,6 +828,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	_ = a.send(s.policyFrame(dev))
 	if dev.Approved {
 		_ = a.send(proto.Frame{T: proto.TApproved})
+		s.diskConnected(a)
 	}
 	for {
 		op, msg, err := c.ReadMessage()
@@ -870,6 +876,10 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 				}
 				s.hub.progress(f.ID, f.Msg, pct)
 			}
+		case proto.TDisk:
+			if a.approved.Load() { // keys are only taken from PCs the owner has let in
+				s.diskFrame(a, f)
+			}
 		case proto.TSelf:
 			s.storeSelf(dev.ID, f.Data)
 		case proto.TSupport:
@@ -877,7 +887,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 				s.supportRequest(dev.ID, f.Msg, ip)
 			}
 		case proto.TChat:
-			if a.approved.Load() && f.ID == "seen" {
+			if a.approved.Load() && f.ID == proto.ChatSeen {
 				s.chatSeen(dev.ID)
 			} else if a.approved.Load() {
 				s.chatFromUser(dev.ID, dev.Name, f.Msg)

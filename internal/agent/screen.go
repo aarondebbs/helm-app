@@ -23,6 +23,7 @@ type helperLaunch struct {
 	Token    string
 	Consent  string
 	ViewOnly bool
+	Focus    bool // no screen: only report which app is in use (see focus.go)
 }
 
 // rendezvous is a one-shot loopback listener the helper connects back to.

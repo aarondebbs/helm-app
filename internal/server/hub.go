@@ -35,6 +35,7 @@ var commands = map[string]cmdSpec{
 	"drives.list":   {false, 30 * time.Second},
 	"msg":           {false, 30 * time.Second},
 	"ping":          {false, 20 * time.Second},
+	"focus.get":     {false, 15 * time.Second}, // only through handleFocus
 	// state-changing
 	"power":           {false, 60 * time.Second},
 	"exec":            {true, 3*time.Hour + time.Minute},
@@ -66,6 +67,8 @@ var commands = map[string]cmdSpec{
 	"pkg.install":        {false, 3 * time.Hour},
 	"fix.apply":          {false, 10 * time.Minute},
 	"port.block":         {false, 3 * time.Minute},
+	"disk.encrypt":       {true, 8 * time.Minute},
+	"disk.rotate":        {true, 8 * time.Minute},
 	// antivirus and EDR modules
 	"av.status":      {false, 90 * time.Second},
 	"av.scan":        {false, 4*time.Hour + time.Minute},
@@ -118,6 +121,7 @@ type Job struct {
 	Finished time.Time       `json:"finished,omitempty"`
 	Status   string          `json:"status"` // running, ok, error
 	Err      string          `json:"err,omitempty"`
+	ErrRaw   string          `json:"errorRaw,omitempty"` // the PowerShell report behind Err, word for word
 	Data     json.RawMessage `json:"data,omitempty"`
 	Progress []string        `json:"progress,omitempty"`
 	Actor    string          `json:"-"`
@@ -321,7 +325,10 @@ func (h *Hub) finish(id, errMsg string, data json.RawMessage) {
 		return
 	}
 	if errMsg != "" {
-		j.Status, j.Err = "error", errMsg
+		j.Status, j.Err = "error", tidyPS(errMsg)
+		if j.Err != errMsg {
+			j.ErrRaw = errMsg
+		}
 	} else {
 		j.Status, j.Data = "ok", data
 	}

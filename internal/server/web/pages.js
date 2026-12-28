@@ -179,8 +179,9 @@ async function viewSecurity(tab) {
     h('a', { class: 'btn', href: '/api/reports/vulnerabilities', download: '' }, 'Export CSV'),
     actionButton('Scan all PCs', async () => { const r = await api('POST', '/api/run/scan', { target: { all: true } }); toast('Scanning ' + plural(r.results.length, 'PC'), 'ok'); }),
     actionButton('Apply recommended fixes', () => applyFleetFixes(data ? data.devices : []), 'primary')]),
-  h('div', { class: 'tabs' }, [['findings', 'Findings'], ['pcs', 'By PC']].map(([k, l]) => h('a', { href: '#/security/' + k, class: tab === k ? 'active' : '' }, l))), host]);
+  h('div', { class: 'tabs' }, [['findings', 'Findings'], ['pcs', 'By PC'], ['disks', 'Disk encryption']].map(([k, l]) => h('a', { href: '#/security/' + k, class: tab === k ? 'active' : '' }, l))), host]);
   const my = routeToken;
+  if (tab === 'disks') { diskFleet(host); return; }
   const f = Object.assign({ sev: 'all', kind: 'all', q: '' }, store.get('secfilter', {}));
   let data = null, last = '';
   const open = new Set();

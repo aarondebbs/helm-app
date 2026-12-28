@@ -183,6 +183,7 @@ func wingetFixture(args []string) (string, bool) {
 var fixtures = map[string]string{
 	"fix":            `{"ok":true}`,
 	"portblock":      `{"ok":true}`,
+	"bitlocker":      `{}`, // see fakeBitLocker
 	"inventory":      `{"computerName":"DEV","osCaption":"Dev OS","cpu":"Test CPU","cores":4,"ramBytes":8589934592}`,
 	"software":       `[{"name":"Demo App","version":"1.0","publisher":"Acme","installDate":"20240101"}]`,
 	"processes":      `[{"pid":100,"name":"demo","cpu":1.5,"memMB":10.2,"user":"dev","path":"/bin/demo"}]`,
@@ -262,6 +263,10 @@ func fakeHelper(ctx context.Context, hl helperLaunch) {
 	defer c.Close(ws.CloseNormal, "")
 	c.KeepAlive(10 * time.Second)
 	go func() { <-ctx.Done(); c.Close(ws.CloseGoingAway, "") }()
+	if hl.Focus {
+		tellFocus(c, func() (Focus, bool) { return Focus{App: "Microsoft Excel"}, true })
+		return
+	}
 	if os.Getenv("HELM_FAKE_CONSENT") == "deny" && hl.Consent != ConsentUnattended {
 		_ = sendJSON(c, map[string]any{"t": "consent", "ok": false, "msg": "the person at the PC declined the request"})
 		time.Sleep(200 * time.Millisecond)
@@ -438,6 +443,14 @@ func linuxShell() string {
 func publicDirOS() string {
 	if runtime.GOOS == "darwin" {
 		return "/Library/Application Support/Helm/public"
+	}
+	// Linux: a folder only root can make. In /tmp any user could put a folder of that name in place first.
+	const run = "/run/helm-agent"
+	if os.Geteuid() == 0 && os.Getenv("HELM_FIXTURES") != "1" {
+		return run
+	}
+	if _, err := os.Stat(run + "/status.json"); err == nil {
+		return run
 	}
 	return ""
 }

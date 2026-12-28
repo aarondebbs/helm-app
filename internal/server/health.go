@@ -341,23 +341,23 @@ func (s *Server) personMessage(id string) json.RawMessage {
 
 // ---- what the console shows ----
 
-type diskView struct {
+type hwDisk struct {
 	proto.DiskHealth
 	State string   `json:"state"`
 	Why   []string `json:"why"`
 }
 
-type batteryView struct {
+type hwBattery struct {
 	proto.BatteryHealth
 	State string   `json:"state"`
 	Why   []string `json:"why"`
 }
 
 type healthView struct {
-	At        time.Time     `json:"at"`
-	Disks     []diskView    `json:"disks"`
-	Batteries []batteryView `json:"batteries"`
-	NeedsTool bool          `json:"needsTool"`
+	At        time.Time   `json:"at"`
+	Disks     []hwDisk    `json:"disks"`
+	Batteries []hwBattery `json:"batteries"`
+	NeedsTool bool        `json:"needsTool"`
 }
 
 func (s *Server) healthView(id string) *healthView {
@@ -365,15 +365,15 @@ func (s *Server) healthView(id string) *healthView {
 	if rec == nil {
 		return nil
 	}
-	v := &healthView{At: rec.At, Disks: []diskView{}, Batteries: []batteryView{}, NeedsTool: rec.Data.NeedsTool}
+	v := &healthView{At: rec.At, Disks: []hwDisk{}, Batteries: []hwBattery{}, NeedsTool: rec.Data.NeedsTool}
 	for _, d := range rec.Data.Disks {
 		st, why := judgeDisk(d, growth(rec.Bad[d.ID], time.Now()))
-		v.Disks = append(v.Disks, diskView{d, st, why})
+		v.Disks = append(v.Disks, hwDisk{d, st, why})
 	}
 	limit := batteryLimit(s.db.settings())
 	for _, b := range rec.Data.Batteries {
 		st, why := judgeBattery(b, limit)
-		v.Batteries = append(v.Batteries, batteryView{b, st, why})
+		v.Batteries = append(v.Batteries, hwBattery{b, st, why})
 	}
 	return v
 }

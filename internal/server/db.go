@@ -215,6 +215,7 @@ type dbData struct {
 	AV         map[string]*AVRec                     `json:"av,omitempty"`        // device id -> antivirus intelligence state
 	Accepted   map[string]AcceptRec                  `json:"accepted,omitempty"`  // finding key -> accepted risk
 	NoFix      map[string]time.Time                  `json:"noFix,omitempty"`     // "deviceID|software" -> when an update was found to be unavailable
+	Disk       map[string]*DiskRec                   `json:"disk,omitempty"`      // deviceID -> disk encryption (the keys are in the vault)
 	FixRuns    map[string]*FixRun                    `json:"fixRuns,omitempty"`   // deviceID -> the last run of fixes
 	Tasks      []TaskRec                             `json:"tasks,omitempty"`     // finished tasks of the last week
 	Patched    map[string]string                     `json:"patched,omitempty"`   // device id -> date (YYYY-MM-DD) of its last window run

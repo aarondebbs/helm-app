@@ -110,6 +110,21 @@ func repairData(dir string) ([]Notice, error) {
 // newestGoodBackup returns the wanted part of the newest archive that can be read. Uploaded archives come last: their
 // file time says when they were uploaded, not how old their content is.
 func newestGoodBackup(dir string, pick func(st, db []byte) []byte) (string, []byte) {
+	for _, n := range backupsNewestFirst(dir) {
+		b, err := os.ReadFile(filepath.Join(dir, n))
+		if err != nil {
+			continue
+		}
+		st, db, err := readBackup(b)
+		if err != nil {
+			continue
+		}
+		return n, pick(st, db)
+	}
+	return "", nil
+}
+
+func backupsNewestFirst(dir string) []string {
 	ents, _ := os.ReadDir(dir)
 	var names []string
 	for _, e := range ents {
@@ -125,18 +140,7 @@ func newestGoodBackup(dir string, pick func(st, db []byte) []byte) (string, []by
 		return m[2]
 	}
 	sort.SliceStable(names, func(i, j int) bool { return stamp(names[i]) > stamp(names[j]) })
-	for _, n := range names {
-		b, err := os.ReadFile(filepath.Join(dir, n))
-		if err != nil {
-			continue
-		}
-		st, db, err := readBackup(b)
-		if err != nil {
-			continue
-		}
-		return n, pick(st, db)
-	}
-	return "", nil
+	return names
 }
 
 // writeSynced replaces a file so that a power cut leaves either the old or the new content.

@@ -80,10 +80,10 @@ func planSteps(sc *Scan, goos string, fs []Finding) {
 					Note: "Installs the current Python, then removes " + f.Software + ". Scripts and packages that need the old version stop working until they are set up again."}
 				f.Fix = "This Python version gets no more updates. Replace it with the current one."
 			case windows && f.NoFix:
-				st = &Step{Do: doRemove, Label: "Remove…", Title: "Remove " + f.Software, Note: "No newer version is published for it. The program and possibly its settings are removed from the PC."}
-				f.Fix = "No newer version is published through winget. Update it with its own updater, or remove it."
+				st = &Step{Do: doRemove, Label: "Remove…", Title: "Remove " + f.Software, Note: "winget has no newer version of it. The program and possibly its settings are removed from the PC."}
+				f.Fix = "winget has no newer version. Update it with its own updater, or remove it."
 			case f.NoFix:
-				f.Fix = "No newer version is published for this system yet. Helm looks again after a week."
+				f.Fix = "No newer version is available for this system yet. Helm looks again with every scan."
 			default:
 				st = &Step{Do: doProgram, Label: "Update", Title: "Update " + f.Software, Safe: true}
 			}
@@ -408,10 +408,8 @@ func (fr *fixRunner) run(run *FixRun) {
 		switch {
 		case errors.Is(err, errNoUpdate):
 			set(i, "nofix", strings.TrimPrefix(err.Error(), errNoUpdate.Error()+": "))
-		case err != nil && strings.Contains(err.Error(), "unknown command"):
-			set(i, "error", "the Helm agent on this PC is too old for this. Update the agent and try again")
 		case err != nil:
-			set(i, "error", err.Error())
+			set(i, "error", plainError(err.Error()))
 		case restart:
 			fr.update(func(r *FixRun) {
 				r.Items[i].Status, r.Items[i].Note, r.Restart = "restart", "Finishes when the PC restarts.", true
@@ -459,7 +457,7 @@ func (fr *fixRunner) run(run *FixRun) {
 		set(restartAt, "running", "")
 		_, err := fr.call("power", proto.PowerArgs{Action: "restart", Delay: 60, Message: "Your administrator is restarting this PC to finish security fixes."})
 		if err != nil {
-			set(restartAt, "error", err.Error())
+			set(restartAt, "error", plainError(err.Error()))
 		} else {
 			fr.update(func(r *FixRun) {
 				r.Items[restartAt].Status, r.Items[restartAt].Note, r.Restart = "ok", "The PC restarts within a minute.", false

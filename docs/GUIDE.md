@@ -32,7 +32,7 @@ PC details open in a **side pane**. Terminal and Remote screen open in their own
   groups and tags, bulk actions.
 * **Vulnerability scanner** – per PC: installed software matched against NVD CVEs (CISA KEV-flagged ones are marked actively
   exploited), pending Windows patches, security-configuration audit (firewall, Defender, UAC, BitLocker, SMBv1, RDP/NLA…),
-  and listening ports. Results are scored 0–100. CVE matches are *potentially affected* (version-range matching, no exploit
+  and listening ports. Results are scored 0–100; vulnerabilities that have no update do not lower the score. CVE matches are *potentially affected* (version-range matching, no exploit
   verification); a CVE that only concerns another operating system is left out. The Pi downloads NVD data and caches it for 7 days; a free NVD API key in Settings speeds the first fill.
 * **Alerts** – offline PCs, low disk, new critical/KEV findings, etc., with optional **Telegram** notifications (bot token + chat id in Settings).
 * **Automation** – script library, schedules (interval/daily/weekly; all PCs, a group, a tag or chosen PCs), run history. A script is written for Windows (PowerShell or Command Prompt) or
@@ -75,7 +75,8 @@ the same page when a device is lost or sold.
 Routine actions (installing updates, one-click fixes, restarts, service and process control, approving a PC, settings,
 patch window) never ask for the code. Critical ones do, then stay unlocked for 30 minutes: running commands and
 scripts, the terminal, the remote screen, file transfer and deleting, RDP tunnels, removing a PC or the agent,
-backups, updating this server, and the sign-in and account settings.
+backups, updating this server, turning on disk encryption, and the sign-in and account settings. Showing a disk recovery
+key asks again when your last code is more than five minutes old.
 
 ## Backups and health
 
@@ -182,16 +183,38 @@ versions, and PCs whose agent is older than 2.1.0, get the simpler line-by-line 
 
 ## Chat with the person at a PC
 
-Open **Inbox** (or a PC's **Chat** tab) and write to a PC. The person at the PC sees it at once and replies from the same
-window; the reply comes back to your Inbox, and you get a Telegram or e-mail alert if you have those on (rule *New chat
-message*). Messages are kept for 30 days. Your messages show *delivered* and then *seen* once the person has opened the chat; the Windows tray tooltip shows how many are unread. Chat follows the *Request support* setting of the install profile.
+Open **Inbox** (or a PC's **Chat** tab) and write to a PC. A chat window opens at the PC, and the person replies from there;
+the reply comes back to your Inbox, and you get a Telegram or e-mail alert if you have those on (rule *New chat message*).
+Your messages show *delivered* and then *seen* once the person has the chat in front of them, and the person sees when you
+have read theirs. Chat follows the *Request support* setting of the install profile.
 
-- **Windows:** a small native window opens by itself (the tray menu also has *Chat with support*). It flashes in the
-  taskbar when a message arrives while it is in the background.
-- **Linux and macOS:** the agent finds the user signed in at the screen, shows a desktop notification and opens the chat
-  as a small app-style window in their session (Chrome, Chromium, Edge or Brave if installed, otherwise the default
-  browser). Run `helm-agent chat` to open it by hand. Notifications use `notify-send` on Linux and the system banner on
-  macOS. Nothing opens when nobody is signed in at a screen.
+**The chat window is part of the agent**, not a web page. It has your brand colour, follows the light or dark setting of the
+computer, and stays in the background when a message arrives while the person is typing somewhere else. To open it:
+
+- **Windows:** the Helm icon in the taskbar, *Chat with support*. The taskbar button flashes for a new message.
+- **Mac:** the Helm icon in the menu bar, *Chat with support*. Macs set up before 2.1.2 keep showing the chat in the browser
+  until you open the new Helm package on them once, because an update of the agent does not replace the menu-bar app.
+- **Linux:** *Chat with support* among the programs, or `helm-agent chat`. It uses GTK 3 for Python (`python3-gi`,
+  `python3-gi-cairo` and `gir1.2-gtk-3.0` on Debian and Ubuntu), which most desktops already have. Without it, the chat opens in a browser.
+
+Nothing opens when nobody is signed in at a screen.
+
+**Pictures and files** go both ways. Use the paper clip, drop files on the conversation, or paste a picture. The person at the PC
+also has a camera button that takes a picture of the screen; it waits above the text field, where they can look at it, and is
+only sent when they press Send. On a Mac, macOS asks once for permission to record the screen. Sending anything other than a
+picture from the console asks for a fresh authenticator code. A file that arrives is saved in Downloads when the person asks for it and is
+never opened by itself.
+
+| Limit | |
+|---|---|
+| Largest file | 25 MB |
+| All files of one PC | 300 MB, then the oldest are removed |
+| All files on the server | 2 GB, then the oldest are removed |
+| Messages and files | kept for 30 days |
+
+The files are stored on your Helm server, in `chatfiles` in its data folder. They are not part of the backups. The PC keeps its own copy
+of the conversation for 30 days too, so the chat is still there after a restart or without a connection. Whoever uses that PC
+can read it. Deleting a PC in the console deletes its messages and files on the server.
 
 ## Updates on each operating system
 
@@ -210,7 +233,7 @@ The same button on the Security page does the safe steps on several PCs at once.
   Windows Update, PowerShell 2.0; Gatekeeper and update checks on a Mac; automatic updates, time sync and ASLR on Linux).
 * **Your decision**, never ticked for you: replace an old Python with the current one, remove a program that gets no more
   updates, block a port in Windows Firewall, turn off Remote Desktop or automatic sign-in, turn on LSA protection, restart the PC.
-* **By hand**: BitLocker, Secure Boot, SSH settings and similar, where a remote change could lock you out or lose data.
+* **By hand**: Secure Boot, SSH settings and similar, where a remote change could lock you out or lose data.
 
 The work goes on when you close the page. At the end Helm scans the PC again, and only then calls a step done:
 
@@ -219,7 +242,7 @@ The work goes on when you close the page. At the end Helm scans the PC again, an
 | Done | The step ran and the finding is gone. |
 | Restart needed | It finishes at the next restart. **Restart PC to finish** does that, with a minute's notice for the person at the PC. |
 | Still found | The step ran, but the scan still finds the problem. The line says why, where Helm can tell. |
-| No update | Nobody publishes a newer version for this PC. Helm then offers to remove or replace the program, and looks again after a week. |
+| No update | There is no newer version for this PC. Helm then offers to remove or replace the program, and looks again with every scan. |
 | Failed | The reason is in the line, for example that the program is open. |
 
 A port that Helm blocked is marked under *Network-facing ports*, with **Unblock** next to it. The PC itself, and Helm's own
@@ -229,10 +252,66 @@ The console only sends the name of a step. The server checks it against the PC's
 a fixed command and refuses anything else. Automatic fixes in a plan and Self management use a shorter list, without password
 rules, automatic sign-in, LSA protection, PowerShell 2.0, Windows Update settings and ASLR: those always wait for your click.
 
+## Disk encryption and recovery keys
+
+The **Disk encryption** card on a PC's Findings page shows whether the system drive is encrypted, turns encryption on, and holds
+the recovery key. *Security → Disk encryption* shows every PC at a glance.
+
+**Turning it on**
+
+* **One PC:** press *Turn on BitLocker* or *Turn on FileVault* on its card.
+* **By plan:** switch on *Encrypt the system drive* under *PC and agent* in the plan. It is off in every plan until you change
+  it. A plan never encrypts a server; use the button if you want that.
+
+| System | What happens |
+|---|---|
+| Windows Pro, Enterprise, Education, Server | Helm makes a recovery key and stores it on your server. Only then does it turn BitLocker on. Windows tests the TPM chip at the next restart and encrypts the drive while the PC is in use. If the key cannot be stored, nothing is encrypted. Windows Server needs the BitLocker feature installed first. |
+| Windows Home | Has no BitLocker. If the PC supports *Device encryption*, turn it on at the PC. Helm then collects the key. |
+| Mac | macOS asks the person at the Mac for their password at the next sign-out or sign-in, and FileVault starts. The key waits in a file that only the system can read until your server has it. If macOS refuses, give the agent Full Disk Access (see the macOS page). |
+| Linux | Can only be encrypted while it is being installed, so Helm shows the state. |
+
+Only the system drive is encrypted. Other drives are left alone.
+
+**PCs that are already encrypted:** Windows PCs send their recovery key by themselves. macOS never shows the key again, so press
+*Enter key* on the Mac's card and type it. The Mac checks it first.
+
+**When a client is locked out:** open the PC in Helm, or *Security → Disk encryption*, and press *Show key*. Compare the key ID
+with the one on the blue screen, then read out the digits. This works while the PC is offline. Only administrators can see a
+key, and every viewing is in the activity log. Once the PC is back online, Helm replaces a BitLocker key that was looked at by
+a new one. Replaced keys stay on the card under *older keys*, for old copies of the drive.
+
+**Where the keys are:** encrypted (AES-256) in `diskkeys.json` in the data folder, with the key to that file in
+`diskkeys.secret` next to it. Every backup contains both, so treat a downloaded backup like the keys themselves; backup copies
+are encrypted with your passphrase. Restoring a backup adds its keys and never removes newer ones. Keys of a PC that you remove
+from Helm are kept under *Removed PCs* until you delete them.
+
 ## Accepting risks
 
 On the Security page, Accept risk keeps a finding listed but stops it lowering the score or raising alerts, for things
-you cannot fix. Findings for programs whose vendor publishes no update are marked "no update published".
+you cannot fix.
+
+## Vulnerabilities without an update
+
+Every scan also asks winget (Windows), Homebrew and Apple (Mac) or the package sources (Linux) for newer versions. When
+there is none for a vulnerable program, its findings stay in the list, marked *no update available*:
+they do not lower the score, because nothing can be installed against them. They count again as soon as an update appears.
+They still count as findings and raise alerts; use *Accept risk* for those you do not want to hear about.
+
+An outdated Python does count, because Helm can replace it with the current one. If a PC has no winget, or its answer is
+incomplete, Helm does not know whether an update exists, and the findings count as usual.
+
+## When a check does not complete
+
+A scan consists of four checks: installed programs, settings, open ports and missing updates. If one fails, the Findings
+page says which one and why, and shows the results of the others. **Technical details** holds the PC's own error report.
+
+## The app in use
+
+The bar along the bottom of a PC's pane names the app that is active there, for example *Microsoft Excel*, or says that the PC is
+at its sign-in or lock screen. It follows within a few seconds. Helm Cloud names only the app, never the title of the window, because
+a title can hold a document's name or the subject of an e-mail. The PC looks only while an administrator has its pane open, nothing
+is stored, and the activity log keeps who looked. It works on Windows PCs and Macs whose plan includes remote management.
+On a Windows Server it covers the screen of the machine itself, not Remote Desktop sessions.
 
 ## Remote screen
 
