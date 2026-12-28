@@ -171,8 +171,11 @@ code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
 .pin{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:4svh;align-content:center;justify-items:center;text-align:center;padding:90px 22px}
 .split,.pin.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:5vw;align-items:center;justify-items:stretch;text-align:left;padding-inline:max(22px,6vw)}
 .win{position:relative;border-radius:clamp(10px,1.2vw,18px);overflow:hidden;background:#0b1b2b;box-shadow:0 0 0 1.5px #2b4a68,0 40px 90px rgba(0,0,0,.6)}.win img{width:100%}
-.motion .scene{height:calc(var(--len)*100svh)}
-.motion .pin{position:sticky;top:0;height:100svh;padding-block:66px 84px;overflow:hidden}
+/* A phone's browser hides its bars while the page scrolls. The scenes are as tall as the window is then (lvh), so nothing shows below them,
+   and --bar keeps what they say inside the part that is always visible (svh). */
+:root{--bar:calc(100lvh - 100svh)}
+.motion .scene{height:calc(var(--len)*100lvh)}
+.motion .pin{position:sticky;top:0;height:100lvh;padding-block:80px calc(84px + var(--bar));align-content:safe center;overflow:hidden}
 .motion .lines{display:grid}.motion .lines>*{grid-area:1/1}
 .motion .rw>i{transform:translateY(125%) rotate(4deg);transition:transform .85s var(--ease);transition-delay:calc(var(--n)*.09s)}
 .motion .on .rw>i{transform:none}.motion .off .rw>i{transform:translateY(-125%);transition:transform .3s ease-in calc(var(--n)*.03s)}
@@ -206,7 +209,7 @@ code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
 .motion .shot3 .vis>*{opacity:0;transform:translateY(40px);transition:transform .8s var(--ease) .25s,opacity .4s .25s,box-shadow .6s 1.2s}.motion .shot3.on .vis>*{opacity:1;transform:none}.shot3.on .run,html:not(.motion) .run{box-shadow:0 0 0 2px var(--ok),0 0 80px rgba(35,165,102,.35)}
 
 /* the remote screen */
-.screen .vis{width:100%;perspective:1700px}.rs{width:min(90vw,1120px,86svh);aspect-ratio:1280/780;margin-inline:auto}
+.screen .vis{width:100%;perspective:1700px}.rs{width:min(90vw,1120px,calc((100svh - 340px)*1.5),86svh);aspect-ratio:1280/780;margin-inline:auto}
 .motion .screen .lines .huge{font-size:min(9vw,12svh)}.motion .screen .lines br{display:none}
 .rbar{position:absolute;inset:0 0 auto;z-index:2}.win .ask{position:absolute;width:62%;left:19%;top:14%}
 .desk{position:absolute;inset:5.6% 0 0;background:linear-gradient(135deg,#214a63,#5b7f86 40%,#d79b62 75%,#8d4f4a);container-type:inline-size}.desk>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -219,6 +222,8 @@ code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
 
 /* six quick cards, each sliding over the one before */
 .cards{position:relative}.card{display:grid;min-height:100svh;overflow:hidden}.card .split{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);padding-block:70px 40px}.motion .card{position:sticky;top:0;min-height:100lvh}
+/* a card steps back as the next one comes over it, so its words are gone before the edge reaches them (scenes.js sets --over) */
+.motion .card .split{opacity:calc(1 - var(--over,0)*2.4);transform:translateY(calc(var(--over,0)*-26svh)) scale(calc(1 - var(--over,0)*.12))}
 .ctext{display:grid;gap:4svh}.card .vis{display:grid;place-items:center}
 .c-chat{width:auto;height:min(78svh,58vw);border-radius:20px;box-shadow:0 40px 90px rgba(60,35,0,.45);transform:rotate(2.5deg)}
 .c-lock,.c-moon{display:block;height:min(56svh,32vw);width:auto;overflow:visible}
@@ -233,7 +238,7 @@ code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
 .motion .c-moon{transform:translateY(50svh) rotate(-30deg);transition:transform 1.2s var(--ease)}.motion .on .c-moon{transform:none}
 
 /* your server */
-.net{width:min(100%,1500px,138svh);height:auto;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.net{width:min(100%,1500px,calc((100svh - 330px)*2.6),138svh);height:auto;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .server .huge{font-size:min(9vw,14svh)}
 .way{stroke:#35597c;stroke-width:3;stroke-dasharray:1 1}.pulse{stroke:#f0c262;stroke-width:7;stroke-dasharray:.06 2;opacity:0}
 .dev{stroke:var(--text);stroke-width:2}.dev .f{fill:var(--brass);stroke:none}.pi{stroke-linecap:butt}
@@ -256,7 +261,7 @@ code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
 .motion .note{z-index:3;opacity:0;transform:translateY(-70px) scale(.75);transition:transform .6s cubic-bezier(.3,1.4,.5,1),opacity .2s}.motion .note.on{opacity:1;transform:none}
 
 /* set up in three steps */
-.setup .huge{font-size:min(8vw,13.5svh)}.setup ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;width:min(1180px,100%)}
+.setup .huge{font-size:min(6.6vw,11.5svh)}@media (min-aspect-ratio:1/1){.setup .huge br{display:none}}.setup ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;width:min(1180px,100%)}
 .setup li{display:grid;grid-template-rows:auto 1fr;gap:3svh;text-align:left;padding:clamp(18px,2vw,30px);border-radius:26px;background:rgba(18,42,64,.75);box-shadow:0 0 0 1px #2b4a68;counter-increment:su}
 .setup h3{font-size:clamp(1.4rem,2.3vw,2rem);letter-spacing:-.035em;margin-bottom:.35em}.setup li p{font-size:clamp(1rem,1.25vw,1.12rem);line-height:1.42}
 .su-art{height:min(20svh,170px);display:grid;place-items:center;border-radius:16px;background:#081828;color:#f2f6fa}.su-art svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}.su-art .f{fill:var(--brass);stroke:none}
@@ -276,10 +281,13 @@ html:not(.motion) .fleet .lines p{font-size:min(4.4vw,8svh);line-height:1.15}htm
 .motion .words h2{display:grid;place-items:center;color:#0b1b2b}.motion .words h2>span{grid-area:1/1;opacity:0;transform:scale(1.25);white-space:nowrap}.motion .words h2>.on{opacity:1;transform:none;transition:transform .5s var(--ease)}.motion .words h2>.off{opacity:0;transition:none}.words h2>span:nth-child(2){font-size:.66em}
 .last{background:radial-gradient(60% 80% at 50% 40%,#12304c,#07121e 78%)}
 
+/* a laptop: the buttons stay above the scroll guide */
+@media (max-height:830px) and (min-height:521px) and (min-aspect-ratio:1/1){.hero{padding-top:calc(56px + 5svh)}.hero .heromark{display:none}.hero h1{font-size:min(7vw,14svh)}.herocenter{gap:clamp(10px,2.4svh,20px)}}
+
 /* a phone on its side */
 @media (max-height:520px) and (min-aspect-ratio:1/1){
  .hero{padding-top:92px}.hero .heromark,.hero .xgreet{display:none}.hero h1{font-size:15svh}.herocenter{gap:12px}.hero .lead{font-size:1rem}.filmtab .ft-text{display:none}.filmtab .ft-pic{width:46px!important;height:46px!important}
- .motion .pin{padding-block:72px 66px;gap:2svh}.motion .screen .lines .huge,.server .huge,.pocket .huge{font-size:11svh}.motion .pocket .pin{padding-top:78px}
+ .motion .pin{padding-block:72px calc(66px + var(--bar));gap:2svh}.motion .screen .lines .huge,.server .huge,.pocket .huge{font-size:11svh}.motion .pocket .pin{padding-top:78px}
  .rs{width:62svh}.net{width:84svh}.guide{height:46px}.guide svg{width:36px;height:36px}.dlg{width:78svh;margin-top:50px}.shot1{padding-top:50px;gap:3svh}.shot1 .huge{font-size:13svh}.screen .sub{display:none}
  .setup .huge{font-size:10.5svh}.setup .huge br,.setup li p,.setup .go{display:none}.setup li{padding:12px;gap:8px}.su-art{height:24svh}.setup h3{font-size:1.1rem;margin:0}.su-srv svg{height:34px}.su-srv{gap:9px}.su-os span{padding:7px 4px;width:58px;font-size:.7rem;gap:4px}.su-os svg{height:24px}.su-ok b{display:none}
  .note{padding:9px 14px}.note+.note{top:calc(14% + 78px)}.c-chat{height:70svh}
@@ -292,14 +300,14 @@ html:not(.motion) .fleet .lines p{font-size:min(4.4vw,8svh);line-height:1.15}htm
  .stack{width:100%}.stack>div{height:86px}.stack img{height:100%;width:auto;max-width:none}.motion .stack{height:34svh}
  .dlg{width:min(100%,52svh);aspect-ratio:1}.dlg img{width:168%;max-width:none;right:auto;bottom:auto}.run img{width:165%;max-width:none}.win .ask{width:92%;left:4%;top:0}.win .rbar{width:240%;max-width:none;right:auto}.desk{top:12%}.score{width:min(62vw,34svh)}.score b{font-size:min(20vw,11svh)}.rs{width:100%}.app{left:5%;width:90%;top:5%;font-size:2.7cqw}.app li{padding:.62em 1.2em}
  .card .split{padding-block:78px 88px}.ctext{gap:2svh}.c-chat{height:min(43svh,110vw)}.c-lock,.c-moon{height:min(38svh,62vw)}.c-usb{width:min(80%,50svh);margin-inline:auto}
- .setup .huge{font-size:min(11.4vw,7.4svh)}.setup ol{grid-template-columns:1fr;gap:8px;max-width:560px}.setup li{grid-template:auto/112px 1fr;gap:14px;align-items:center;padding:9px;border-radius:20px}.setup .pin{gap:1.8svh;padding-block:82px 80px}.setup h3{font-size:1.2rem;margin-bottom:.2em}.setup li p{font-size:.9rem;line-height:1.35}.su-art{height:min(12.6svh,112px)}.su-srv span{width:74px}.su-srv svg{height:44px}.su-os{gap:4px}.su-os span{width:32px;padding:7px 0;font-size:0;border-radius:9px;gap:0}.su-os svg{width:22px;height:20px}.su-ok{display:grid;justify-items:center;gap:5px;padding:9px 8px}.su-ok svg{height:24px}.su-ok b{display:none}
+ .setup .huge{font-size:min(11.4vw,7.4svh)}.setup ol{grid-template-columns:1fr;gap:8px;max-width:560px}.setup li{grid-template:auto/112px 1fr;gap:14px;align-items:center;padding:9px;border-radius:20px}.setup .pin{gap:1.8svh;padding-block:82px calc(80px + var(--bar))}.setup h3{font-size:1.2rem;margin-bottom:.2em}.setup li p{font-size:.9rem;line-height:1.35}.su-art{height:min(12.6svh,112px)}.su-srv span{width:74px}.su-srv svg{height:44px}.su-os{gap:4px}.su-os span{width:32px;padding:7px 0;font-size:0;border-radius:9px;gap:0}.su-os svg{width:22px;height:20px}.su-ok{display:grid;justify-items:center;gap:5px;padding:9px 8px}.su-ok svg{height:24px}.su-ok b{display:none}
  .net{width:198vw;max-width:none;margin-inline:-52vw}
  .ph{width:min(62vw,36svh);border-radius:min(9.6vw,5.6svh);padding:min(1.8vw,1svh)}.ph img{border-radius:min(8vw,4.7svh)}.words h2{font-size:29vw}.words h2>span:nth-child(2){font-size:.54em}
 }
 
 /* a small phone, or one with the browser's bars showing */
 @media (max-aspect-ratio:1/1) and (max-height:680px){
- .setup .go{display:none}.setup .pin{padding-block:72px 74px;gap:1.4svh}.setup .huge{font-size:min(10vw,6.4svh)}.setup .huge br{display:none}.setup ol{gap:6px}.setup li{grid-template-columns:84px 1fr;gap:12px;padding:7px 10px 7px 7px;border-radius:17px}.setup h3{font-size:1.05rem;margin-bottom:.1em}.setup li p{font-size:.82rem;line-height:1.28}.su-art{height:min(12svh,76px);border-radius:12px}.su-srv{gap:8px}.su-srv svg{height:34px}.su-srv span{width:56px}.su-os{gap:3px}.su-os span{width:25px;padding:6px 0;border-radius:7px}.su-os svg{width:18px;height:16px}.su-ok{padding:6px;gap:3px}.su-ok svg{height:18px}.su-ok em{font-size:.72rem}
+ .setup .go{display:none}.setup .pin{padding-block:72px calc(74px + var(--bar));gap:1.4svh}.setup .huge{font-size:min(10vw,6.4svh)}.setup .huge br{display:none}.setup ol{gap:6px}.setup li{grid-template-columns:84px 1fr;gap:12px;padding:7px 10px 7px 7px;border-radius:17px}.setup h3{font-size:1.05rem;margin-bottom:.1em}.setup li p{font-size:.82rem;line-height:1.28}.su-art{height:min(12svh,76px);border-radius:12px}.su-srv{gap:8px}.su-srv svg{height:34px}.su-srv span{width:56px}.su-os{gap:3px}.su-os span{width:25px;padding:6px 0;border-radius:7px}.su-os svg{width:18px;height:16px}.su-ok{padding:6px;gap:3px}.su-ok svg{height:18px}.su-ok em{font-size:.72rem}
 }
 
 /* the welcome: html.welcome while it plays, .lift once it hands over to the page (welcome.js) */

@@ -29,9 +29,13 @@
     clearTimeout(s.timer); if (s.step >= up) return;
     s.timer = setTimeout(function () { set(s, s.step + 1); play(s, up); }, s.ms);
   }
-  var busy = false;
+  var pin = document.querySelector('.pin'), tall = function () { return pin.offsetHeight || innerHeight || 800; }; // a full screen: unlike innerHeight it stays the same when a phone's browser hides its bars
+  var busy = false, cards = list(document, '.card'), over = [];
   function frame() {
-    var H = innerHeight || 800, moving = false;
+    var H = tall(), moving = false;
+    cards.forEach(function (c, i) { // how far the next card has come over this one
+      if (!i) return; var k = Math.max(0, Math.min(1, 1 - c.getBoundingClientRect().top / H)).toFixed(3); if (over[i] !== k) { over[i] = k; cards[i - 1].style.setProperty('--over', k); }
+    });
     scenes.forEach(function (s) {
       var r = s.el.getBoundingClientRect(), t = -r.top / H, n = s.at.filter(function (x) { return t >= x; }).length;
       if (n !== s.base) {
@@ -39,6 +43,8 @@
         var step = n ? s.to[n - 1] : 0, up = n === s.at.length ? s.last : n ? s.to[n] - 1 : 0;
         if (r.bottom < 0 || back && step < up) set(s, up); else { set(s, step); play(s, up); }
       }
+      if (!s.warm && r.top < H * 2.5) { s.warm = true; list(s.el, 'img').forEach(function (m) { m.loading = 'eager'; if (m.decode) m.decode().catch(function () { /* it draws when it can */ }); }); } // ready before the scene is
+      if (r.bottom < H * 0.97 && s.step < s.last) { clearTimeout(s.timer); set(s, s.last); } // it is leaving: show all of it
       if (r.top > H || r.bottom < 0) return;
       var goal = Math.max(0, Math.min(1, (t + 1) / (r.height / H + 1))), d = goal - s.p; // the camera follows the scroll softly
       s.p = Math.abs(d) < 0.0006 ? goal : s.p + d * 0.14; if (s.p !== goal) moving = true;
@@ -50,5 +56,5 @@
   addEventListener('scroll', on, { passive: true }); addEventListener('resize', on); on();
 
   var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle('on', e.isIntersecting); }); }, { threshold: 0.4 });
-  list(document, '.card').forEach(function (c) { io.observe(c); });
+  cards.forEach(function (c) { io.observe(c); });
 })();

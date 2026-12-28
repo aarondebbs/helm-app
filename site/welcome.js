@@ -62,7 +62,7 @@
   function step(now) {
     if (over) return;
     t += last ? Math.min((now - last) / 1000, 0.05) : 0; last = now; // a slow moment slows it down and never cuts it short
-    if (t >= LIFT && !target) { target = document.querySelector('.heromark svg'); if (!target || document.readyState === 'loading') { target = null; t = LIFT; } }
+    if (t >= LIFT && !target) { target = document.querySelector('.heromark svg'); if (target && !target.getBoundingClientRect().width) target = document.querySelector('.brand svg'); /* a low window has no mark above the words */ if (!target || document.readyState === 'loading') { target = null; t = LIFT; } }
     if (t >= END) return end();
     try { draw(t); } catch (e) { return end(); }
     requestAnimationFrame(step);

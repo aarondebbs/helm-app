@@ -5,7 +5,7 @@
   var g = document.querySelector('.guide'); if (!g) return;
   var wheel = g.querySelector('g'), knobs = [].slice.call(g.querySelectorAll('rect')), moves = document.documentElement.classList.contains('motion');
   function stops() {
-    var H = innerHeight, out = [];
+    var H = moves ? document.querySelector('.pin').offsetHeight : innerHeight, out = []; // the same screen as in scenes.js
     document.querySelectorAll('main>section').forEach(function (s) {
       var y = s.getBoundingClientRect().top + scrollY;
       if (moves && s.dataset.go) s.dataset.go.split(',').forEach(function (x) { out.push(y + x * H); });

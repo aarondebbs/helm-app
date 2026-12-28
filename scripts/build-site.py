@@ -165,7 +165,7 @@ def scene_server():
 def scene_pocket():
     ph = ''.join(f'<div class="ph p{i}">{pic(n, a, 1170, 2532)}</div>' for i, (n, a) in enumerate(PHONES))
     note = lambda n, t, d: f'<div class="note" data-on="{n}"><i>{LOGO}</i><b>{t}</b><span>{d}</span><small>now</small></div>'
-    return f"""<section class="scene navy pocket" id="phone" data-go=".3" data-scene="-.4,.1" data-steps="1,2,4" data-play="1100" style="--len:1.7"><div class="pin">
+    return f"""<section class="scene navy pocket" id="phone" data-go=".3" data-scene="-.4,.1" data-steps="1,2,4" data-play="750" style="--len:1.8"><div class="pin">
   <h2 class="huge" data-on="1">{rise('In your *pocket.')}</h2>
   <div class="phs">{ph}{note(3, 'Drive C: is almost full', 'WAREHOUSE-PC')}{note(4, 'Clean-up script ran', '18 GB freed. Alert closed.')}</div>
 </div></section>
@@ -178,7 +178,7 @@ def scene_setup():
         ('Done.', 'Pick a plan for the PC. Helm Cloud sets up the rest.', f'<div class="su-ok">{ico("desktop")}<b>RECEPTION-01</b><em>Online</em></div>'),
     ]
     li = ''.join(f'<li data-on="{i + 2}"><div class="su-art" aria-hidden="true">{art}</div><div><h3>{t}</h3><p>{d}</p></div></li>' for i, (t, d, art) in enumerate(steps))
-    return f"""<section class="scene navy setup" id="setup" data-go=".25" data-scene="-.4,.02" data-steps="1,2,4" data-play="1000" style="--len:1.8"><div class="pin">
+    return f"""<section class="scene navy setup" id="setup" data-go=".25" data-scene="-.4,.02" data-steps="1,2,4" data-play="700" style="--len:2"><div class="pin">
   <h2 class="huge" data-on="1">{rise('Up and running | in *minutes.')}</h2>
   <ol>{li}</ol>
   <a class="go" href="download.html#install">See every step</a>
