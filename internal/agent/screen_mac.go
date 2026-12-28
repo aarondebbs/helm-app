@@ -284,12 +284,12 @@ func runMacHelper(args []string) int {
 			}
 		}
 		if !st[0] {
-			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Screen Recording is not allowed for Helm on this Mac. Open System Settings, Privacy & Security, Screen Recording, turn on Helm, then try again."})
+			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Screen Recording is not allowed for Helm on this Mac. Open System Settings, Privacy & Security, Screen Recording, turn on HelmMenu, then try again."})
 			time.Sleep(300 * time.Millisecond)
 			return 0
 		}
 		if !st[1] && !*viewOnly {
-			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Accessibility is not allowed for Helm on this Mac, so mouse and keyboard cannot be controlled. Open System Settings, Privacy & Security, Accessibility, turn on Helm, then try again. (View only works without it.)"})
+			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Accessibility is not allowed for Helm on this Mac, so mouse and keyboard cannot be controlled. Open System Settings, Privacy & Security, Accessibility, turn on HelmMenu, then try again. (View only works without it.)"})
 			time.Sleep(300 * time.Millisecond)
 			return 0
 		}

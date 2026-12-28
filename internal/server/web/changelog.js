@@ -5,7 +5,7 @@ const CHANGELOG = [
     'Macs now update the Helm app in the menu bar, with its chat window and the screen capture, together with the agent. Nobody has to open the Helm package again, also on Macs that run an older version now.',
     'If the new app does not stay open, the Mac goes back to the one before by itself. The app follows your test PC and the Release button like the agent does.',
   ], better: [
-    'Screen Recording and Accessibility now belong to the Helm app on a Mac, under the name Helm in System Settings, and stay allowed after an update. After this one the Mac asks for both once more.',
+    'Screen Recording and Accessibility now belong to the Helm app on a Mac, under the name HelmMenu in System Settings, and stay allowed after an update. After this one the Mac asks for both once more.',
     'The page of a Mac shows the version of its Helm app.',
   ], fixed: [
     'A Mac could lose its remote screen after an update, because macOS tied the permissions to one version of the agent.',

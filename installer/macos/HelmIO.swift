@@ -161,7 +161,7 @@ var retryLive = Date.distantPast
 func capture(maxW: Int, same: Bool) {
     if !screenAllowed() {
         _ = CGRequestScreenCaptureAccess()
-        sendErr("Screen Recording is not allowed for Helm on this Mac. Open System Settings, then Privacy & Security, then Screen Recording, turn on Helm, and start the session again.")
+        sendErr("Screen Recording is not allowed for Helm on this Mac. Open System Settings, then Privacy & Security, then Screen Recording, turn on HelmMenu, and start the session again.")
         return
     }
     if #available(macOS 12.3, *) {
