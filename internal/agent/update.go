@@ -99,6 +99,16 @@ func (a *Agent) cmdAgentUpdate(ctx context.Context, c *cmdCtx) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if msg == "" && !args.Auto { // the button also brings the menu-bar app of a Mac along
+		done, err := a.syncMacApp(ctx, true)
+		if err != nil {
+			return nil, err
+		}
+		if done {
+			msg = "updated the Helm app on this Mac to " + a.cfg.Version
+			a.sendFrame(proto.Frame{T: proto.THello, Data: mustJSON(a.collectHello())})
+		}
+	}
 	if msg == "" {
 		msg = "already up to date (" + a.cfg.Version + ")"
 	}

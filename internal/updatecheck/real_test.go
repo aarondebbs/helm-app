@@ -175,7 +175,7 @@ func run(t *testing.T, name string, args ...string) string {
 func (r *realUpdate) build(version, mode string) string {
 	r.t.Helper()
 	out := filepath.Join(r.dir, "agent-"+version+".exe")
-	pkg, ld := "helm/cmd/helm-agent", "-X main.version="+version+" -X main.updatePubKey="+hex.EncodeToString(r.key.Public().(ed25519.PublicKey))+" -X helm/internal/agent.guardWait=150s"
+	pkg, ld := "helm/cmd/helm-agent", "-X main.version="+version+" -X main.updatePubKey="+hex.EncodeToString(r.key.Public().(ed25519.PublicKey))+" -X helm/internal/agent.guardWait=150s -X helm/internal/agent.macAppEvery=5s"
 	if mode != "" {
 		pkg, ld = "./badagent", "-X main.version="+version+" -X main.mode="+mode
 	}
@@ -251,6 +251,12 @@ func (r *realUpdate) install() {
 		run(t, "systemctl", "start", "helm-agent")
 		t.Cleanup(func() { _ = exec.Command("systemctl", "stop", "helm-agent").Run() })
 	}
+	r.enrolled()
+}
+
+// enrolled waits for the agent's first call and approves it.
+func (r *realUpdate) enrolled() {
+	t := r.t
 	for end := time.Now().Add(time.Minute); r.id == "" && time.Now().Before(end); time.Sleep(time.Second) {
 		for _, d := range r.devices() {
 			r.id = d.ID

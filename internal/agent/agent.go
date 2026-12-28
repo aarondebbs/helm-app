@@ -340,6 +340,7 @@ func (a *Agent) session(ctx context.Context) error {
 	}()
 	go a.statsLoop(sctx)
 	go a.updateLoop(sctx)
+	go a.macAppLoop(sctx)
 
 	for {
 		op, msg, err := c.ReadMessage()
@@ -446,6 +447,7 @@ func (a *Agent) collectHello() proto.Hello {
 	h.Vendor, h.Model = detectMake()
 	h.ChatFiles, h.ChatKey = true, a.chatPublicKey()
 	h.Undone, h.Started = a.undone(), processStart.Unix()
+	h.App = macAppVersion()
 	return h
 }
 

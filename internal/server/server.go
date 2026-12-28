@@ -241,6 +241,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/settings/google", s.authed(s.handleGooglePut, true))
 	mux.HandleFunc("POST /api/agent/enroll", s.handleEnroll)
 	mux.HandleFunc("GET /api/agent/update", s.handleAgentUpdate)
+	mux.HandleFunc("GET /api/agent/macapp", s.handleAgentMacApp)
 	mux.HandleFunc("GET /ws/agent", s.handleAgentWS)
 	mux.HandleFunc("GET /ws/agent/chan/{sid}", s.handleAgentChan)
 	mux.HandleFunc("GET /dl/{file}", s.handleDownloadDist)

@@ -18,6 +18,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"helm/internal/proto"
 )
 
 type fakeRelease struct {
@@ -237,5 +239,58 @@ func TestPickAVersionAndSeeItsLog(t *testing.T) {
 	}
 	if _, err := s.applyServerUpdate(t.Context(), "0.5.0"); err == nil {
 		t.Error("re-installing the running version was accepted")
+	}
+}
+
+// A server from before 2.1.14 fetched the Mac packages without keeping their signature. Agents need it, so the server
+// fetches them once more, and hands them only to agents of the same version.
+func TestMacPackageForAgents(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	const name = "Helm-Agent-macos-arm64.pkg"
+	rel := buildFakeRelease(t, priv, "0.4.0", false)
+	pkg := []byte("xar!package")
+	sum := sha256.Sum256(pkg)
+	f := relFile{Name: name, Kind: "dist", SHA256: hex.EncodeToString(sum[:])}
+	f.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, proto.SignedMessage("0.4.0", "dist", name, f.SHA256)))
+	rel.files[name], rel.man.Files = pkg, append(rel.man.Files, f)
+	s := updServer(t, serveRelease(t, rel).URL, pub, "0.4.0")
+	old := filepath.Join(s.cfg.DataDir, "dist", name)
+	if err := writeAtomic(old, pkg, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeAtomic(old+".version", []byte("0.4.0"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(version, secret string) (int, proto.UpdateInfo) {
+		r := httptest.NewRequest("GET", "/api/agent/macapp?arch=arm64&version="+version, nil)
+		r.Header.Set("X-Helm-Device", "mac1")
+		r.Header.Set("Authorization", "Bearer "+secret)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		var in proto.UpdateInfo
+		_ = json.Unmarshal(w.Body.Bytes(), &in)
+		return w.Code, in
+	}
+	_ = s.st.update(func(d *data) error {
+		d.Devices["mac1"] = &Device{ID: "mac1", Approved: true, SecretHash: sha256hex("s")}
+		return nil
+	})
+	if c, _ := ask("0.4.0", "s"); c != 204 {
+		t.Fatalf("without a signature: %d", c)
+	}
+	for range 2 { // the second time there is nothing left to fetch
+		if err := s.checkUpdates(t.Context(), true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, in := ask("0.4.0", "s")
+	if c != 200 || in.URL != "/dl/"+name || in.SHA256 != f.SHA256 || in.Sig != f.Sig || in.Version != "0.4.0" {
+		t.Fatalf("%d %+v", c, in)
+	}
+	if c, _ := ask("0.3.9", "s"); c != 204 {
+		t.Errorf("an agent of another version: %d", c)
+	}
+	if c, _ := ask("0.4.0", "wrong"); c != 401 {
+		t.Errorf("a stranger: %d", c)
 	}
 }

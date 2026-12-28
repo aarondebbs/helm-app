@@ -59,6 +59,7 @@ jobs:
           mkdir -p extra bin
           printf '%s\n' "$HELM_RELEASE_KEY" > "$RUNNER_TEMP/release.key"
           PUB=$(go run ./cmd/helm-sign pub -key "$RUNNER_TEMP/release.key" | tail -n1 | tr -d '[:space:]')
+          ID=$(installer/mac-identity.sh "$RUNNER_TEMP/release.key"); eval "$ID"
           rm -f "$RUNNER_TEMP/release.key"
           for arch in arm64 amd64; do
             GOOS=darwin GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$VERSION -X main.updatePubKey=$PUB" -o bin/helm-agent-darwin-$arch ./cmd/helm-agent

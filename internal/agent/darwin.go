@@ -713,7 +713,8 @@ func appleString(s string) string {
 func macUninstall() error {
 	script := `sleep 3
 launchctl bootout system/com.helm.agent 2>/dev/null
-rm -f /Library/LaunchDaemons/com.helm.agent.plist /usr/local/bin/helm-agent /usr/local/bin/helm-agent.prev /usr/local/bin/helm-agent.new
+for u in $(ps -axo uid=,comm= | awk '/\/HelmMenu$/ {print $1}' | sort -u); do launchctl bootout "gui/$u/com.helm.menu" 2>/dev/null; done
+rm -f /Library/LaunchAgents/com.helm.menu.plist /Library/LaunchDaemons/com.helm.agent.plist /usr/local/bin/helm-agent /usr/local/bin/helm-agent.prev /usr/local/bin/helm-agent.new
 rm -rf "/Library/Application Support/Helm"
 pkgutil --forget com.helm.agent 2>/dev/null
 exit 0`
