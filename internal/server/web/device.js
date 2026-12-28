@@ -196,7 +196,7 @@ function renderInventory(m) {
   const sec = (title, node) => h('div', null, h('h4', { style: { color: 'var(--muted)', borderBottom: '1px solid var(--line)', paddingBottom: '4px' } }, title), node);
   const list = (items, fmt) => items && items.length ? h('div', { class: 'stack', style: { gap: '6px' } }, items.map(x => h('div', null, fmt(x)))) : h('span', { class: 'muted' }, 'None reported');
   const fw = (m.firewall || []).map(f => f.name + (f.enabled ? ' (on)' : ' (off)')).join(', ');
-  return h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '22px' } },
+  return h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '22px' } },
     sec('System', kv([['Computer', m.computerName], ['Manufacturer', m.manufacturer], ['Model', m.model], ['Serial number', m.serial], ['Firmware', m.biosVersion],
       ['Operating system', [m.osCaption, m.osVersion && !String(m.osCaption || '').includes(m.osVersion) ? m.osVersion : '', m.osBuild ? '(' + m.osBuild + ')' : ''].filter(Boolean).join(' ')], ['Architecture', m.osArch],
       ['Domain', m.partOfDomain ? m.domain : ''], ['Time zone', m.timezone], ['Last boot', m.lastBoot ? fmtTime(m.lastBoot) : ''], ['Restart pending', m.pendingReboot ? 'Yes' : ''], ['Firewall', fw]])),
@@ -218,17 +218,14 @@ function tabOverview(body, dev, id) {
     try { const r = await runCmd(id, 'inventory', {}, { wait: 60 }); showInv(r, new Date().toISOString()); }
     catch (e) { clear(inv).append(h('div', { class: 'notice bad' }, e.message)); throw e; }
   });
-  const notes = h('textarea', { rows: 3, style: { width: '100%' }, maxLength: 2000, 'aria-label': 'Notes' }, dev.notes || '');
-  const name = h('input', { type: 'text', value: dev.name, maxLength: 80 });
-  const group = h('input', { type: 'text', value: dev.group || '', maxLength: 40, placeholder: 'e.g. Reception' });
-  const tagsIn = h('input', { type: 'text', value: (dev.tags || []).join(', '), placeholder: 'laptop, vip' });
   const perf = h('div');
 
   body.append(
     overviewTop(dev, id),
-    h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' } },
+    h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))' } },
       h('div', { class: 'panel' }, h('h3', null, 'Status'), h('dl', { class: 'kv' },
         h('dt', null, hello.os === 'linux' || hello.os === 'darwin' ? 'Operating system' : 'Windows'), h('dd', null, [hello.osVersion, hello.edition].filter(Boolean).join(' · ') || '–'),
+        h('dt', null, 'Plan'), h('dd', null, (dev.modules || []).map(modName).join(', ') || '–', ' ', h('a', { href: `#/d/${id}/plan` }, 'Change')),
         h('dt', null, 'Make and model'), h('dd', null, makeText(dev) || '–'),
         h('dt', null, 'Architecture'), h('dd', null, hello.arch || '–'),
         h('dt', null, 'Agent'), h('dd', null, hello.version || '–'),
@@ -236,9 +233,7 @@ function tabOverview(body, dev, id) {
         h('dt', null, 'MAC'), h('dd', null, (hello.macs || []).join(', ') || '–'),
         h('dt', null, 'Remote screen'), h('dd', null, { prompt_if_present: 'Asks first if someone is using it', always_prompt: 'Always asks first', unattended: 'Unattended (no prompt)' }[hello.consentMode] || hello.consentMode || '–'),
         h('dt', null, 'Enrolled'), h('dd', null, fmtTime(dev.createdAt) + ' via "' + dev.via + '"'))),
-      h('div', { class: 'panel stack' }, h('h3', null, 'Name, group & notes'), h('label', { class: 'field' }, h('span', null, 'Display name'), name),
-        h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Group'), group), h('label', { class: 'field', style: { flex: 1 } }, h('span', null, 'Tags (comma separated)'), tagsIn)), notes,
-        actionButton('Save', async () => { await api('POST', `/api/devices/${id}/edit`, { name: name.value, notes: notes.value, group: group.value, tags: parseTags(tagsIn.value) }); dev.name = name.value.trim(); dev.notes = notes.value; dev.group = group.value.trim(); dev.tags = parseTags(tagsIn.value); S.devices = null; toast('Saved', 'ok'); }))),
+      dev.notes ? h('div', { class: 'panel' }, h('h3', null, 'Notes'), h('p', { class: 'dnote', style: { margin: 0 } }, dev.notes)) : null),
     dev.online ? h('div', { class: 'panel', style: { marginTop: '16px' } }, h('div', { class: 'phead' }, h('h3', null, 'Performance'), h('span', { class: 'sub' }, 'Last hour')), perf) : null,
     healthPanel(dev, id),
     h('div', { class: 'panel', style: { marginTop: '16px' } }, h('div', { class: 'row spread' }, h('h3', null, 'Hardware inventory'), dev.online ? invBtn : null), inv));

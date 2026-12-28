@@ -1,13 +1,14 @@
 'use strict';
-/* Modules (RMM, Antivirus, EDR), device onboarding, the device side pane and the antivirus page.
+/* Modules (remote management, antivirus, threat detection), device onboarding, the device side pane and the antivirus page.
    Loaded after device.js. */
 
 const MODULES = [
-  { key: 'rmm', name: 'RMM', tag: 'Remote management', text: 'Remote screen, files, terminal, software and system updates, services and chat with the person at the PC.' },
+  { key: 'rmm', name: 'Remote management', tag: 'Also called RMM', text: 'Remote screen, files, terminal, software and system updates, services and chat with the person at the PC.' },
   { key: 'av', name: 'Antivirus', tag: 'Malware protection', text: 'Scans, daily threat-intelligence updates, threat history. Uses Microsoft Defender, ClamAV or XProtect and keeps them current.' },
-  { key: 'edr', name: 'EDR', tag: 'Detection and response', text: 'Process, network and start-up telemetry with suspicious-activity flags, and one-click network isolation.' },
+  { key: 'edr', name: 'Threat detection', tag: 'Also called EDR', text: 'Watches programs, connections and start-up items, flags what looks suspicious, and has one-click network isolation.' },
 ];
-const PRESETS = [['RMM only', ['rmm']], ['RMM + Antivirus', ['rmm', 'av']], ['Antivirus + EDR', ['av', 'edr']], ['Everything', ['rmm', 'av', 'edr']]];
+const PRESETS = [['Remote management only', ['rmm']], ['Remote management + Antivirus', ['rmm', 'av']], ['Antivirus + Threat detection', ['av', 'edr']], ['Everything', ['rmm', 'av', 'edr']]];
+const modName = k => (MODULES.find(x => x.key === k) || {}).name || k;
 const hasMod = (d, m) => (d.modules || []).includes(m);
 
 // A pick-your-plan control: three cards that switch on and off. get() returns the chosen module keys.
@@ -60,7 +61,7 @@ function onboardPanel(dev, onDone) {
 const SECTIONS = [
   ['', [['overview', 'Overview'], ['screen', 'Remote screen', ['rmm']], ['chat', 'Chat', ['rmm']], ['files', 'Files', ['rmm']]]],
   ['Manage', [['terminal', 'Terminal', ['rmm']], ['software', 'Software', ['rmm']], ['updates', 'Updates', ['rmm']], ['services', 'Services', ['rmm']], ['processes', 'Processes', ['rmm', 'edr']], ['events', 'Event logs', ['rmm', 'edr']], ['tools', 'Tools', ['rmm']]]],
-  ['Protect', [['security', 'Findings'], ['antivirus', 'Antivirus', ['av']], ['edr', 'Detection & response', ['edr']], ['control', 'USB and programs']]],
+  ['Protect', [['security', 'Findings'], ['antivirus', 'Antivirus', ['av']], ['edr', 'Threat detection', ['edr']], ['control', 'USB and programs']]],
   ['This PC', [['jobs', 'History'], ['plan', 'Plan']]],
 ];
 function sectionsFor(dev) {
@@ -105,6 +106,12 @@ function appInUse(dev, id) {
   return bar;
 }
 
+// The buttons of a PC's page that do not fit on a phone.
+async function moreDialog(dev, acts) {
+  const fn = await modal(dev.name, close => h('div', { class: 'stack morelist' }, acts.map(([l, f]) => h('button', { type: 'button', onclick: () => close(f) }, l))), [{ label: 'Close', value: null }]);
+  if (fn) { try { await fn(); } catch (e) { if (e.message !== 'cancelled') toast(e.message, 'bad'); } }
+}
+
 let PANE = null; // { id, tab, dev, base }
 
 const TAB_FN = () => ({ overview: tabOverview, updates: tabUpdates, processes: tabProcesses, services: tabServices, terminal: (b, d, i) => sessionLauncher(b, d, i, 'terminal'), files: tabFiles, chat: tabChat, screen: (b, d, i) => sessionLauncher(b, d, i, 'screen'),
@@ -134,20 +141,23 @@ async function openDevicePane(id, tab) {
   const head = h('div', { class: 'dhead' }), nav = h('nav', { class: 'dnav', 'aria-label': 'Sections' }), main = h('div', { class: 'dmain' });
   const st = { id, tab, dev, base: 0 };
   PANE = st;
+  const reload = async () => { st.dev = await api('GET', '/api/devices/' + id); drawHead(); if (st.tab === 'overview') st.redraw(true); };
   const drawHead = () => {
-    const s = st.dev;
+    const s = st.dev, may = s.approved && S.role !== 'viewer';
+    // buttons in a wide pane; on a phone they are behind More
+    const acts = [
+      may && s.online ? ['Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }] : null,
+      may ? [s.maintenance ? 'End maintenance' : 'Maintenance', async () => { if (await maintenanceDialog(st.dev)) await reload(); }] : null,
+      may ? ['Edit', async () => { if (await editDialog(st.dev)) await reload(); }] : null].filter(Boolean);
     clear(head).append(
       h('div', { class: 'row spread', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } },
         h('div', { class: 'row', style: { gap: '12px', flexWrap: 'nowrap', minWidth: 0 } }, deviceArt(s, 44),
           h('div', { style: { minWidth: 0 } }, h('h2', { class: 'dtitle' }, s.name),
-            h('div', { class: 'row tight' }, deviceChip(s), vendorChip(s), scoreBadge(s.security), s.group ? h('span', { class: 'tag group' }, s.group) : null, tagNodes(s.tags),
-              (s.modules || []).map(m => h('span', { class: 'chip plain mod-' + m }, (MODULES.find(x => x.key === m) || {}).name || m)))),
-          ),
+            h('div', { class: 'row tight' }, deviceChip(s), vendorChip(s), scoreBadge(s.security), s.group ? h('span', { class: 'tag group' }, s.group) : null, tagNodes(s.tags)))),
         h('div', { class: 'row tight', style: { flexWrap: 'nowrap' } },
-          s.approved && s.online ? actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }, 'small') : null,
-          s.approved && S.role !== 'viewer' ? actionButton(s.maintenance ? 'End maintenance' : 'Maintenance', async () => { if (await maintenanceDialog(s)) { st.dev = await api('GET', '/api/devices/' + id); drawHead(); } }, 'small') : null,
-          s.approved ? h('button', { class: 'small', onclick: async () => { if (await groupDialog([s])) { st.dev = await api('GET', '/api/devices/' + id); drawHead(); } } }, 'Group & tags') : null,
+          acts.map(([l, fn]) => actionButton(l, fn, 'small dact')),
           s.approved && s.onboarded && (hasMod(s, 'rmm') || !s.online) && S.role !== 'viewer' ? h('button', { class: 'small dpower', 'aria-label': 'Power', title: 'Restart, shut down, sleep and more', onclick: () => powerDialog(st.dev) }, icon('power'), h('span', null, 'Power')) : null,
+          acts.length ? h('button', { class: 'dmore', 'aria-label': 'More', title: 'More', onclick: () => moreDialog(st.dev, acts) }, icon('more')) : null,
           h('button', { class: 'ghost icon', 'aria-label': 'Close', title: 'Close (Esc)', onclick: () => { location.hash = '#/devices'; } }, '✕'))),
       awayNotice(s), maintenanceNotice(s.maintenance));
   };
@@ -156,6 +166,9 @@ async function openDevicePane(id, tab) {
       items.map(([k, l]) => SESSION_TABS.includes(k)
         ? h('a', { href: `#/session/${id}/${k}`, target: '_blank', rel: 'noopener', class: 'newtab' }, l, h('span', { class: 'ext', 'aria-hidden': 'true' }, '↗'))
         : h('a', { href: `#/d/${id}/${k}`, class: st.tab === k ? 'active' : '', 'aria-current': st.tab === k ? 'page' : null }, l)))));
+    // on a phone the menu is one row that scrolls sideways: keep the open section in view
+    const on = nav.querySelector('.active');
+    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
   };
   const drawBody = () => {
     const fresh = h('div', { class: 'dbody-in' });
@@ -201,7 +214,7 @@ function setupButton(dev, id, mods, after) {
     out.classList.remove('hidden'); out.textContent = 'Working… installing can take a few minutes.';
     let r; try { r = await runCmd(id, 'module.install', { modules: mods, fastStartupOff: !!(dev.opts && dev.opts.fastStartupOff), linuxRealtime: !!(dev.opts && dev.opts.linuxRealtime) }, { wait: 3000, onProgress: j => { out.textContent = (j.progress || []).slice(-4).join('\n') || 'Working…'; }, keepAlive: true }); } catch (e) { out.textContent = /unknown command/i.test(e.message) ? 'This PC runs an older agent that cannot install components yet. Update it first (Settings → Updates → Update PCs now), then try again.' : e.message; return; }
     const comps = ((r && r.result) || r || {}).components || [];
-    out.textContent = comps.map(c => (c.ok ? 'Ready: ' : 'Problem: ') + c.module.toUpperCase() + '\n  ' + (c.steps || []).join('\n  ') + (c.note ? '\n  ' + c.note : '')).join('\n') || 'Nothing to do.';
+    out.textContent = comps.map(c => (c.ok ? 'Ready: ' : 'Problem: ') + modName(c.module) + '\n  ' + (c.steps || []).join('\n  ') + (c.note ? '\n  ' + c.note : '')).join('\n') || 'Nothing to do.';
     if (after) after();
   });
   return h('div', { class: 'stack' }, h('div', { class: 'row tight' }, btn, h('span', { class: 'muted' }, 'Helm does this by itself when a plan is chosen. Use this to retry.')), out);
@@ -214,7 +227,7 @@ async function tabAntivirus(body, dev, id) {
   const load = async () => {
     let rows; try { rows = (await api('GET', '/api/av')).rows; } catch (e) { clear(box).append(h('div', { class: 'notice bad' }, e.message)); return; }
     const row = rows.find(r => r.id === id) || {};
-    if (row.setupLeft && row.setupLeft.length && row.setupFails >= 5) body.prepend(h('div', { class: 'notice bad' }, 'Automatic setup of ' + row.setupLeft.join(', ').toUpperCase() + ' failed ' + row.setupFails + ' times and Helm has stopped retrying. Open Plan & modules and press Set up components to see why.'));
+    if (row.setupLeft && row.setupLeft.length && row.setupFails >= 5) body.prepend(h('div', { class: 'notice bad' }, 'Automatic setup of ' + row.setupLeft.map(modName).join(', ') + ' failed ' + row.setupFails + ' times and Helm has stopped retrying. Open Plan & modules and press Set up components to see why.'));
     const sigLine = [row.engine, row.signatures && row.signatures.slice(0, 60)].filter(Boolean).join(' · ') || 'not read yet';
     const chip = { current: ['ok', 'Up to date'], stale: ['bad', 'Out of date'], missing: ['bad', 'No engine'], unknown: ['warn', 'Checking'], error: ['bad', 'Error'] }[row.state || 'unknown'];
     const threats = h('div'), out = h('pre', { class: 'out hidden' });
@@ -250,7 +263,7 @@ async function tabAntivirus(body, dev, id) {
   load();
 }
 
-// ---------- EDR tab ----------
+// ---------- threat detection tab ----------
 function tabEdr(body, dev, id) {
   if (!needOnline(dev, body)) return;
   body.append(setupButton(dev, id, ['edr']));
@@ -333,7 +346,7 @@ function tabPlan(body, dev, id) {
     const drawEditor = () => {
       clear(editorBox); clear(modBox);
       if (!chosen) return;
-      modBox.append(h('label', { class: 'row spread' }, h('span', null, h('b', null, 'Different modules for this PC'), h('span', { class: 'muted small-text' }, '  The plan gives it ' + chosen.modules.map(m => (MODULES.find(x => x.key === m) || {}).name || m).join(' + '))), toggle(modsOwn, v => { modsOwn = v; drawEditor(); })),
+      modBox.append(h('label', { class: 'row spread' }, h('span', null, h('b', null, 'Different modules for this PC'), h('span', { class: 'muted small-text' }, '  The plan gives it ' + chosen.modules.map(modName).join(' + '))), toggle(modsOwn, v => { modsOwn = v; drawEditor(); })),
         modsOwn ? modPick.node : null);
       const over = (dp.override || []).filter(x => x !== 'modules');
       const first = !ed && dp.planId === chosen.id;

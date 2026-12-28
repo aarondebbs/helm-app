@@ -9,13 +9,13 @@ is made for **one PC**, works once and expires after 30 minutes. When the PC con
 **onboarding**: choose a plan, name, group and tags. As soon as a plan is saved,
 Helm Cloud sets the PC up by itself: it installs the antivirus engine (ClamAV on Linux, a Defender check on Windows), makes sure
 the firewall tool for isolation is there, turns on Wake-on-LAN and fetches the first definitions. **PC → Plan → Set up
-this PC** runs the same steps again. The server enforces the plan: a PC with only Antivirus cannot be sent an RMM command.
+this PC** runs the same steps again. The server enforces the plan: a PC with only Antivirus cannot be sent a remote management command.
 
 **Plans** (Fleet → Plans) are named and reusable: change a plan and every PC on it follows. A plan sets the modules
-(RMM, Antivirus, EDR), the update window, the antivirus schedule, automatic fixes and the PC options. On a PC's **Plan**
+(Remote management, Antivirus, Threat detection), the update window, the antivirus schedule, automatic fixes and the PC options. On a PC's **Plan**
 tab you can override any single section for that PC only. Five **default plans** come built in and never change; **Customise** makes a copy you can edit.
 Your own plans can be edited, duplicated or deleted (a plan in use cannot be deleted). The editor has a tab for General
-(name and modules) and one for each of Remote management, Antivirus, EDR and Self management; a tab is greyed out until its
+(name and modules) and one for each of Remote management, Antivirus, Threat detection and Self management; a tab is greyed out until its
 module is ticked.
 
 **USB drives and programs.** A plan can leave USB drives allowed, make them **read only** or **block** them, and list programs that
@@ -29,7 +29,7 @@ blocked. On a Mac, a drive appears for up to a few seconds before Helm closes it
 
 **Self management** is a built-in plan where the agent looks after the PC on its own: it installs updates inside the
 window and restarts, applies the safe one-click fixes when a check fails, removes active malware and quarantines what
-scans find (an EDR red flag cuts the PC off the network for 2 hours and notifies you), and keeps apps and services
+scans find (a strong sign of an attack cuts the PC off the network for 2 hours and notifies you), and keeps apps and services
 healthy overnight. Per plan you choose what happens when the server cannot be reached: keep working by its own rules,
 or only act while connected. Everything it does shows in the PC's history and the activity log.
 
@@ -486,7 +486,10 @@ key numbers. *Customize* changes what it shows and in which order. **PCs** is a 
 Overview, Remote screen, Chat and Files first; the rest is grouped under *Manage*, *Protect* and *This PC*. On a phone there is a
 bottom bar (Home, PCs, Inbox, Alerts, More).
 
-**Power**, at the top of a PC's page, holds everything that switches it off, on or to sleep: restart or shut down now or after up
+**Edit**, at the top of a PC's page, changes its name, group, tags and notes. On a phone it is under **⋯**, with *Scan now* and
+*Maintenance*.
+
+**Power**, beside it, holds everything that switches it off, on or to sleep: restart or shut down now or after up
 to 15 minutes, with a message to the person using it, cancel a planned one, lock, sleep, sign out, and hibernate on Windows and
 Linux. For an offline PC it offers *Wake it*. Mac and Linux count the wait in whole minutes.
 

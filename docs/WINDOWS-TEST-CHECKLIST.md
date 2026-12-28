@@ -167,6 +167,6 @@ were compiled and statically checked, but never run on Windows during developmen
 ## Modules and plans
 
 - Connect a PC: create the installer, run it, the console opens the onboarding by itself within a few seconds. A second PC with the same installer is refused.
-- Choose RMM + Antivirus: Antivirus page shows Microsoft Defender with a version and "Up to date". Press Quick scan.
-- Choose EDR: open Detection & response, check the flagged list is sensible, isolate for 30 minutes, confirm the PC still shows online in the console but cannot browse the web, then Release.
-- Remove RMM from the plan: Remote screen, Files and Terminal vanish from the pane and the console refuses those commands.
+- Choose Remote management + Antivirus: Antivirus page shows Microsoft Defender with a version and "Up to date". Press Quick scan.
+- Choose Threat detection: open its page, check the flagged list is sensible, isolate for 30 minutes, confirm the PC still shows online in the console but cannot browse the web, then Release.
+- Remove Remote management from the plan: Remote screen, Files and Terminal vanish from the pane and the console refuses those commands.

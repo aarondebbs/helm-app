@@ -317,7 +317,7 @@ type SelfPolicy struct {
 	Hours        int      `json:"hours"`
 	Fixes        bool     `json:"fixes"`            // apply the safe one-click fixes for failed configuration checks
 	FixIDs       []string `json:"fixIds,omitempty"` // empty: every fix Helm offers
-	Threats      bool     `json:"threats"`          // remove active malware, quarantine what scans find, isolate on strong EDR signals
+	Threats      bool     `json:"threats"`          // remove active malware, quarantine what scans find, isolate on a strong sign of an attack
 	Upkeep       bool     `json:"upkeep"`           // update apps, restart key services that stopped, clear old temporary files
 }
 

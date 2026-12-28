@@ -18,7 +18,7 @@ import (
 
 // Self management. When the plan of this PC allows it, the agent looks after the PC without being told each time:
 // it installs updates inside the maintenance window, applies the safe one-click fixes, removes active malware,
-// quarantines what scans find, cuts the PC off the network on a strong EDR signal, and keeps apps and key services
+// quarantines what scans find, cuts the PC off the network on a strong sign of an attack, and keeps apps and key services
 // healthy. The rules (a proto.SelfPolicy) arrive from the server and are kept on disk, so in "local" mode all of
 // this keeps going while the server cannot be reached; in "connected" mode it only runs while the PC is online.
 // Everything it does is reported to the server, and queued on the PC while the server is out of reach.
@@ -492,9 +492,9 @@ func (a *Agent) selfEDR(ctx context.Context) {
 		a.selfSave(func(s *selfState) { s.IsoAt = time.Now() })
 		what := fmt.Sprintf("%s (%s)", pr.Name, strings.Join(pr.Flags, "; "))
 		if _, err := a.selfCall(ctx, "edr.isolate", map[string]int{"minutes": selfIsoMinutes}); err != nil {
-			a.selfEmit("threats", false, "Strong EDR signal from "+what+" but isolating the PC failed: "+err.Error())
+			a.selfEmit("threats", false, "Strong sign of an attack from "+what+" but isolating the PC failed: "+err.Error())
 		} else {
-			a.selfEmit("threats", true, fmt.Sprintf("Isolated from the network for %d minutes after a strong EDR signal: %s. Release it from the PC's EDR page once checked.", selfIsoMinutes, what))
+			a.selfEmit("threats", true, fmt.Sprintf("Isolated from the network for %d minutes after a strong sign of an attack: %s. Release it from the PC's Threat detection page once checked.", selfIsoMinutes, what))
 		}
 		return
 	}

@@ -116,7 +116,7 @@ function modal(title, body, buttons, opt) {
     const foot = h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '20px' } },
       (buttons || [{ label: 'Close', value: null }]).map(b =>
         h('button', { class: b.cls || '', onclick: () => close(typeof b.value === 'function' ? b.value() : b.value) }, b.label)));
-    const backdrop = h('div', { class: 'backdrop' }, h('div', { class: 'modal' + (opt && opt.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h2', null, title), typeof body === 'function' ? body(close) : body, foot));
+    const backdrop = h('div', { class: 'backdrop' }, h('div', { class: 'modal' + (opt && opt.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h2', null, title), typeof body === 'function' ? body(close) : body, buttons && !buttons.length ? null : foot));
     root.append(backdrop);
     document.addEventListener('keydown', onKey);
     const first = backdrop.querySelector('input,select,textarea,button.primary');
@@ -1011,6 +1011,19 @@ function viewDevices() {
 }
 
 // Edit the group and tags of one or many devices.
+// Name, group, tags and notes of one PC, in one place.
+async function editDialog(dev) {
+  const groups = [...new Set((await getDevices()).map(d => d.group).filter(Boolean))];
+  const list = h('datalist', { id: 'grouplist' }, groups.map(g => h('option', { value: g })));
+  const name = h('input', { type: 'text', value: dev.name, maxLength: 80 }), group = h('input', { type: 'text', list: 'grouplist', value: dev.group || '', maxLength: 40, placeholder: 'e.g. Reception, Warehouse' });
+  const tags = h('input', { type: 'text', value: (dev.tags || []).join(', '), placeholder: 'e.g. laptop, vip, finance' }), notes = h('textarea', { rows: 5, maxLength: 2000, placeholder: 'e.g. Warranty until 2028, spare charger in room 3' }, dev.notes || '');
+  const field = (label, node, more) => h('label', { class: 'field' }, h('span', null, label), node, more || null);
+  const save = async () => { await api('POST', `/api/devices/${dev.id}/edit`, { name: name.value, group: group.value, tags: parseTags(tags.value), notes: notes.value }); };
+  return modal('Edit ' + dev.name, close => h('div', { class: 'stack' }, field('Name', name), field('Group', group, list), field('Tags (comma separated)', tags), field('Notes', notes),
+    // stays open when the server refuses it, so nothing typed is lost
+    h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, h('button', { type: 'button', onclick: () => close(false) }, 'Cancel'),
+      actionButton('Save', async () => { await save(); S.devices = null; toast('Saved', 'ok'); close(true); }, 'primary'))), []);
+}
 async function groupDialog(devs) {
   const all = await getDevices();
   const groups = [...new Set(all.map(d => d.group).filter(Boolean))];
@@ -1235,7 +1248,7 @@ async function viewActivity() {
     // Plain-language activity feed: each entry is a sentence, grouped by day, with the technical detail tucked away.
     const CMD = { exec: 'ran a command', 'process.kill': 'ended a program', 'service.control': 'changed a service', power: 'sent a power action', 'updates.install': 'installed system updates', 'updates.check': 'checked for updates',
       'file.delete': 'deleted a file', 'file.rename': 'renamed a file', 'file.mkdir': 'made a folder', 'file.list': 'browsed files', 'av.scan': 'ran an antivirus scan', 'av.update': 'updated antivirus intelligence', 'av.status': 'checked antivirus',
-      'edr.isolate': 'isolated the PC from the network', 'edr.release': 'released the PC from isolation', 'edr.snapshot': 'took an EDR snapshot', 'agent.update': 'updated the agent', 'agent.uninstall': 'removed the agent', 'rdp.enable': 'turned Remote Desktop on', 'rdp.disable': 'turned Remote Desktop off',
+      'edr.isolate': 'isolated the PC from the network', 'edr.release': 'released the PC from isolation', 'edr.snapshot': 'took a snapshot for threat detection', 'agent.update': 'updated the agent', 'agent.uninstall': 'removed the agent', 'rdp.enable': 'turned Remote Desktop on', 'rdp.disable': 'turned Remote Desktop off',
       inventory: 'collected the hardware inventory', 'software.list': 'listed installed software', 'winget.upgrade': 'updated an app', 'winget.install': 'installed an app', 'winget.uninstall': 'removed an app', 'fix.apply': 'applied a security fix', 'disk.encrypt': 'turned on disk encryption', 'disk.rotate': 'replaced a recovery key', 'port.block': 'changed a port rule', msg: 'sent a message', 'scan.software': 'scanned software', 'scan.config': 'scanned settings', 'scan.ports': 'scanned ports' };
     const T = (who, text, pc, cat, ic, tone) => ({ who, text, pc, cat, ic, tone });
     const describe = r => {
@@ -1252,7 +1265,7 @@ async function viewActivity() {
         case 'token_created': return T('', 'Made a one-PC installer', '', 'pc', 'download');
         case 'installer_downloaded': return T('', 'Downloaded an installer', '', 'pc', 'download');
         case 'device_onboarded': return T('', 'Finished setting up', dev, 'pc', 'plus', 'ok', det);
-        case 'device_modules': return T('', 'Changed the plan to ' + det.replace(/\+/g, ' + ').toUpperCase(), dev, 'pc', 'gear');
+        case 'device_modules': return T('', 'Changed the plan to ' + det.split('+').map(modName).join(' + '), dev, 'pc', 'gear');
         case 'device_approved': return T('', 'Approved', dev, 'pc', 'plus', 'ok');
         case 'device_deleted': return T('', 'Removed', dev || det, 'pc', 'warn', 'bad');
         case 'device_edited': return T('', 'Edited the name, group or notes of', dev, 'pc', 'gear');

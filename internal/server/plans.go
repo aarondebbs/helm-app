@@ -12,7 +12,7 @@ import (
 	"helm/internal/proto"
 )
 
-// Plans. A plan is a named bundle: which modules a PC gets (RMM, Antivirus, EDR) and how that PC is looked
+// Plans. A plan is a named bundle: which modules a PC gets (remote management, antivirus, threat detection) and how that PC is looked
 // after: its maintenance window, antivirus schedule, automatic fixes, PC options and, for the Self management
 // plan, what the agent may do on its own. Every PC is on one plan and takes everything from it, except the
 // sections that PC overrides with settings of its own. PCs from before plans existed have no plan and keep
@@ -134,14 +134,14 @@ func builtinPlans() []*Plan {
 	return []*Plan{
 		mk("rmm", "Remote management", "Remote screen, files, terminal, software and system updates.", "rmm"),
 		mk("rmm-av", "Remote management + Antivirus", "Everything in Remote management, plus malware protection.", "rmm", "av"),
-		mk("av-edr", "Antivirus + EDR", "Protection and detection without remote control.", "av", "edr"),
-		mk("everything", "Everything", "Remote management, antivirus and EDR.", "rmm", "av", "edr"),
+		mk("av-edr", "Antivirus + Threat detection", "Protection and detection without remote control.", "av", "edr"),
+		mk("everything", "Everything", "Remote management, antivirus and threat detection.", "rmm", "av", "edr"),
 		self,
 	}
 }
 
 // ensurePlans adds the built-in plans on first start, and the Self management plan on servers that
-// were set up before it existed.
+// were set up before it existed, and brings old wording up to date.
 func (s *Server) ensurePlans() {
 	s.db.update(func(d *dbData) {
 		if d.Plans == nil {
@@ -150,6 +150,13 @@ func (s *Server) ensurePlans() {
 		for _, p := range builtinPlans() {
 			if d.Plans[p.ID] == nil {
 				d.Plans[p.ID] = p
+			} else if have := d.Plans[p.ID]; have.Builtin { // up to 2.1.14 threat detection was called EDR
+				if have.Name == "Antivirus + EDR" {
+					have.Name = p.Name
+				}
+				if have.Desc == "Remote management, antivirus and EDR." {
+					have.Desc = p.Desc
+				}
 			}
 		}
 	})

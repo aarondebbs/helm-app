@@ -121,7 +121,7 @@ function planSettingsEditor(initial, opt) {
           h('option', { value: 'connected', selected: s.mode === 'connected' }, 'Pause: only act while the PC is connected'))),
       setRow('Install updates and restart', 'Inside the update window (Remote management tab), on the PC’s own clock.', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'updates'))),
       setRow('Fix security findings', 'Applies the safe one-click fixes as soon as a check fails (list under Automatic fixes).', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'fixes'))),
-      setRow('Handle threats', 'Removes active malware, quarantines what scans find and cuts the PC off the network for 2 hours on a strong EDR signal.', h('span', { class: 'row tight' }, !m.includes('av') && !m.includes('edr') ? h('span', { class: 'chip warn' }, 'needs Antivirus or EDR') : null, sw(s, 'threats'))),
+      setRow('Handle threats', 'Removes active malware, quarantines what scans find and cuts the PC off the network for 2 hours on a strong sign of an attack.', h('span', { class: 'row tight' }, !m.includes('av') && !m.includes('edr') ? h('span', { class: 'chip warn' }, 'needs Antivirus or Threat detection') : null, sw(s, 'threats'))),
       setRow('Keep apps and services healthy', 'Updates apps, restarts key services that stopped, clears old temporary files. Runs once a night.', h('span', { class: 'row tight' }, need('rmm', 'Remote management'), sw(s, 'upkeep'))),
       h('p', { class: 'muted small-text', style: { margin: 0 } }, 'Runs inside the agent on the PC. An out-of-date agent is updated and fixed from the server instead until it is updated.'));
     return rows;
@@ -141,10 +141,10 @@ function planSettingsEditor(initial, opt) {
         h('span', { class: 'hint' }, 'Helm closes a listed program as soon as it opens and tells the person why. One that is open when you save stays until it is closed.'))];
   });
 
-  const edrInfo = () => h('div', { class: 'panel stack setsec' }, h('h3', { style: { margin: 0 } }, 'EDR'),
-    h('p', { class: 'muted', style: { margin: 0 } }, 'Process, network and start-up telemetry with flags for suspicious programs, and one-click network isolation. There is nothing to set per plan: isolation releases itself after the time you pick when you isolate a PC.'),
-    h('p', { class: 'muted small-text', style: { margin: 0 } }, 'With Self management on, a strong EDR signal isolates the PC for 2 hours by itself.'));
-  const TABS = [['general', 'General'], ['rmm', 'Remote management', 'rmm'], ['av', 'Antivirus', 'av'], ['edr', 'EDR', 'edr'], ['control', 'USB and programs'], ['self', 'Self management']];
+  const edrInfo = () => h('div', { class: 'panel stack setsec' }, h('h3', { style: { margin: 0 } }, 'Threat detection'),
+    h('p', { class: 'muted', style: { margin: 0 } }, 'Watches programs, connections and start-up items, flags what looks suspicious, and can cut a PC off the network with one click. There is nothing to set per plan: isolation releases itself after the time you pick when you isolate a PC.'),
+    h('p', { class: 'muted small-text', style: { margin: 0 } }, 'With Self management on, a strong sign of an attack isolates the PC for 2 hours by itself.'));
+  const TABS = [['general', 'General'], ['rmm', 'Remote management', 'rmm'], ['av', 'Antivirus', 'av'], ['edr', 'Threat detection', 'edr'], ['control', 'USB and programs'], ['self', 'Self management']];
   let tab = 'general';
   function draw() {
     if (!opt.tabs) { clear(root).append(selfSec(), patchSec(), fixSec(), avSec(), ctlSec(), pcSec()); return; }
@@ -186,7 +186,7 @@ async function viewPlans() {
   };
   const card = p => h('div', { class: 'panel stack plancard' + (p.settings.self.enabled ? ' selfplan' : '') },
     h('div', { class: 'row spread' }, h('h3', { style: { margin: 0 } }, p.name), h('span', { class: 'muted small-text' }, p.pcs + (p.pcs === 1 ? ' PC' : ' PCs'))),
-    h('div', { class: 'row tight' }, p.modules.map(m => h('span', { class: 'chip plain mod-' + m }, (MODULES.find(x => x.key === m) || {}).name || m))),
+    h('div', { class: 'row tight' }, p.modules.map(m => h('span', { class: 'chip plain mod-' + m }, modName(m)))),
     h('p', { class: 'muted', style: { margin: 0 } }, p.desc || ''),
     h('div', { class: 'muted small-text' }, summary(p)),
     h('div', { class: 'row', style: { marginTop: 'auto' } },
@@ -242,7 +242,7 @@ function planPicker(plans, selected, onpick) {
   const wrap = h('div', { class: 'modgrid' });
   const draw = () => clear(wrap).append(plans.map(p => h('label', { class: 'modcard' + (p.id === selected ? ' on' : '') + (p.settings.self.enabled ? ' selfplan' : '') },
     h('input', { type: 'radio', name: 'plan', checked: p.id === selected, onchange: () => { selected = p.id; onpick(p); draw(); } }),
-    h('span', { class: 'modname' }, h('b', null, p.name), h('span', { class: 'muted small-text' }, p.modules.map(m => (MODULES.find(x => x.key === m) || {}).name || m).join(' + '))),
+    h('span', { class: 'modname' }, h('b', null, p.name), p.modules.map(modName).join(' + ') === p.name ? null : h('span', { class: 'muted small-text' }, p.modules.map(modName).join(' + '))),
     h('span', { class: 'modtext' }, p.desc || ''), h('span', { class: 'modtick', 'aria-hidden': 'true' }, p.id === selected ? '✓' : ''))));
   draw();
   return wrap;

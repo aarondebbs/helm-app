@@ -8,7 +8,7 @@ Manage PCs from anywhere, on a cloud you own. One small background agent (Window
 Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://aarondebbs.github.io> ([watch the film](https://aarondebbs.github.io/#film))
 
 * **Agent:** a service that dials *out* to your server, so no inbound ports or firewall changes on the PCs. It only connects the PC;
-  the console decides what the PC gets: management (**RMM**), **Antivirus**, **EDR**, or any mix.
+  the console decides what the PC gets: **remote management** (RMM), **antivirus**, **threat detection** (EDR), or any mix.
 * **Server:** one Go program and a JSON state file. It serves the console and relays screen, terminal, file and RDP traffic.
 * **Console:** sign in with a password **and** an authenticator code, a passkey, or Google. Dangerous actions ask for a fresh code.
 
@@ -44,15 +44,15 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
 
 ## What you can do
 
-* **RMM:** live CPU, memory and disk, inventory (with one-click program removal), Windows Update and winget, power actions, a real terminal on Windows, Mac and Linux, files, processes,
+* **Remote management (RMM):** live CPU, memory and disk, inventory (with one-click program removal), Windows Update and winget, power actions, a real terminal on Windows, Mac and Linux, files, processes,
   services, event logs, the app in use on a PC, chat with the person at the PC in its own window (end-to-end encrypted, with pictures and files), remote screen in Helm Viewer or the browser (Windows and Mac, with a direct route when both computers can reach each other, and a shorter one over a single UDP port of your server when they cannot; it reconnects by itself after a break), RDP tunnel,
   Wake-on-LAN, scripts, schedules and patch windows, an app store (install or remove common apps now or on a schedule),
   network scan and remote install.
-* **Plans:** five default plans plus your own, each with settings per module (RMM, Antivirus, EDR, Self management) and
+* **Plans:** five default plans plus your own, each with settings per module (remote management, antivirus, threat detection, self management) and
   per-PC overrides. **Self management** lets the agent update, fix, remove threats and keep the PC healthy on its own.
 * **Antivirus:** Helm Cloud drives the engine the OS already has (Microsoft Defender, ClamAV, XProtect), installs it where it is
   missing and keeps definitions fresh. It ships no signature database of its own.
-* **EDR:** process, network and start-up telemetry with flags for suspicious programs, and network isolation that
+* **Threat detection (EDR):** process, network and start-up telemetry with flags for suspicious programs, and network isolation that
   releases itself after a time you choose.
 * **Disk encryption:** turns on BitLocker and FileVault per PC or per plan, stores the recovery keys encrypted on your server,
   and shows one after a fresh code or passkey when someone is locked out.

@@ -262,3 +262,19 @@ func TestProtoFixCatalog(t *testing.T) {
 		t.Fatal("FixOn wrong")
 	}
 }
+
+// Servers set up with an earlier version keep the built-in plans they have; their names follow the current wording.
+func TestBuiltinPlanNamesFollow(t *testing.T) {
+	s := newTestServer(t)
+	s.db.update(func(d *dbData) {
+		d.Plans["av-edr"].Name = "Antivirus + EDR"
+		d.Plans["mine"] = &Plan{ID: "mine", Name: "Antivirus + EDR"}
+	})
+	s.ensurePlans()
+	if got := s.plan("av-edr").Name; got != "Antivirus + Threat detection" {
+		t.Fatalf("built-in plan is called %q", got)
+	}
+	if got := s.plan("mine").Name; got != "Antivirus + EDR" {
+		t.Fatalf("own plan was renamed to %q", got)
+	}
+}
