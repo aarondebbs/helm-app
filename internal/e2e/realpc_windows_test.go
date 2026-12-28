@@ -10,7 +10,7 @@ import (
 )
 
 // Everything for real, on a Windows machine that may be treated roughly: this agent as SYSTEM, its capture helper, the server
-// and the viewer. The helper is killed, the cable is pulled, and the person signs out; the session goes on each time.
+// and the viewer. The helper is killed, the cable is pulled, and the person switches user; the session goes on each time.
 func TestRealScreenGoesOn(t *testing.T) {
 	if os.Getenv("HELM_REAL_PC") == "" {
 		t.Skip("HELM_REAL_PC is not set")
@@ -44,11 +44,9 @@ func TestRealScreenGoesOn(t *testing.T) {
 	time.AfterFunc(4*time.Second, cable.plug)
 	again("the cable was pulled", 10*time.Second)
 
-	if os.Getenv("HELM_REAL_PC") == "signout" {
-		out, err = exec.Command("query", "session").CombinedOutput()
-		t.Logf("%s %v", out, err)
-		out, err = exec.Command("powershell", "-NoProfile", "-Command", `Add-Type -Name W -Namespace X -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint WTSGetActiveConsoleSessionId(); [DllImport("wtsapi32.dll")] public static extern bool WTSLogoffSession(System.IntPtr s, uint id, bool wait);'; $id=[X.W]::WTSGetActiveConsoleSessionId(); $id; [X.W]::WTSLogoffSession([System.IntPtr]::Zero,$id,$false)`).CombinedOutput()
-		t.Logf("signed out %s %v", out, err)
-		again("the person signed out", 60*time.Second)
-	}
+	// The person switches user: their Windows session leaves the screen, and the sign-in screen of a new one takes its place.
+	// (Signing out would end a test machine.)
+	out, err = exec.Command("powershell", "-NoProfile", "-Command", `Add-Type -Name W -Namespace X -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint WTSGetActiveConsoleSessionId(); [DllImport("wtsapi32.dll")] public static extern bool WTSDisconnectSession(System.IntPtr s, uint id, bool wait);'; $id=[X.W]::WTSGetActiveConsoleSessionId(); $id; [X.W]::WTSDisconnectSession([System.IntPtr]::Zero,$id,$true); Start-Sleep 2; [X.W]::WTSGetActiveConsoleSessionId(); query session`).CombinedOutput()
+	t.Logf("switched %s %v", out, err)
+	again("another Windows session came to the screen", 30*time.Second)
 }
