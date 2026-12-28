@@ -22,6 +22,7 @@ type chatState struct {
 	Accent   string     `json:"accent"`
 	Logo     bool       `json:"logo"`
 	MaxFile  int64      `json:"maxFile"` // 0: no files
+	Note     string     `json:"note"`    // about the encryption, shown above the conversation
 }
 
 var chatHTTP = &http.Client{Timeout: 4 * time.Second}

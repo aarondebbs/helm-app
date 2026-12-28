@@ -2,10 +2,6 @@ package server
 
 import (
 	"errors"
-	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 	"io"
 	"net/http"
 	"os"
@@ -18,7 +14,7 @@ import (
 	"helm/internal/proto"
 )
 
-// Pictures and files sent in a chat. The content lies in <data>/chatfiles, one file per message, and goes away with its
+// Pictures and files sent in a chat. The sealed content lies in <data>/chatfiles, one file per message, and goes away with its
 // message after 30 days. When a PC or all of them together use too much room, the oldest files go first; the message
 // then says that the file is no longer there. Backups hold the messages, not these files.
 
@@ -30,7 +26,8 @@ const (
 
 var reChatFile = regexp.MustCompile(`^[0-9a-f]{24}$`)
 
-// ChatFile is the file of a message.
+// ChatFile is the file of a message. Its name and kind are inside the seal; only files from before the encryption have them
+// here.
 type ChatFile struct {
 	proto.ChatFile
 	Gone bool `json:"gone,omitempty"` // removed to make room
@@ -38,16 +35,15 @@ type ChatFile struct {
 
 func (s *Server) chatDir() string { return filepath.Join(s.cfg.DataDir, "chatfiles") }
 
-// chatTakesFiles says whether the agent on a PC is new enough to show files.
-func chatTakesFiles(d Device) bool { return d.Hello != nil && d.Hello.ChatFiles }
-
-// chatReceive stores the body of a request as a new chat file. Errors are ready to be shown.
-func (s *Server) chatReceive(w http.ResponseWriter, r *http.Request) (*ChatFile, int, error) {
-	if r.ContentLength > chatMaxFile {
-		return nil, http.StatusRequestEntityTooLarge, errors.New("the file is too large (at most 25 MB)")
+// chatReceive takes the body of a request: a sealed message and the sealed content of its file, which is stored as a new
+// chat file. Errors are ready to be shown.
+func (s *Server) chatReceive(w http.ResponseWriter, r *http.Request) (*ChatFile, *proto.ChatSeal, int, error) {
+	const room = chatMaxFile + proto.ChatSealMax + 1024
+	if r.ContentLength > room {
+		return nil, nil, http.StatusRequestEntityTooLarge, errors.New("the file is too large (at most 25 MB)")
 	}
 	if err := os.MkdirAll(s.chatDir(), 0o700); err != nil {
-		return nil, 500, errors.New("cannot store the file")
+		return nil, nil, 500, errors.New("cannot store the file")
 	}
 	// a client that trickles its body must not hold the connection open
 	rc := http.NewResponseController(w)
@@ -55,34 +51,30 @@ func (s *Server) chatReceive(w http.ResponseWriter, r *http.Request) (*ChatFile,
 	defer func() { _ = rc.SetReadDeadline(time.Time{}) }()
 	f, err := os.CreateTemp(s.chatDir(), "new-*")
 	if err != nil {
-		return nil, 500, errors.New("cannot store the file")
+		return nil, nil, 500, errors.New("cannot store the file")
 	}
 	defer os.Remove(f.Name()) // nothing is left there after the rename
 	defer f.Close()
-	n, err := io.Copy(f, http.MaxBytesReader(w, r.Body, chatMaxFile))
+	body := http.MaxBytesReader(w, r.Body, room)
+	seal, err := proto.ReadChatSeal(body)
+	if err != nil {
+		return nil, nil, 400, errors.New("the file did not arrive encrypted; reload the page")
+	}
+	n, err := io.Copy(f, body)
 	var big *http.MaxBytesError
 	switch {
-	case errors.As(err, &big):
-		return nil, http.StatusRequestEntityTooLarge, errors.New("the file is too large (at most 25 MB)")
-	case err != nil || r.ContentLength >= 0 && n != r.ContentLength:
-		return nil, 400, errors.New("the file did not arrive completely")
-	case n == 0:
-		return nil, 400, errors.New("the file is empty")
+	case errors.As(err, &big) || n > chatMaxFile+16:
+		return nil, nil, http.StatusRequestEntityTooLarge, errors.New("the file is too large (at most 25 MB)")
+	case err != nil:
+		return nil, nil, 400, errors.New("the file did not arrive completely")
+	case n <= 16: // the seal alone
+		return nil, nil, 400, errors.New("the file is empty")
 	}
-	c := &ChatFile{ChatFile: proto.ChatFile{ID: randHex(12), Name: proto.CleanFileName(r.URL.Query().Get("name")), Size: n}}
-	head := make([]byte, 16)
-	k, _ := f.ReadAt(head, 0)
-	c.Image = proto.ImageKind(head[:k])
-	if c.Image != "" {
-		_, _ = f.Seek(0, io.SeekStart)
-		if im, _, err := image.DecodeConfig(f); err == nil {
-			c.W, c.H = im.Width, im.Height
-		}
-	}
+	c := &ChatFile{ChatFile: proto.ChatFile{ID: randHex(12), Size: n}}
 	if f.Close() != nil || os.Rename(f.Name(), filepath.Join(s.chatDir(), c.ID)) != nil {
-		return nil, 500, errors.New("cannot store the file")
+		return nil, nil, 500, errors.New("cannot store the file")
 	}
-	return c, 200, nil
+	return c, seal, 200, nil
 }
 
 // chatMakeRoom removes the oldest files until every PC and the whole store are within their limits.
@@ -190,14 +182,8 @@ func (s *Server) chatServe(w http.ResponseWriter, r *http.Request, devID string)
 	_, _ = io.Copy(w, io.LimitReader(f, c.Size))
 }
 
-func fileWord(c *ChatFile) string {
-	if c.Image != "" {
-		return "sent a picture: " + c.Name
-	}
-	return "sent a file: " + c.Name
-}
-
-// handleChatFileSend takes a file from the console (the body is the file) for the person at a PC.
+// handleChatFileSend takes a file from the console for the person at a PC. Like Files, putting something on a PC needs a
+// fresh check; the server cannot see whether it is only a picture.
 func (s *Server) handleChatFileSend(w http.ResponseWriter, r *http.Request, sess *session) {
 	id := r.PathValue("id")
 	dev, ok := s.st.device(id)
@@ -205,23 +191,22 @@ func (s *Server) handleChatFileSend(w http.ResponseWriter, r *http.Request, sess
 		writeErr(w, 404, "no such device")
 		return
 	}
-	if !chatTakesFiles(dev) {
-		writeErr(w, 409, "the agent on this PC is too old for files; it takes them after its next update")
+	if !s.needStepUp(w, sess) {
 		return
 	}
-	c, code, err := s.chatReceive(w, r)
+	c, seal, code, err := s.chatReceive(w, r)
 	if err != nil {
 		writeErr(w, code, err.Error())
 		return
 	}
-	// like Files, putting a program or document on a PC needs a fresh check; a picture does not
-	if c.Image == "" && !s.needStepUp(w, sess) {
+	if e := s.chatSealOK(dev, seal); e != "" {
 		_ = os.Remove(filepath.Join(s.chatDir(), c.ID))
+		writeErr(w, 409, e)
 		return
 	}
-	m := s.chatAddFile(id, "admin", cleanChat(r.URL.Query().Get("text")), c)
+	m := s.chatPut(id, ChatMsg{From: "admin", Seal: seal, File: c})
 	s.chatMakeRoom(chatDevRoom, chatAllRoom)
-	s.record(r, "chat_file_sent", id, c.Name)
+	s.record(r, "chat_file_sent", id, "")
 	go s.chatFlush()
 	writeJSON(w, 200, m)
 }
@@ -244,16 +229,19 @@ func (s *Server) handleAgentChatUpload(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusTooManyRequests, "too many messages; wait a minute")
 		return
 	}
-	c, code, err := s.chatReceive(w, r)
+	c, seal, code, err := s.chatReceive(w, r)
+	if err == nil && !chatSealFromPC(seal) {
+		_ = os.Remove(filepath.Join(s.chatDir(), c.ID))
+		code, err = 400, errors.New("the file did not arrive encrypted")
+	}
 	if err != nil {
 		writeErr(w, code, err.Error())
 		return
 	}
-	text := cleanChat(r.URL.Query().Get("text"))
-	s.chatAddFile(dev.ID, "user", text, c)
+	s.chatPut(dev.ID, ChatMsg{From: "user", Seal: seal, File: c})
 	s.chatMakeRoom(chatDevRoom, chatAllRoom)
-	s.chatAlert(dev.Name, firstLine(fileWord(c), 300))
-	writeJSON(w, 200, c.ChatFile)
+	s.chatAlert(dev.Name + " sent a file in the chat")
+	writeJSON(w, 200, map[string]string{"id": c.ID})
 }
 
 func (s *Server) handleAgentChatFile(w http.ResponseWriter, r *http.Request) {

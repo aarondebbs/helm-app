@@ -221,6 +221,7 @@ type dbData struct {
 	Tasks      []TaskRec                             `json:"tasks,omitempty"`     // finished tasks of the last week
 	Patched    map[string]string                     `json:"patched,omitempty"`   // device id -> date (YYYY-MM-DD) of its last window run
 	Chat       map[string][]ChatMsg                  `json:"chat,omitempty"`      // device id -> conversation (kept 30 days)
+	ChatKey    *ChatKeyRec                           `json:"chatKey,omitempty"`   // support's key for the chats
 	Push       PushState                             `json:"push,omitempty"`      // phone notifications (Web Push)
 	AppJobs    []*AppJob                             `json:"appJobs,omitempty"`   // app installs waiting for their start time
 	Plans      map[string]*Plan                      `json:"plans,omitempty"`     // named plans (modules and settings)

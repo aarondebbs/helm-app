@@ -4,6 +4,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"crypto/ecdh"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -71,7 +72,9 @@ type Agent struct {
 	chat        []chatLine
 	chatTyping  time.Time // when support was last writing (guarded by chatMu)
 	chatTold    time.Time // when the portal was last told that the person here is writing (guarded by chatMu)
-	chatRead    bool      // the stored conversation has been loaded
+	chatKeys    chatKeys  // guarded by chatMu, as is chatOwn
+	chatOwn     *ecdh.PrivateKey
+	chatRead    bool // the stored conversation has been loaded
 	chatGetMu   sync.Mutex
 	chatLast    time.Time // last message sent from this PC, for rate limiting
 	supportMu   sync.Mutex
@@ -355,11 +358,13 @@ func (a *Agent) session(ctx context.Context) error {
 				a.setControl(pol)
 			}
 		case proto.TChat:
-			var file *proto.ChatFile
-			if len(f.Data) > 0 && json.Unmarshal(f.Data, &file) != nil {
-				file = nil
+			if f.ID == proto.ChatSeen { // support has opened the conversation
+				a.chatMarkRead()
+				break
 			}
-			a.chatIncoming(f.ID, f.Msg, file)
+			var p proto.ChatPush
+			_ = json.Unmarshal(f.Data, &p)
+			a.chatIncoming(f.ID, p)
 		case proto.TTyping:
 			a.chatMu.Lock()
 			a.chatTyping = time.Now()
@@ -384,15 +389,16 @@ func (a *Agent) session(ctx context.Context) error {
 	}
 }
 
-func (a *Agent) sendFrame(f proto.Frame) {
+// sendFrame says whether the frame went out; most callers do not mind.
+func (a *Agent) sendFrame(f proto.Frame) bool {
 	a.mu.Lock()
 	c := a.conn
 	a.mu.Unlock()
 	if c == nil {
-		return
+		return false
 	}
 	b, _ := json.Marshal(f)
-	_ = c.WriteMessage(ws.OpText, b)
+	return c.WriteMessage(ws.OpText, b) == nil
 }
 
 func mustJSON(v any) json.RawMessage {
@@ -425,7 +431,7 @@ func (a *Agent) collectHello() proto.Hello {
 	h := proto.Hello{Version: a.cfg.Version, Hostname: host, OS: helloOS(), OSVersion: osv, Edition: ed,
 		Arch: runtime.GOARCH, User: user, MACs: macs, IPs: ips, ConsentMode: a.cfg.ConsentMode, CanRDP: canHostRDP(ed), Control: true, Chassis: detectChassis(ed)}
 	h.Vendor, h.Model = detectMake()
-	h.ChatFiles = true
+	h.ChatFiles, h.ChatKey = true, a.chatPublicKey()
 	return h
 }
 

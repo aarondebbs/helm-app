@@ -2,6 +2,8 @@ package agent
 
 import (
 	"bytes"
+	"crypto/ecdh"
+	"crypto/rand"
 	"image"
 	"image/color"
 	"image/png"
@@ -57,20 +59,27 @@ func TestChatWindow(t *testing.T) {
 	fSetDpi.Call()
 	t.Setenv("HELM_PUBLIC_DIR", t.TempDir())
 	var got []string
+	var a *Agent
+	support, _ := ecdh.P256().GenerateKey(rand.Reader)
 	portal := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // the server's side of a file
-		var b bytes.Buffer
-		_, _ = b.ReadFrom(r.Body)
-		got = append(got, r.URL.Query().Get("name")+"|"+r.URL.Query().Get("text"))
-		c := proto.ChatFile{ID: strings.Repeat("ab", 11) + string("0123456789"[len(got)]) + "0", Name: r.URL.Query().Get("name"), Size: int64(b.Len()), Image: proto.ImageKind(b.Bytes()[:min(16, b.Len())])}
-		if cfg, err := png.DecodeConfig(&b); err == nil {
-			c.W, c.H = cfg.Width, cfg.Height
+		s, err := proto.ReadChatSeal(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
 		}
-		_, _ = w.Write(mustJSON(c))
+		m, err := proto.OpenChat(proto.SealToSupport, support, a.chatPublicKey(), s)
+		if err != nil || m.File == nil {
+			t.Errorf("%v %+v", err, m)
+			return
+		}
+		got = append(got, m.File.Name+"|"+m.Text)
+		_, _ = w.Write(mustJSON(map[string]string{"id": strings.Repeat("ab", 11) + string("0123456789"[len(got)]) + "0"}))
 	}))
 	defer portal.Close()
-	a := &Agent{chatQuiet: true, cfg: Config{DataDir: t.TempDir(), Server: portal.URL}, cr: &creds{DeviceID: "d", Secret: "s"}}
+	a = &Agent{chatQuiet: true, cfg: Config{DataDir: t.TempDir(), Server: portal.URL}, cr: &creds{DeviceID: "d", Secret: "s"}}
 	a.tray.State, a.tray.ChatToken = "connected", "tok"
 	a.tray.AllowSupport, a.tray.ChatFileMax, a.tray.Org = true, 25<<20, "Harbour Dental"
+	a.chatSetSupport(support.PublicKey().Bytes())
 	mux := http.NewServeMux()
 	srv := httptest.NewUnstartedServer(mux)
 	a.tray.Control = srv.Listener.Addr().String()
@@ -113,6 +122,10 @@ func TestChatWindow(t *testing.T) {
 		t.Fatalf("the conversation is not there: %d items, %+v", len(cw.items), cw.shown)
 	}
 	shotOf(t, "chat-1")
+	cw.scrollBy(-cw.total) // the note about the encryption is on top
+	pump(200 * time.Millisecond)
+	shotOf(t, "chat-top")
+	cw.scrollBy(cw.total)
 
 	// a message, typed and sent with Enter
 	for _, r := range "Yes, now it works" {

@@ -1,13 +1,23 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
-  { v: '2.1.10', date: '2026-12-28', title: 'A shorter route for remote screens', new: [
+  { v: '2.1.11', date: '2026-12-28', title: 'A shorter route for remote screens', new: [
     'Remote screens can take one open port of your own server instead of the detour through its web address, so clicks and typing answer sooner. Switch it on under Settings > Remote screen; it is off until you do.',
     'Helm can open the port on your router by itself, and shows the exact steps when the router does not allow that.',
     'Check the route has your PCs and your browser try the port and tells you whether it works from outside.',
   ], better: [
     'A direct connection now often works between two different networks, not only within one.',
     'The status line names the way the picture takes: direct, or short route. When neither works, the session stays on the usual way.',
+  ] },
+  { v: '2.1.9', date: '2026-12-28', title: 'Chats only you can read', new: [
+    'Support chats are end-to-end encrypted, with their pictures and files. They are locked in your browser and opened only on the PC, and the other way round. Your server and its backups cannot read them.',
+    'One chat key opens the chats in your browsers. Make it the first time you open the Inbox and save it well: every other browser or phone asks for it once, and nobody can restore it.',
+    'A safety code on both sides shows that nobody sits in between. Click End-to-end encrypted under a chat to see it.',
+  ], better: [
+    'Telegram, e-mail and phone alerts for a chat message say who wrote, not what was written.',
+    'Pictures in a chat open in front of the conversation, with a button to save them.',
+    'Pictures sent from the console now ask for a fresh code like other files, because the server can no longer see what a file is.',
+    'Update your PCs before you write to them: older agents cannot read encrypted messages.',
   ] },
   { v: '2.1.8', date: '2026-12-28', title: 'Remote screens that stay connected', new: [
     'A remote screen reconnects by itself when the connection breaks, in Helm Viewer and in the browser. The picture is back within seconds, and the person at the PC is not asked again.',

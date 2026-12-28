@@ -378,6 +378,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/settings/backup-copy/now", s.authed(s.handleCopyNow, true))
 	mux.HandleFunc("POST /api/devices/{id}/maintenance", s.authed(s.handleMaintenance, true))
 	mux.HandleFunc("GET /api/chat", s.authed(s.handleChatInbox, false))
+	mux.HandleFunc("GET /api/chat/key", s.authed(s.handleChatKeyGet, false))
+	mux.HandleFunc("PUT /api/chat/key", s.authed(s.handleChatKeySet, true))
 	mux.HandleFunc("GET /api/devices/{id}/chat", s.authed(s.handleChatGet, false))
 	mux.HandleFunc("POST /api/devices/{id}/chat", s.authed(s.handleChatSend, true))
 	mux.HandleFunc("POST /api/devices/{id}/chat/typing", s.authed(s.handleChatTyping, true))

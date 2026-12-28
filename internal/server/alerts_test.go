@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"helm/internal/proto"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -198,18 +199,18 @@ func TestValidateEmail(t *testing.T) {
 
 func TestChatFlow(t *testing.T) {
 	s := newTestServer(t)
-	m := s.chatAdd("d1", "admin", "hello")
+	m := s.chatPut("d1", ChatMsg{From: "admin", Seal: &proto.ChatSeal{}})
 	if m.Sent {
 		t.Fatal("new admin message must start undelivered")
 	}
-	s.chatFromUser("d1", "PC", "  hi\x00 there  ")
+	s.chatFromUser(Device{ID: "d1", Name: "PC"}, proto.Frame{Msg: "  hi\x00 there  "})
 	var got []ChatMsg
 	s.db.view(func(d *dbData) { got = append(got, d.Chat["d1"]...) })
 	if len(got) != 2 || got[1].Text != "hi there" || got[1].From != "user" {
 		t.Fatalf("unexpected conversation: %+v", got)
 	}
 	for i := 0; i < 20; i++ {
-		s.chatFromUser("d2", "PC2", "spam")
+		s.chatFromUser(Device{ID: "d2", Name: "PC2"}, proto.Frame{Msg: "spam"})
 	}
 	n := 0
 	s.db.view(func(d *dbData) { n = len(d.Chat["d2"]) })
@@ -226,7 +227,7 @@ func TestChatFlow(t *testing.T) {
 
 func TestChatSeen(t *testing.T) {
 	s := newTestServer(t)
-	s.chatAdd("d1", "admin", "one")
+	s.chatPut("d1", ChatMsg{From: "admin", Seal: &proto.ChatSeal{}})
 	s.chatSeen("d1") // not delivered yet: must stay unseen
 	s.db.update(func(d *dbData) { d.Chat["d1"][0].Sent = true })
 	s.chatSeen("d1")

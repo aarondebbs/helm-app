@@ -137,8 +137,11 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] While the window is behind others, a new message flashes its taskbar button and the console shows *delivered*; it shows *seen* once the window is in front.
 - [ ] The camera button takes a picture of the screen without the chat window in it; it can be looked at and removed before sending.
 - [ ] A file can be attached with the paper clip, dropped on the window and pasted. It opens from the Inbox.
-- [ ] A file sent from the console asks for a code, arrives as a card, and is saved in Downloads. Opening a saved program shows the usual Windows warning.
+- [ ] A file or picture sent from the console asks for a code. A file arrives as a card, and is saved in Downloads. Opening a saved program shows the usual Windows warning.
 - [ ] After a restart of the PC the conversation is still there.
+- [ ] The first visit to the Inbox makes the chat key. A second browser or a phone asks for it and then shows the same chat, pictures included.
+- [ ] The safety code at the top of the window matches the one behind *End-to-end encrypted* in the console.
+- [ ] The Telegram, e-mail and phone alert for a new message names the PC and leaves out the text.
 - [ ] Mac: the same from the menu bar icon, after installing the new package. Command-C and Command-V work in the chat.
 - [ ] Linux desktop: *Chat with support* is among the programs; a message opens the window.
 

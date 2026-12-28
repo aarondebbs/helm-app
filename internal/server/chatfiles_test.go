@@ -1,6 +1,9 @@
 package server
 
 import (
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -19,7 +22,7 @@ func TestChatFileRoom(t *testing.T) {
 		p := filepath.Join(s.chatDir(), id)
 		_ = os.WriteFile(p, make([]byte, 100), 0o600)
 		_ = os.Chtimes(p, time.Now(), time.Now().Add(-age))
-		s.chatAddFile(dev, "user", "", &ChatFile{ChatFile: proto.ChatFile{ID: id, Name: "f", Size: 100}})
+		s.chatPut(dev, ChatMsg{From: "user", File: &ChatFile{ChatFile: proto.ChatFile{ID: id, Size: 100}}})
 		s.db.update(func(d *dbData) { l := d.Chat[dev]; l[len(l)-1].At = time.Now().Add(-age) })
 		return id
 	}
@@ -48,30 +51,61 @@ func TestChatFileRoom(t *testing.T) {
 	}
 }
 
-// A picture goes out at once; anything else needs a fresh check, and an old agent gets neither.
+// A file needs a fresh check, and what is not sealed for the PC's own key goes nowhere.
 func TestChatFileStepUp(t *testing.T) {
 	s := newTestServer(t)
+	key := func() *ecdh.PrivateKey { k, _ := ecdh.P256().GenerateKey(rand.Reader); return k }
+	support, pc := key(), key()
+	s.db.update(func(d *dbData) { d.ChatKey = &ChatKeyRec{Pub: support.PublicKey().Bytes()} })
 	_ = s.st.update(func(d *data) error {
-		d.Devices["d1"] = &Device{ID: "d1", Approved: true, Hello: &proto.Hello{ChatFiles: true}}
-		d.Devices["old"] = &Device{ID: "old", Approved: true, Hello: &proto.Hello{}}
+		d.Devices["d1"] = &Device{ID: "d1", Approved: true, Hello: &proto.Hello{ChatFiles: true, ChatKey: pc.PublicKey().Bytes()}}
+		d.Devices["old"] = &Device{ID: "old", Approved: true, Hello: &proto.Hello{ChatFiles: true}}
 		return nil
 	})
 	fresh := &session{User: "admin", StepUpUntil: time.Now().Add(time.Minute)}
-	const png = "\x89PNG\r\n\x1a\nrest"
+	body := func(to *ecdh.PrivateKey) string {
+		m, _ := proto.SealChat(proto.SealToPC, support, to.PublicKey().Bytes(), proto.ChatBody{ID: "1"})
+		return string(proto.FrameChatFile(m, make([]byte, 50)))
+	}
 	for _, c := range []struct {
 		dev, body string
 		sess      *session
 		want      int
-	}{{"d1", png, &session{}, 200}, {"d1", "MZprogram", &session{}, 428}, {"d1", "MZprogram", fresh, 200}, {"old", png, fresh, 409}, {"none", png, fresh, 404}} {
-		r := httptest.NewRequest("POST", "/x?name=setup.exe", strings.NewReader(c.body))
+	}{{"d1", body(pc), &session{}, 428}, {"d1", body(pc), fresh, 200}, {"d1", body(key()), fresh, 409}, {"d1", "MZprogram", fresh, 400}, {"old", body(pc), fresh, 409}, {"none", body(pc), fresh, 404}} {
+		r := httptest.NewRequest("POST", "/x", strings.NewReader(c.body))
 		r.SetPathValue("id", c.dev)
 		w := httptest.NewRecorder()
 		s.handleChatFileSend(w, r, c.sess)
 		if w.Code != c.want {
-			t.Errorf("%s %.4q: %d %s, want %d", c.dev, c.body, w.Code, w.Body, c.want)
+			t.Errorf("%s: %d %s, want %d", c.dev, w.Code, w.Body, c.want)
 		}
 	}
-	if l, _ := os.ReadDir(s.chatDir()); len(l) != 2 {
-		t.Errorf("%d files kept, want the two that were sent", len(l))
+	if l, _ := os.ReadDir(s.chatDir()); len(l) != 1 {
+		t.Errorf("%d files kept, want the one that was sent", len(l))
+	}
+}
+
+// Agents from before the encryption can still write; a new one never gets anything readable to an alert or the server.
+func TestChatFromUser(t *testing.T) {
+	s := newTestServer(t)
+	dev := Device{ID: "d1", Name: "PC", Approved: true}
+	s.chatFromUser(dev, proto.Frame{Msg: "from an old agent"})
+	s.chatFromUser(dev, proto.Frame{Data: []byte(`{"v":1}`), Msg: "broken"})
+	pc, _ := ecdh.P256().GenerateKey(rand.Reader)
+	support, _ := ecdh.P256().GenerateKey(rand.Reader)
+	m, _ := proto.SealChat(proto.SealToSupport, pc, support.PublicKey().Bytes(), proto.ChatBody{ID: "1", Text: "sealed"})
+	b, _ := json.Marshal(m)
+	s.chatFromUser(dev, proto.Frame{Data: b})
+	s.db.view(func(d *dbData) {
+		l := d.Chat["d1"]
+		if len(l) != 2 || l[0].Text != "from an old agent" || l[1].Text != "" || l[1].Seal == nil {
+			t.Fatalf("stored: %+v", l)
+		}
+	})
+	for range 12 {
+		s.chatWaiting(Device{ID: "d3"})
+	}
+	if !chatAllowed("d3") {
+		t.Error("the messages that waited are turned away, because their notices used up the limit")
 	}
 }

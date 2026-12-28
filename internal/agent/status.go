@@ -66,6 +66,7 @@ func (a *Agent) setConfig(c proto.Config) {
 	a.tray.HasLogo = len(logo) > 0
 	a.tray.Config = c
 	a.stMu.Unlock()
+	a.chatSetSupport(c.ChatKey)
 	a.chatLauncher(c.AllowSupport)
 	a.writeStatus()
 }

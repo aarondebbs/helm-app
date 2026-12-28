@@ -208,7 +208,7 @@ async function viewDashboard() {
     if (st.list.some(z => z.widgets.some(x => x.id === 'sessions')) || editing) { try { sessions = await api('GET', '/api/sessions?limit=12'); } catch (e) { /* optional */ } }
     if (my !== routeToken) return;
     const work = [];
-    for (const c of chat.conversations || []) if (c.unread) work.push({ rank: 2, tone: 'info', title: c.name + ' wrote to you', detail: c.last.text, acts: [h('a', { class: 'btn small primary', href: '#/inbox/' + c.deviceId }, 'Reply')], when: c.last.at });
+    for (const c of chat.conversations || []) if (c.unread) work.push({ rank: 2, tone: 'info', title: c.name + ' wrote to you', detail: await chatPeek(c.last), acts: [h('a', { class: 'btn small primary', href: '#/inbox/' + c.deviceId }, 'Reply')], when: c.last.at });
     for (const p of devs.filter(x => !x.approved)) work.push({ rank: 2, tone: 'warn', title: p.name + ' is waiting for approval', detail: 'Enrolled via "' + (p.via || '?') + '" from ' + p.lastIp,
       acts: [actionButton('Approve', async () => { await api('POST', `/api/devices/${p.id}/approve`, {}); toast('Approved ' + p.name, 'ok'); S.devices = null; draw(); }, 'small primary'), h('a', { class: 'btn small', href: '#/devices' }, 'Review')] });
     for (const a of d.alerts) work.push({ rank: a.severity === 'critical' ? 4 : a.severity === 'warning' ? 3 : 1, tone: a.severity === 'critical' ? 'bad' : a.severity === 'warning' ? 'warn' : 'info', title: a.title,

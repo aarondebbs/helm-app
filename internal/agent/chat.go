@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -22,6 +23,8 @@ type chatLine struct {
 	At   time.Time       `json:"at"`
 	Read bool            `json:"read,omitempty"` // a message from this PC that support has opened
 	File *proto.ChatFile `json:"file,omitempty"`
+	Key  []byte          `json:"key,omitempty"`  // opens the file; only in the stored conversation
+	Wait bool            `json:"wait,omitempty"` // written before support had a key; not sent yet
 }
 
 //go:embed trayicons/app.png
@@ -70,38 +73,48 @@ func (a *Agent) chatHas(id string) bool {
 	return false
 }
 
-// chatIncoming records a message from the administrator and lets the tray know.
-func (a *Agent) chatIncoming(id, text string, file *proto.ChatFile) {
-	text = cleanText(text, 2000)
-	if id == proto.ChatSeen && text == "" { // support has opened the conversation
-		a.chatMarkRead()
-		return
-	}
-	if file != nil {
-		if !reChatFile.MatchString(file.ID) {
-			return
+// chatIncoming opens a message from support, records it and lets the tray know. The server repeats a message when it is
+// not sure that it arrived, so one that is already here is passed over.
+func (a *Agent) chatIncoming(id string, p proto.ChatPush) {
+	l := chatLine{From: "admin", At: time.Now().UTC()}
+	b, err := a.chatOpen(p.Seal)
+	switch {
+	case err != nil:
+		// not sealed, or for a key that is not in use any more; the server's ID keeps a repeat from showing twice
+		log.Printf("chat: a message from the portal could not be opened: %v", err)
+		l.ID, l.Text = "x"+cleanText(id, 40), chatUnreadable
+	default:
+		l.ID, l.Text = b.ID, cleanText(b.Text, 2000)
+		if f := b.File; f != nil && reChatFile.MatchString(p.File) && f.Size > 0 {
+			l.File, l.Key = &proto.ChatFile{ID: p.File, Name: proto.CleanFileName(f.Name), Size: f.Size, W: f.W, H: f.H}, f.Key
+			switch f.Image {
+			case "png", "jpeg", "gif", "webp":
+				l.File.Image = f.Image
+			}
 		}
-		file.Name = proto.CleanFileName(file.Name)
 	}
-	if text == "" && file == nil || a.chatHas(id) { // the server repeats a message when it is not sure that it arrived
+	if l.Text == "" && l.File == nil || a.chatHas(l.ID) {
 		return
 	}
 	a.chatMu.Lock()
 	a.chatTyping = time.Time{}
 	a.chatMu.Unlock()
-	a.chatAppend(chatLine{ID: id, From: "admin", Text: text, At: time.Now().UTC(), File: file})
+	a.chatAppend(l)
 	a.stMu.Lock()
 	a.tray.ChatSeq++
 	a.tray.ChatUnread++
 	a.stMu.Unlock()
 	a.writeStatus()
+	text := l.Text
 	if text == "" {
-		text = file.Name
+		text = l.File.Name
 	}
 	if !a.chatQuiet {
 		go a.chatNotifyUser(text)
 	}
 }
+
+const chatUnreadable = "A message from support could not be opened, because it was not encrypted for this computer. Please ask them to send it again."
 
 // chatRoutes serves the chat window's page and API on the loopback listener. Every path contains a random token
 // that only the tray (through the status file) knows, the Host header must be the loopback address (this stops
@@ -198,6 +211,10 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 		a.chatLoad()
 		a.chatTrim()
 		msgs := append([]chatLine{}, a.chat...)
+		for i := range msgs {
+			msgs[i].Key = nil
+		}
+		note := a.chatNote()
 		typing := time.Since(a.chatTyping) < proto.ChatTypingFor
 		a.chatMu.Unlock()
 		a.stMu.Lock()
@@ -216,7 +233,7 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 			a.sendFrame(proto.Frame{T: proto.TChat, ID: proto.ChatSeen}) // lets the console show "seen"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"messages": msgs, "typing": typing && online, "online": online, "enabled": sup, "org": title, "accent": accent, "logo": hasLogo, "maxFile": maxFile})
+		_ = json.NewEncoder(w).Encode(map[string]any{"messages": msgs, "typing": typing && online, "online": online, "enabled": sup, "org": title, "accent": accent, "logo": hasLogo, "maxFile": maxFile, "note": note})
 	}, false))
 	mux.HandleFunc("POST /chat/{tok}/typing", guard(func(w http.ResponseWriter, r *http.Request) {
 		a.stMu.Lock()
@@ -263,8 +280,20 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 			http.Error(w, "slow down", http.StatusTooManyRequests)
 			return
 		}
-		a.chatAppend(chatLine{ID: randToken()[:8], From: "user", Text: text, At: time.Now().UTC()})
-		a.sendFrame(proto.Frame{T: proto.TChat, Msg: text})
+		l := chatLine{ID: randToken(), From: "user", Text: text, At: time.Now().UTC()}
+		seal, err := a.chatSeal(proto.ChatBody{ID: l.ID, Text: text})
+		if err != nil {
+			http.Error(w, "the message could not be encrypted", http.StatusInternalServerError)
+			return
+		}
+		l.Wait = seal == nil
+		a.chatAppend(l)
+		if l.Wait { // only that somebody is waiting; the text goes out once it can be sealed
+			a.sendFrame(proto.Frame{T: proto.TChat, ID: proto.ChatWaiting})
+			a.chatSendWaiting() // the key may have come in between
+		} else {
+			a.sendFrame(proto.Frame{T: proto.TChat, Data: mustJSON(seal)})
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}, true))
 }

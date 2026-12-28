@@ -19,13 +19,14 @@ const (
 
 // ChatMsg is one line of the conversation with the person at a PC.
 type ChatMsg struct {
-	ID   string    `json:"id"`
-	At   time.Time `json:"at"`
-	From string    `json:"from"` // "admin" or "user"
-	Text string    `json:"text"`
-	Read bool      `json:"read,omitempty"` // a message from the user that an administrator has opened
-	Sent bool      `json:"sent,omitempty"` // an administrator's message that reached the PC
-	File *ChatFile `json:"file,omitempty"`
+	ID   string          `json:"id"`
+	At   time.Time       `json:"at"`
+	From string          `json:"from"`           // "admin" or "user"
+	Text string          `json:"text,omitempty"` // only from before the chats were encrypted
+	Seal *proto.ChatSeal `json:"seal,omitempty"` // what was written; the server cannot open it
+	Read bool            `json:"read,omitempty"` // a message from the user that an administrator has opened
+	Sent bool            `json:"sent,omitempty"` // an administrator's message that reached the PC
+	File *ChatFile       `json:"file,omitempty"`
 }
 
 var (
@@ -48,15 +49,11 @@ func cleanChat(s string) string {
 	return s
 }
 
-func (s *Server) chatAdd(devID, from, text string) ChatMsg {
-	return s.chatAddFile(devID, from, text, nil)
-}
-
-func (s *Server) chatAddFile(devID, from, text string, file *ChatFile) ChatMsg {
-	if from == "user" {
+func (s *Server) chatPut(devID string, m ChatMsg) ChatMsg {
+	if m.From == "user" {
 		chatTyping.Delete(devID)
 	}
-	m := ChatMsg{ID: randHex(8), At: time.Now().UTC(), From: from, Text: text, File: file}
+	m.ID, m.At = randHex(8), time.Now().UTC()
 	s.db.update(func(d *dbData) {
 		if d.Chat == nil {
 			d.Chat = map[string][]ChatMsg{}
@@ -70,22 +67,37 @@ func (s *Server) chatAddFile(devID, from, text string, file *ChatFile) ChatMsg {
 	return m
 }
 
-// chatFromUser stores a message typed at a PC and tells the administrator. A PC may send at most 10 a minute.
-func (s *Server) chatFromUser(devID, name, text string) {
-	text = cleanChat(text)
-	if text == "" {
+// chatFromUser stores a message from a PC and tells the administrator. A PC may send at most 10 a minute. Agents from
+// before the encryption send plain text; the console marks that.
+func (s *Server) chatFromUser(dev Device, f proto.Frame) {
+	m := ChatMsg{From: "user"}
+	if len(f.Data) > 0 {
+		var seal proto.ChatSeal
+		if len(f.Data) > proto.ChatSealMax || json.Unmarshal(f.Data, &seal) != nil || !chatSealFromPC(&seal) {
+			return
+		}
+		m.Seal = &seal
+	} else if m.Text = cleanChat(f.Msg); m.Text == "" {
 		return
 	}
-	if !chatAllowed(devID) {
+	if !chatAllowed(dev.ID) {
 		return
 	}
-	s.chatAdd(devID, "user", text)
-	s.chatAlert(name, firstLine(text, 300))
+	s.chatPut(dev.ID, m)
+	s.chatAlert(dev.Name + " sent a chat message")
 }
 
-func (s *Server) chatAlert(name, what string) {
+// chatWaiting tells the administrator that somebody has written, but that the PC cannot send it before there is a key.
+func (s *Server) chatWaiting(dev Device) {
+	if s.chatKey() == nil && chatAllowed(dev.ID+" waiting") { // counted apart, so that the messages still fit
+		s.chatAlert(dev.Name + " wants to chat. Open the Inbox once to set up the chat key; the message arrives right after.")
+	}
+}
+
+// chatAlert never carries what was written: alerts leave Helm by Telegram, e-mail and push.
+func (s *Server) chatAlert(what string) {
 	if s.db.settings().Rules[RuleChat] {
-		s.notify("💬 " + name + ": " + what)
+		s.notify("💬 " + what)
 	}
 }
 
@@ -113,16 +125,26 @@ func chatAllowed(devID string) bool {
 func (s *Server) chatFlush() {
 	type pending struct {
 		dev string
-		id  string
-		txt string
-		f   *ChatFile
+		f   proto.Frame
 	}
 	var todo []pending
 	s.db.view(func(d *dbData) {
 		for dev, l := range d.Chat {
 			for _, m := range l {
 				if m.From == "admin" && !m.Sent {
-					todo = append(todo, pending{dev, m.ID, m.Text, m.File})
+					f := proto.Frame{T: proto.TChat, ID: m.ID}
+					switch {
+					case m.Seal == nil: // still waiting from before the encryption
+						f.Msg = m.Text
+						if m.File != nil {
+							f.Data, _ = json.Marshal(m.File.ChatFile)
+						}
+					case m.File != nil:
+						f.Data, _ = json.Marshal(proto.ChatPush{Seal: m.Seal, File: m.File.ID})
+					default:
+						f.Data, _ = json.Marshal(proto.ChatPush{Seal: m.Seal})
+					}
+					todo = append(todo, pending{dev, f})
 				}
 			}
 		}
@@ -137,12 +159,8 @@ func (s *Server) chatFlush() {
 		if a == nil || !a.approved.Load() {
 			continue
 		}
-		f := proto.Frame{T: proto.TChat, ID: p.id, Msg: p.txt}
-		if p.f != nil {
-			f.Data, _ = json.Marshal(p.f.ChatFile)
-		}
-		if a.send(f) == nil {
-			done[p.id] = true
+		if a.send(p.f) == nil {
+			done[p.f.ID] = true
 		}
 	}
 	if len(done) == 0 {
@@ -238,11 +256,18 @@ func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request, sess *ses
 	if msgs == nil {
 		msgs = []ChatMsg{}
 	}
+	var pcKey, supKey []byte
+	if dev.Hello != nil {
+		pcKey = dev.Hello.ChatKey
+	}
+	if k := s.chatKey(); k != nil {
+		supKey = k.Pub
+	}
 	a := s.hub.online(id)
 	if news && a != nil { // the window on the PC shows "Seen"
 		_ = a.send(proto.Frame{T: proto.TChat, ID: proto.ChatSeen})
 	}
-	writeJSON(w, 200, map[string]any{"messages": msgs, "online": a != nil, "typing": a != nil && chatIsTyping(id), "files": chatTakesFiles(dev), "maxFile": int64(chatMaxFile)})
+	writeJSON(w, 200, map[string]any{"messages": msgs, "online": a != nil, "typing": a != nil && chatIsTyping(id), "maxFile": int64(chatMaxFile), "pcKey": pcKey, "supportKey": supKey})
 }
 
 func chatIsTyping(id string) bool {
@@ -270,16 +295,15 @@ func (s *Server) handleChatSend(w http.ResponseWriter, r *http.Request, sess *se
 		writeErr(w, 404, "no such device")
 		return
 	}
-	var req struct{ Text string }
+	var req struct{ Seal *proto.ChatSeal }
 	if !readJSON(w, r, &req) {
 		return
 	}
-	text := cleanChat(req.Text)
-	if text == "" {
-		writeErr(w, 400, "write a message first")
+	if e := s.chatSealOK(dev, req.Seal); e != "" {
+		writeErr(w, 409, e)
 		return
 	}
-	m := s.chatAdd(id, "admin", text)
+	m := s.chatPut(id, ChatMsg{From: "admin", Seal: req.Seal})
 	s.record(r, "chat_sent", id, "")
 	go s.chatFlush()
 	writeJSON(w, 200, m)

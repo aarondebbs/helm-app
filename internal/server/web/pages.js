@@ -651,9 +651,11 @@ async function viewSettings() {
     by['Patch window'] = patchWindowPanel();
     by['Phone notifications'] = pushPanel();
     by['Shorter route'] = shortRoutePanel(); by['Quiet hours'] = quietPanel(); by['Outside alarm'] = outsideAlarmPanel(); by['Backup copies'] = backupCopyPanel();
+    by['Chat encryption'] = chatKeyPanel();
     const groups = [['look', 'Look', 'Theme, density, brand colour', ['Theme', 'Brand colour', 'Maker logos']],
       ['updates', 'Updates', 'Versions and patching', ['Updates', 'Patch window']],
       ['alerts', 'Alerts', 'Rules, quiet hours, phone, Telegram, e-mail', ['Alert rules', 'Thresholds', 'Quiet hours', 'Phone notifications', 'Telegram notifications', 'E-mail notifications']],
+      ['chat', 'Support chat', 'End-to-end encryption', ['Chat encryption']],
       ['scanning', 'Scanning', 'Vulnerability database', ['Vulnerability scanning']],
       ['signin', 'Sign-in', 'Google', ['Google sign-in']],
       ['remote', 'Remote screen', 'A shorter route for a faster picture', ['Shorter route']],
@@ -663,7 +665,7 @@ async function viewSettings() {
     const q = h('input', { type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', class: 'setsearch' });
     const rail = h('nav', { class: 'setnav', 'aria-label': 'Settings sections' }, q);
     const empty = h('div', { class: 'muted hidden', style: { padding: '24px 0' } }, 'Nothing in Settings matches that.');
-    const noSave = k => k === 'backups' || k === 'signin' || k === 'look' || k === 'remote';
+    const noSave = k => k === 'backups' || k === 'signin' || k === 'look' || k === 'remote' || k === 'chat';
     const show = k => {
       cur = k; store.set('settab', k); q.value = '';
       groups.forEach(([id]) => { panes[id].classList.toggle('hidden', id !== k); panes[id].querySelectorAll('.panel').forEach(p => p.classList.remove('hidden')); links[id].classList.toggle('active', id === k); });
