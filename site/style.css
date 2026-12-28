@@ -302,15 +302,21 @@ html:not(.motion) .fleet .lines p{font-size:min(4.4vw,8svh);line-height:1.15}htm
 .welcome:not(.lift) .hero .ln>span,.welcome:not(.lift) .rise{animation-play-state:paused}
 @media (orientation:portrait){.wsay{font-size:min(9vw,7vh)}.wsay:first-of-type{top:60%;font-size:min(12.4vw,9vh)}}
 
-/* the film */
-.filmbox{position:relative;margin:0 auto;aspect-ratio:16/9;border-radius:clamp(14px,2vw,26px);overflow:hidden;background:#030910;box-shadow:0 0 0 1px #35506b,0 40px 120px rgba(227,176,75,.13)}
-.filmbox video{display:block;width:100%;height:100%;outline-offset:-3px}
-.filmbox button{display:none}
-.js .filmbox:not(.on) button{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:clamp(10px,1.6vw,18px);border:0;background:none;color:var(--text);font:inherit;font-size:clamp(1rem,1.9vw,1.35rem);font-weight:600;letter-spacing:-.02em;cursor:pointer}
-.filmbox button i{display:grid;place-items:center;width:clamp(60px,9vw,104px);aspect-ratio:1;border-radius:50%;background:var(--brass);box-shadow:0 12px 50px rgba(227,176,75,.35);transition:transform .35s var(--ease),background .2s}
-@media (max-width:600px){.filmbox button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-.filmbox button i::after{content:"";width:32%;height:38%;margin-left:9%;background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%)}
-.filmbox button:hover i{transform:scale(1.07);background:var(--brass2)}.filmbox button:focus-visible{outline-offset:-6px;border-radius:clamp(14px,2vw,26px)}
+/* the film: a small button at the side, and the player it opens (film.js) */
+.filmtab{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;padding:7px;border-radius:20px;background:rgba(12,29,46,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 0 0 1px #35506b,0 14px 44px rgba(0,0,0,.45);color:#f2f6fa;text-decoration:none;transition:transform .45s var(--ease),opacity .3s,box-shadow .2s}
+.filmtab:hover{box-shadow:0 0 0 1.5px var(--brass),0 14px 44px rgba(0,0,0,.45)}.filmtab.away{opacity:0;transform:translateY(24px);pointer-events:none;visibility:hidden}
+.ft-pic{position:relative;flex:none;width:112px;height:63px;border-radius:14px;overflow:hidden;background:#030910;transition:width .45s var(--ease),height .45s var(--ease),border-radius .45s}.ft-pic img{width:100%;height:100%;object-fit:cover}
+.ft-pic i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:#e3b04b}.ft-pic i::after{content:"";position:absolute;left:38%;top:30%;width:32%;height:40%;background:#1a1204;clip-path:polygon(0 0,100% 50%,0 100%)}
+.ft-text{display:grid;overflow:hidden;white-space:nowrap;max-width:160px;padding:0 14px 0 14px;transition:max-width .45s var(--ease),padding .45s var(--ease),opacity .25s}.ft-text b{font-size:.95rem;font-weight:600}.ft-text small{color:#a3b5c8;font-size:.82rem}
+.filmtab.small:not(:hover):not(:focus-visible) .ft-pic{width:46px;height:46px}.filmtab.small:not(:hover):not(:focus-visible) .ft-text{max-width:0;padding:0;opacity:0}.filmtab.small .ft-pic img{opacity:.35}
+.film{width:min(1280px,94vw,calc((100dvh - 120px)*16/9));max-width:none;max-height:none;padding:0;border:0;overflow:visible;background:none;color:#f2f6fa}
+.film::backdrop{background:rgba(2,6,11,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:clamp(12px,1.6vw,22px);background:#030910;box-shadow:0 0 0 1px #35506b,0 40px 120px rgba(227,176,75,.16)}
+.film button{position:absolute;right:0;bottom:calc(100% + 10px);width:42px;height:42px;border:0;border-radius:50%;background:#1a3350;cursor:pointer}.film button:hover{background:#27496c}.film button::before,.film button::after{content:"";position:absolute;left:12px;top:20px;width:18px;height:2px;border-radius:1px;background:#f2f6fa;transform:rotate(45deg)}.film button::after{transform:rotate(-45deg)}
+.film[open]{animation:filmin .4s var(--ease)}@keyframes filmin{from{opacity:0;transform:scale(.94)}}
+html:has(.film[open]){overflow:hidden}
+@media (max-width:600px){.filmtab{padding:5px;border-radius:50%;right:14px;bottom:max(14px,env(safe-area-inset-bottom))}.filmtab .ft-pic,.filmtab.small .ft-pic{width:46px!important;height:46px!important;border-radius:50%}.filmtab .ft-text{display:none}.ft-pic img{opacity:.35}}
+@media print{.filmtab{display:none}}
 
 /* Christmas: html[data-festive] and the pieces below come from festive.js, 1 December to 6 January */
 [data-festive] .hero{background:radial-gradient(80% 46% at 50% 62%,rgba(227,176,75,.3) 0,rgba(227,176,75,.07) 46%,transparent 74%),linear-gradient(180deg,#04120f,#0c2b23)}

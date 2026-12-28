@@ -176,24 +176,19 @@ def scene_words():
     return f"""<section class="scene words" data-scene="-.5,.4,.95" style="--len:2.4"><div class="pin"><h2><span data-on="1" data-off="2">Free.</span> <span data-on="2" data-off="3">Open source.</span> <span data-on="3"><em class="glow">Yours.</em></span></h2></div></section>
 """
 
+# The film waits at the side of the home page and opens large (site/film.js). Without JavaScript the links play the file itself.
+FILM = '''<a class="filmtab" href="film/helm-cloud.mp4" data-film aria-label="Watch the film, 47 seconds"><span class="ft-pic"><img src="img/film.webp" width="1920" height="1080" alt=""><i></i></span><span class="ft-text"><b>Watch the film</b><small>47 seconds</small></span></a>
+<dialog class="film" id="film-player" aria-label="The Helm Cloud film"><button type="button" aria-label="Close the film"></button><video controls preload="none" playsinline width="1920" height="1080" poster="img/film.webp" aria-label="Eight PCs and their troubles come together on one calm screen. With music, without speech."><source src="film/helm-cloud-720.mp4" type="video/mp4" media="(max-width: 760px)"><source src="film/helm-cloud.mp4" type="video/mp4"></video></dialog>
+'''
+
 home = f'''<section class="hero">
   <div class="wrap herocenter">
     <p class="heromark">{LOGO}</p>
     <h1><span class="ln"><span>Every PC.</span></span> <span class="ln"><span class="glow">One calm screen.</span></span></h1>
     <p class="lead rise">Look after every Windows PC, Mac and Linux machine from your own server. In a browser, or on your phone.</p>
-    <div class="cta rise"><a class="btn primary big" href="download.html">Download</a><a class="go" href="#film" data-film>Watch the film</a></div>
+    <div class="cta rise"><a class="btn primary big" href="download.html">Download</a><a class="go" href="film/helm-cloud.mp4" data-film>Watch the film</a></div>
   </div>
   <div class="stage"><figure class="display" data-scale>{pic('home', 'The Helm Cloud home screen: one thing needs you, seven of eight PCs online, an average security score of 92, and a line showing how many PCs were reachable.', lazy=False)}</figure></div>
-</section>
-
-<section class="black film" id="film">
-  <div class="wrap">
-    <header class="sechead rv"><h2>The whole story.<br><span class="glow">In 47 seconds.</span></h2></header>
-    <figure class="filmbox rv">
-      <video controls preload="none" playsinline width="1920" height="1080" poster="img/film.webp" aria-label="The Helm Cloud film: eight PCs and their troubles come together on one calm screen. With music, without speech."><source src="film/helm-cloud-720.mp4" type="video/mp4" media="(max-width: 760px)"><source src="film/helm-cloud.mp4" type="video/mp4"></video>
-      <button type="button"><i></i><span>Play the film</span></button>
-    </figure>
-  </div>
 </section>
 
 {scene_fleet()}{scene_risk()}{scene_screen()}{scene_cards()}{scene_server()}<section class="grey hosting" id="hosting">
@@ -237,7 +232,7 @@ home = f'''<section class="hero">
 
 {scene_words()}
 <section class="endcta last"><div class="wrap rv"><p class="heromark">{LOGO}</p><h2>Ready when you are.</h2><p>Free and open source. Your first PC takes a few minutes.</p><div class="cta"><a class="btn primary big" href="download.html">Download</a><a class="go" href="docs.html">Read the docs</a></div></div></section>
-'''
+{FILM}'''
 
 # ---------------------------------------------------------------- features
 features = '<section class="pagehead black"><div class="wrap"><h1><span class="ln"><span>Everything it does.</span></span> <span class="ln"><span class="glow">Nothing you don\'t need.</span></span></h1><p class="lead">All the tools to look after other people\'s computers, on one page you can open anywhere.</p></div></section>\n'
