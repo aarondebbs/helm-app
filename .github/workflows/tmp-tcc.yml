@@ -2,12 +2,12 @@ name: tmp-tcc
 on:
   push:
     branches: [claude/project-thread-rgb5qu]
-    paths: ['tmpprobe/**', '.github/workflows/tmp-tcc.yml']
+    paths: ['tmpprobe/run.sh']
 permissions: { contents: write }
 concurrency: { group: tmp-tcc, cancel-in-progress: true }
 jobs:
   probe:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26], what: [run, real] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26], what: [run] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

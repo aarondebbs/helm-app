@@ -68,6 +68,16 @@ func macMenuPid() string {
 	return strings.TrimSpace(string(out))
 }
 
+// macState says what launchd and the system know about the menu-bar app.
+func macState() string {
+	out, _ := exec.Command("sh", "-c", `stat -f 'at the screen: %Su' /dev/console; ps -axo user,pid,etime,comm | grep -iE 'helm|/Dock$'
+for u in $(ps -axo uid=,comm= | awk '/\/Dock$/ {print $1}' | sort -u); do launchctl print gui/$u/com.helm.menu 2>&1 | grep -E 'state|pid|runs|exit|Could not' ; done
+ls -t /Users/*/Library/Logs/DiagnosticReports/HelmMenu* /Library/Logs/DiagnosticReports/HelmMenu* 2>/dev/null | head -3
+ls -l "/Library/Application Support/Helm" "/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS"
+log show --last 3m --predicate 'process == "launchd" AND eventMessage CONTAINS "com.helm.menu"' 2>/dev/null | tail -15`).CombinedOutput()
+	return string(out)
+}
+
 func (r *realUpdate) waitApp(version string, d time.Duration) {
 	r.t.Helper()
 	start := time.Now()
@@ -79,7 +89,7 @@ func (r *realUpdate) waitApp(version string, d time.Duration) {
 		}
 		time.Sleep(time.Second)
 	}
-	r.t.Fatalf("the app is not on %s: %+v, pid %q\n%s", version, r.devices(), macMenuPid(), r.logs())
+	r.t.Fatalf("the app is not on %s: %+v, pid %q\n%s", version, r.devices(), macMenuPid(), r.logs()+macState())
 }
 
 // The package is opened once, as at a client. From then on the agent and the menu-bar app update without it.
