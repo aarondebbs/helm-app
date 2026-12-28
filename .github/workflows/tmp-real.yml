@@ -1,0 +1,23 @@
+name: tmp-real
+on:
+  push:
+    branches: [claude/project-thread-rgb5qu]
+    paths: ['tmpprobe/**', 'internal/updatecheck/**']
+permissions: { contents: write }
+concurrency: { group: tmp-real, cancel-in-progress: true }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache: false }
+      - run: bash tmpprobe/run.sh > "$RUNNER_TEMP/run.txt" 2>&1 || true
+      - run: |
+          git checkout -q -- . ; git clean -qfd
+          git config user.name Claude; git config user.email noreply@anthropic.com
+          mkdir -p tmpresults; cp "$RUNNER_TEMP/shot.png" tmpresults/${{ matrix.os }}.png || true; cp "$RUNNER_TEMP/run.txt" tmpresults/${{ matrix.os }}-run.txt
+          git add tmpresults; git commit -qm "Temporary: results ${{ matrix.os }}"
+          for i in 1 2 3 4; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 3; done
