@@ -55,7 +55,48 @@ func (a *Agent) setState(state string) {
 	a.writeStatus()
 }
 
+// The deploy profile is kept on the PC, so that a start while the server is away looks like any other.
+
+type savedProfile struct {
+	Server string       `json:"server"`
+	Config proto.Config `json:"config"`
+}
+
+func (a *Agent) profilePath() string { return filepath.Join(a.cfg.DataDir, "profile.json") }
+
+func (a *Agent) loadProfile() {
+	b, err := os.ReadFile(a.profilePath())
+	var p savedProfile
+	if err == nil && json.Unmarshal(b, &p) == nil && p.Server == a.cfg.Server {
+		a.useConfig(p.Config)
+	}
+}
+
+func (a *Agent) saveProfile(c proto.Config) {
+	b, _ := json.Marshal(savedProfile{Server: a.cfg.Server, Config: c})
+	if old, err := os.ReadFile(a.profilePath()); err == nil && bytes.Equal(old, b) {
+		return
+	}
+	tmp := a.profilePath() + ".tmp"
+	err := os.WriteFile(tmp, b, 0o600)
+	if err == nil {
+		err = os.Rename(tmp, a.profilePath())
+	}
+	if err != nil {
+		a.log.Printf("profile: %v", err)
+	}
+}
+
+// setConfig takes the profile the server sends.
 func (a *Agent) setConfig(c proto.Config) {
+	a.saveProfile(c)
+	a.useConfig(c)
+	a.chatSetSupport(c.ChatKey)
+	a.chatLauncher(c.AllowSupport)
+	a.writeStatus()
+}
+
+func (a *Agent) useConfig(c proto.Config) {
 	logo, _ := base64.StdEncoding.DecodeString(c.Logo)
 	if len(logo) > 64<<10 || (len(logo) > 0 && !bytes.HasPrefix(logo, []byte("\x89PNG\r\n\x1a\n"))) {
 		logo = nil
@@ -65,10 +106,8 @@ func (a *Agent) setConfig(c proto.Config) {
 	a.logoPNG = logo
 	a.tray.HasLogo = len(logo) > 0
 	a.tray.Config = c
+	a.profile = true
 	a.stMu.Unlock()
-	a.chatSetSupport(c.ChatKey)
-	a.chatLauncher(c.AllowSupport)
-	a.writeStatus()
 }
 
 func (a *Agent) writeStatus() {

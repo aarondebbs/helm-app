@@ -114,6 +114,60 @@ func TestAgentUpdateIsUndoneWhenItCannotConnect(t *testing.T) {
 	holds(t, exe, "1.0.0")
 }
 
+// tells makes a previous version that says whether it reaches the server, the way "helm-agent check" does.
+func tells(t *testing.T, path, answer string) {
+	t.Helper()
+	text := "#!/bin/sh\necho 1.0.0\n" // for holds
+	text += "echo checked >> " + path + ".log\n[ \"$1\" = check ] && printf 'Helm agent 1.0.0 on x\\n%s\\n' \"" + answer + "\"\nexit 1\n"
+	// "check" must begin with the headline
+	text = strings.Replace(text, "echo 1.0.0\n", "[ \"$1\" = check ] ||\necho 1.0.0\n", 1)
+	if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAgentUpdateIsKeptWhileTheServerIsAway(t *testing.T) {
+	a, exe := guardAgent(t, "2.0.0")
+	tells(t, exe+".prev", "PROBLEM  The internet works, but the Helm server does not answer.")
+	writeScript(t, exe, "2.0.0")
+	_ = (&updateMark{From: "1.0.0", To: "2.0.0", Exe: exe, Starts: 2}).save(a.cfg.DataDir)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	a.watchUpdate(ctx, 60*time.Millisecond, func() { t.Error("went back although the server is away") })
+	holds(t, exe, "2.0.0")
+	if b, _ := os.ReadFile(exe + ".prev.log"); len(b) == 0 {
+		t.Error("the previous version was not asked")
+	}
+	if m := readUpdateMark(a.cfg.DataDir); m == nil || m.Undone || m.Starts != 0 {
+		t.Errorf("mark %+v", m)
+	}
+	// the server is back and takes the previous version, but not this one
+	tells(t, exe+".prev", "OK       "+identityAccepted)
+	exited := false
+	a.watchUpdate(context.Background(), 60*time.Millisecond, func() { exited = true })
+	if !exited {
+		t.Fatal("did not go back")
+	}
+	holds(t, exe, "1.0.0")
+}
+
+func TestRestartsOfThePCDoNotUndoAnUpdate(t *testing.T) {
+	t.Setenv("HELM_PUBLIC_DIR", t.TempDir())
+	a, exe := guardAgent(t, "2.0.0")
+	writeScript(t, exe+".prev", "1.0.0")
+	writeScript(t, exe, "2.0.0")
+	_ = (&updateMark{From: "1.0.0", To: "2.0.0", Exe: exe}).save(a.cfg.DataDir)
+	for i := 0; i < 2*guardStarts; i++ {
+		if GuardUpdate(a.cfg.DataDir, "2.0.0", a.log) {
+			t.Fatalf("undone at restart %d", i)
+		}
+		b := offlineAgent(t, deadServer(t), a.cfg.DataDir)
+		b.cfg.Version = "2.0.0"
+		statusOf(t, b, "offline")
+	}
+	holds(t, exe, "2.0.0")
+}
+
 func TestAgentUpdateIsKeptOnceItWorked(t *testing.T) {
 	a, exe := guardAgent(t, "2.0.0")
 	writeScript(t, exe+".prev", "1.0.0")
@@ -212,6 +266,22 @@ func TestUpdateIsWatchedFromOutside(t *testing.T) {
 	t.Run("never connects", func(t *testing.T) {
 		a, f := setup(t)
 		watch(a, f)
+		undone(t, a, f, "did not reach")
+	})
+	t.Run("server away for a while", func(t *testing.T) {
+		a, f := setup(t)
+		prev := prevProgram(f.exe)
+		tells(t, prev, "PROBLEM  This computer is not connected to a network.")
+		done := make(chan struct{})
+		go func() { watch(a, f); close(done) }()
+		select {
+		case <-done:
+			t.Fatal("gave up although the server is away")
+		case <-time.After(1500 * time.Millisecond):
+		}
+		holds(t, f.exe, "2.0.0")
+		tells(t, prev, "OK       "+identityAccepted)
+		<-done
 		undone(t, a, f, "did not reach")
 	})
 	t.Run("already undone by itself", func(t *testing.T) {

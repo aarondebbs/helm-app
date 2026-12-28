@@ -228,10 +228,16 @@ func (a *Agent) noteFailure(ctx context.Context, err error) {
 	a.outage.fail(reason, detail)
 	a.stMu.Lock()
 	a.tray.Problem = reason
+	if !a.profile { // never heard from the server: the icon is the only sign of what is wrong
+		a.tray.ShowTray = true
+	}
 	a.stMu.Unlock()
 }
 
 // ---- helm-agent check ----
+
+// identityAccepted is also read by a newer version during an update (previousConnects): do not change the words.
+const identityAccepted = "The server accepts this computer's identity"
 
 // Check tests the way to the server step by step and prints what it finds in plain words. It returns the exit code.
 func Check(ctx context.Context, out io.Writer, cfg Config) int {
@@ -350,7 +356,7 @@ func Check(ctx context.Context, out io.Writer, cfg Config) int {
 		hint("Use a new installer from Add PC in Helm. (%v)", err)
 		return 1
 	}
-	ok("The server accepts this computer's identity")
+	ok(identityAccepted)
 	if code == 0 {
 		fmt.Fprintln(out, "\nEverything needed for the connection works.")
 	}

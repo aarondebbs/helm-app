@@ -65,8 +65,11 @@ type Agent struct {
 	reachedOnce sync.Once
 	wasOnline   atomic.Bool // the last session got through to the server
 
-	stMu sync.Mutex
-	tray TrayStatus
+	stMu    sync.Mutex
+	tray    TrayStatus
+	profile bool // a deploy profile is known, from the server or from an earlier run (guarded by stMu)
+
+	markMu sync.Mutex // the note about an update on trial (see updateguard.go)
 
 	chatMu      sync.Mutex
 	chat        []chatLine
@@ -179,10 +182,19 @@ func (a *Agent) httpClient() *http.Client {
 
 // ---- Run loop ----
 
+// maxBackoff is the longest pause between two attempts while the server is away.
+const maxBackoff = time.Minute
+
 // Run connects to the server and serves commands until ctx is cancelled.
 func (a *Agent) Run(ctx context.Context) {
 	a.log.Printf("helm agent %s starting (server %s)", a.cfg.Version, a.cfg.Server)
+	defer func() {
+		if ctx.Err() != nil {
+			a.forgetStarts()
+		}
+	}()
 	a.resumeIsolation()
+	a.loadProfile()
 	go a.statusLoop(ctx)
 	go a.serveControl(ctx)
 	go a.trayKeeper(ctx)
@@ -212,10 +224,7 @@ func (a *Agent) Run(ctx context.Context) {
 		case time.Since(started) > time.Minute:
 			backoff = 3 * time.Second
 		default:
-			backoff *= 2
-			if backoff > 5*time.Minute {
-				backoff = 5 * time.Minute
-			}
+			backoff = min(backoff*2, maxBackoff)
 		}
 		d := backoff + time.Duration(rand.Int63n(int64(backoff/2)+1))
 		select {

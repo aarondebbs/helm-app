@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -40,6 +41,69 @@ type realUpdate struct {
 	dir string
 	exe string
 	id  string
+
+	away atomic.Bool // the server is switched off, as far as agents can tell
+}
+
+// gate is the server as agents see it.
+func (r *realUpdate) gate(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		p := q.URL.Path
+		if r.away.Load() && (p == "/healthz" || strings.HasPrefix(p, "/ws/agent") || strings.HasPrefix(p, "/api/agent/") || strings.HasPrefix(p, "/dl/")) {
+			if c, _, err := http.NewResponseController(w).Hijack(); err == nil {
+				c.Close()
+			}
+			return
+		}
+		h.ServeHTTP(w, q)
+	})
+}
+
+func (r *realUpdate) restartService() {
+	if runtime.GOOS == "windows" { // the watcher of an update may start it first, which is fine
+		_ = exec.Command("powershell", "-NoProfile", "-Command", "Restart-Service -Force "+agent.ServiceName).Run()
+		return
+	}
+	run(r.t, "systemctl", "restart", "helm-agent")
+}
+
+func (r *realUpdate) serviceRuns() bool {
+	if runtime.GOOS == "windows" {
+		out, _ := exec.Command("sc.exe", "query", agent.ServiceName).Output()
+		return strings.Contains(string(out), "RUNNING")
+	}
+	return exec.Command("systemctl", "is-active", "--quiet", "helm-agent").Run() == nil
+}
+
+// startsWithoutServer starts the service while the server is away: it has to run, show its icon with what it knew
+// before, and connect by itself afterwards.
+func (r *realUpdate) startsWithoutServer(version string) {
+	r.t.Helper()
+	r.away.Store(true)
+	r.restartService()
+	r.ts.CloseClientConnections()
+	began := time.Now()
+	var s agent.TrayStatus
+	for {
+		b, _ := os.ReadFile(filepath.Join(agent.PublicDir(), "status.json"))
+		s = agent.TrayStatus{}
+		if json.Unmarshal(b, &s) == nil && s.State == "offline" && s.Updated.After(began) {
+			break
+		}
+		if time.Since(began) > time.Minute {
+			r.t.Fatalf("status without the server: %+v\n%s", s, r.logs())
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if !s.ShowTray || !s.AllowSupport || !r.serviceRuns() {
+		r.t.Fatalf("started without the server: running %v, %+v", r.serviceRuns(), s)
+	}
+	if runtime.GOOS == "windows" {
+		out, _ := exec.Command("powershell", "-NoProfile", "-Command", `Get-CimInstance Win32_Process -Filter "Name='helm-agent.exe'" | ForEach-Object CommandLine`).Output()
+		r.t.Logf("programs while the server is away:\n%s", out)
+	}
+	r.away.Store(false)
+	r.wait(version, 2*time.Minute, "")
 }
 
 type job struct {
@@ -60,7 +124,7 @@ func start(t *testing.T) *realUpdate {
 	if _, err := srv.Store().SetAdmin(user, password, secret); err != nil {
 		t.Fatal(err)
 	}
-	r.ts = httptest.NewServer(srv.Handler())
+	r.ts = httptest.NewServer(r.gate(srv.Handler()))
 	t.Cleanup(func() { r.ts.CloseClientConnections(); r.ts.Close(); srv.Close() })
 	jar, _ := cookiejar.New(nil)
 	r.client = &http.Client{Jar: jar, Timeout: time.Minute}
@@ -259,11 +323,33 @@ func TestRealUpdate(t *testing.T) {
 	r.update()
 	r.wait("1.1.0", 3*time.Minute, "")
 
+	r.startsWithoutServer("1.1.0")
+
+	// the server goes away in the middle of an update, for longer than a version gets to connect, and the PC is
+	// restarted a few times meanwhile: the new version stays
+	r.publish("1.1.1", "")
+	r.update()
+	r.away.Store(true)
+	r.ts.CloseClientConnections()
+	for i := 0; i < 5; i++ {
+		time.Sleep(8 * time.Second)
+		r.restartService()
+	}
+	time.Sleep(4 * time.Minute)
+	if v := strings.TrimSpace(run(t, r.exe, "version")); v != "1.1.1" || !r.serviceRuns() {
+		t.Fatalf("version %s, running %v while the server is away\n%s", v, r.serviceRuns(), r.logs())
+	}
+	r.away.Store(false)
+	r.wait("1.1.1", 4*time.Minute, "")
+	r.publish("1.1.2", "") // the broken ones below have to come back to this one
+	r.update()
+	r.wait("1.1.2", 3*time.Minute, "")
+
 	broken := func(version, mode, why string) {
 		t.Helper()
 		r.publish(version, mode)
 		r.update()
-		h := r.wait("1.1.0", 6*time.Minute, version)
+		h := r.wait("1.1.2", 6*time.Minute, version)
 		if h.Undone.Version != version || !strings.Contains(h.Undone.Why, why) {
 			t.Fatalf("undone: %+v, want %s %q\n%s", h.Undone, version, why, r.logs())
 		}
@@ -289,7 +375,7 @@ func TestRealUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 		run(t, "taskkill", "/F", "/FI", "SERVICES eq "+agent.ServiceName)
-		if h := r.wait("1.1.0", 5*time.Minute, "1.5.0"); h.Undone.Version != "1.5.0" || !strings.Contains(h.Undone.Why, "removed") {
+		if h := r.wait("1.1.2", 5*time.Minute, "1.5.0"); h.Undone.Version != "1.5.0" || !strings.Contains(h.Undone.Why, "removed") {
 			t.Fatalf("undone: %+v\n%s", h.Undone, r.logs())
 		}
 	}

@@ -47,6 +47,7 @@ const (
 	guardSettle = time.Minute    // connected for this long counts as working
 	retryUndone = 24 * time.Hour // an undone version is tried again after a day: perhaps only the network was down
 	maxUndone   = 3              // but not for ever
+	guardProbes = 12             // how often the previous version tries the server during guardConnect
 )
 
 func (a *Agent) markPath() string { return updateMarkPath(a.cfg.DataDir) }
@@ -161,7 +162,35 @@ func GuardUpdate(dir, version string, l *log.Logger) bool {
 	return false
 }
 
-// watchUpdate puts the previous version back when this one has not reached the server in time. exit ends the process.
+// forgetStarts is called when the agent was told to stop, or has run for a while: then it did not stop because of a
+// fault. Without it, a PC that is restarted a few times while the server is away would lose a good update.
+func (a *Agent) forgetStarts() {
+	a.markMu.Lock()
+	defer a.markMu.Unlock()
+	m := readUpdateMark(a.cfg.DataDir)
+	if m == nil || m.Undone || m.To != a.cfg.Version || m.Starts == 0 {
+		return
+	}
+	m.Starts = 0
+	if err := m.save(a.cfg.DataDir); err != nil {
+		a.log.Printf("update: %v", err)
+	}
+}
+
+// previousConnects asks the previous version whether it would reach the server now ("helm-agent check"). When it would
+// not either, the server or the network is away, which says nothing about the new version. A program that cannot tell
+// counts as yes.
+func previousConnects(ctx context.Context, prev string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, prev, "check")
+	hideWindow(cmd)
+	out, _ := cmd.Output() // its exit code also covers things that do not matter here
+	return !strings.HasPrefix(string(out), "Helm agent ") || strings.Contains(string(out), identityAccepted)
+}
+
+// watchUpdate puts the previous version back when this one has not reached the server in time, although the previous one
+// would. exit ends the process.
 func (a *Agent) watchUpdate(ctx context.Context, wait time.Duration, exit func()) {
 	m := readUpdateMark(a.cfg.DataDir)
 	if m == nil || m.Undone || m.To != a.cfg.Version {
@@ -169,7 +198,8 @@ func (a *Agent) watchUpdate(ctx context.Context, wait time.Duration, exit func()
 	}
 	// Counted in small steps: the hours a laptop spends asleep must not use up the time.
 	const steps = 60
-	for range steps {
+	told := false
+	for n := 1; n <= steps; n++ {
 		select {
 		case <-ctx.Done():
 			return
@@ -177,6 +207,22 @@ func (a *Agent) watchUpdate(ctx context.Context, wait time.Duration, exit func()
 			return
 		case <-time.After(wait / steps):
 		}
+		if n == steps/guardProbes {
+			a.forgetStarts()
+		}
+		if n%(steps/guardProbes) == 0 && !previousConnects(ctx, prevProgram(m.Exe)) {
+			if n = 0; !told {
+				told = true
+				a.log.Printf("update to %s: version %s cannot reach the server now either; waiting for the server", m.To, m.From)
+			}
+		}
+	}
+	select { // it may have got through during the last try
+	case <-ctx.Done():
+		return
+	case <-a.reached:
+		return
+	default:
 	}
 	if err := m.undo(a.cfg.DataDir, "it did not reach the server"); err != nil {
 		a.log.Printf("update to %s did not reach the server and version %s could not be put back: %v", m.To, m.From, err)
@@ -190,6 +236,8 @@ func (a *Agent) watchUpdate(ctx context.Context, wait time.Duration, exit func()
 func (a *Agent) confirmUpdate() {
 	a.reachedOnce.Do(func() {
 		close(a.reached)
+		a.markMu.Lock()
+		defer a.markMu.Unlock()
 		m := readUpdateMark(a.cfg.DataDir)
 		if m == nil || m.Undone || m.To != a.cfg.Version {
 			return
@@ -322,7 +370,8 @@ func superviseUpdate(ctx context.Context, dir string, sv service, every, down, l
 	}
 	why := ""
 	gone := 0
-	var waited, off time.Duration // counted in steps, so that sleep does not use up the time
+	told := false
+	var waited, off, probed time.Duration // counted in steps, so that sleep does not use up the time
 	for why == "" {
 		select {
 		case <-ctx.Done():
@@ -347,6 +396,7 @@ func superviseUpdate(ctx context.Context, dir string, sv service, every, down, l
 			return
 		}
 		waited += every
+		probed += every
 		if sv.Running() {
 			off = 0
 		} else if off += every; off >= down {
@@ -356,6 +406,15 @@ func superviseUpdate(ctx context.Context, dir string, sv service, every, down, l
 			}
 		} else if err := sv.Start(); err != nil {
 			l.Printf("start: %v", err)
+		}
+		if why == "" && (probed >= limit/guardProbes || waited >= limit) {
+			probed = 0
+			if !previousConnects(ctx, prevProgram(first.Exe)) {
+				if waited = 0; !told {
+					told = true
+					l.Printf("version %s cannot reach the server now either; waiting for the server", first.From)
+				}
+			}
 		}
 		if waited >= limit {
 			why = "it did not reach the server"

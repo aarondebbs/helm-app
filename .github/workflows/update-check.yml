@@ -13,7 +13,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -21,7 +21,7 @@ jobs:
       - name: Good and broken updates
         shell: pwsh
         env: { HELM_REAL_UPDATE: '1' }
-        run: go test ./internal/updatecheck -run TestRealUpdate -v -count=1 -timeout 40m
+        run: go test ./internal/updatecheck -run TestRealUpdate -v -count=1 -timeout 55m
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 30
