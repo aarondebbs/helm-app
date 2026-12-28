@@ -1,0 +1,209 @@
++ sw_vers
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
++ DB='/Library/Application Support/com.apple.TCC/TCC.db'
++ A='/Library/Application Support/Helm/HelmMenu.app'
++ openssl rand -hex 32
++ sudo mkdir -p '/Library/Application Support/Helm'
++ echo '{}'
++ sudo tee '/Library/Application Support/Helm/agent.conf'
+{}
++ mkdir -p bin
+++ installer/mac-identity.sh /Users/runner/work/_temp/t.key
+certificate sha256 775a936359813e8bd19af8be0eeec42f42e238f38a269bb7ece8769d206315e3
+1 identity imported.
++ eval 'export HELM_MAC_IDENTITY=CE470700D1690B6AAFBF54ACF2CC4609E86A0202 HELM_MAC_KEYCHAIN=/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.hKwDLz3mM6/helm.keychain-db'
+++ export HELM_MAC_IDENTITY=CE470700D1690B6AAFBF54ACF2CC4609E86A0202 HELM_MAC_KEYCHAIN=/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.hKwDLz3mM6/helm.keychain-db
+++ HELM_MAC_IDENTITY=CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ HELM_MAC_KEYCHAIN=/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.hKwDLz3mM6/helm.keychain-db
++ build 3
++ go build -ldflags '-X main.v=3' -o bin/a3 ./tmpprobe
++ sed -i '' 's/^let captures/let build3 = "3"; let captures/' installer/macos/HelmIO.swift
+++ go env GOARCH
++ installer/build-pkg.sh 0.0.3 bin/a3 arm64 bin/3.pkg
++ build 4
++ go build -ldflags '-X main.v=4' -o bin/a4 ./tmpprobe
++ sed -i '' 's/^let captures/let build4 = "4"; let captures/' installer/macos/HelmIO.swift
+++ go env GOARCH
++ installer/build-pkg.sh 0.0.4 bin/a4 arm64 bin/4.pkg
++ clean
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'delete from access where client like '\''%elm%'\'''
++ sudo killall tccd
++ sleep 1
++ sudo installer -pkg bin/3.pkg -target /
++ sleep 6
++ echo '== after the first start'
+== after the first start
++ rows
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,client_type,auth_value,auth_reason,hex(csreq) from access where client like '\''%elm%'\'''
++ IFS='|'
++ read s c t a r h
+++ echo FADE0C00000000480000000100000006000000020000000D636F6D2E68656C6D2E6D656E75000000000000040000000000000014CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ xxd -r -p
+++ csreq -r /tmp/r.bin -t
++ echo 'ROW kTCCServiceScreenCapture|com.helm.menu|type=0|auth=0|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"'
+ROW kTCCServiceScreenCapture|com.helm.menu|type=0|auth=0|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ IFS='|'
++ read s c t a r h
+++ echo FADE0C00000000480000000100000006000000020000000D636F6D2E68656C6D2E6D656E75000000000000040000000000000014CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ xxd -r -p
+++ csreq -r /tmp/r.bin -t
++ echo 'ROW kTCCServiceAccessibility|com.helm.menu|type=0|auth=0|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"'
+ROW kTCCServiceAccessibility|com.helm.menu|type=0|auth=0|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ IFS='|'
++ read s c t a r h
++ screencapture -x /tmp/s1.png
++ sleep 1
++ '/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmMenu' --ask-access
++ sleep 3
++ echo '== after asking again'
+== after asking again
++ rows
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,client_type,auth_value,auth_reason,hex(csreq) from access where client like '\''%elm%'\'''
++ IFS='|'
++ read s c t a r h
+++ echo FADE0C00000000480000000100000006000000020000000D636F6D2E68656C6D2E6D656E75000000000000040000000000000014CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ xxd -r -p
+++ csreq -r /tmp/r.bin -t
++ echo 'ROW kTCCServiceScreenCapture|com.helm.menu|type=0|auth=0|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"'
+ROW kTCCServiceScreenCapture|com.helm.menu|type=0|auth=0|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ IFS='|'
++ read s c t a r h
+++ echo FADE0C00000000480000000100000006000000020000000D636F6D2E68656C6D2E6D656E75000000000000040000000000000014CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ xxd -r -p
+++ csreq -r /tmp/r.bin -t
++ echo 'ROW kTCCServiceAccessibility|com.helm.menu|type=0|auth=0|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"'
+ROW kTCCServiceAccessibility|com.helm.menu|type=0|auth=0|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ IFS='|'
++ read s c t a r h
++ pgrep -l HelmMenu
+1788 HelmMenu
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'update access set auth_value=2 where client like '\''%helm%'\'''
++ sudo killall tccd
++ sleep 2
++ chk 'switched on in the entries macOS made'
++ sudo rm -f /tmp/res
+++ date '+%Y-%m-%d %H:%M:%S'
++ T='2026-12-28 11:04:22'
++ touch /tmp/go
+++ seq 40
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ break
++ echo '== switched on in the entries macOS made'
+== switched on in the entries macOS made
++ cat /tmp/res
+CHK screen,ax = [67 1 1] <nil> uid 0
+<nil>
++ sleep 2
++ sudo log show --start '2026-12-28 11:04:22' --info --debug --predicate 'subsystem == "com.apple.TCC"'
++ grep -E 'AUTHREQ_SUBJECT|BUNDLE_ATTRIBUTION|AUTHREQ_RESULT|AUTHREQ_PROMPTING|PROMPT|does not match|Failed to match'
++ grep -iv cloudd
++ cut -c60-420
++ sort -u
++ head -14
+2b0              148    0    tccd: [com.apple.TCC:access] AUTHREQ_RESULT: msgID=2048.1, authValue=1, authReason=5, authVersion=1, desired_auth=0, error=(null),
+2b0              148    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2048.1, subject=/usr/local/bin/helm-agent,
+2b0              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///usr/local/bin/helm-agent resolves to attributed bundle: (null)
+2c0              148    0    tccd: [com.apple.TCC:access] AUTHREQ_RESULT: msgID=2048.1, authValue=2, authReason=4, authVersion=1, desired_auth=0, error=(null),
+2c0              148    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2048.1, subject=com.helm.menu,
+2c0              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///Library/Application%20Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO resolves to attributed bundle: file:///Library/Application%20Support/Helm/HelmMenu.app/
+2c0              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: validation of responsible executable /Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO is Valid (not secure) (NoNetworkAccess | FastExecutableValidation), status: 0
+2c2              148    0    tccd: [com.apple.TCC:access] AUTHREQ_RESULT: msgID=2048.2, authValue=2, authReason=4, authVersion=1, desired_auth=0, error=(null),
+2c2              148    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2048.2, subject=com.helm.menu,
+2c2              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///Library/Application%20Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO resolves to attributed bundle: file:///Library/Application%20Support/Helm/HelmMenu.app/
+2c2              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: validation of responsible executable /Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO is Valid (not secure) (NoNetworkAccess | FastExecutableValidation), status: 0
++ rows
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,client_type,auth_value,auth_reason,hex(csreq) from access where client like '\''%elm%'\'''
++ IFS='|'
++ read s c t a r h
+++ echo FADE0C00000000480000000100000006000000020000000D636F6D2E68656C6D2E6D656E75000000000000040000000000000014CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ xxd -r -p
+++ csreq -r /tmp/r.bin -t
++ echo 'ROW kTCCServiceScreenCapture|com.helm.menu|type=0|auth=2|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"'
+ROW kTCCServiceScreenCapture|com.helm.menu|type=0|auth=2|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ IFS='|'
++ read s c t a r h
+++ echo FADE0C00000000480000000100000006000000020000000D636F6D2E68656C6D2E6D656E75000000000000040000000000000014CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ xxd -r -p
+++ csreq -r /tmp/r.bin -t
++ echo 'ROW kTCCServiceAccessibility|com.helm.menu|type=0|auth=2|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"'
+ROW kTCCServiceAccessibility|com.helm.menu|type=0|auth=2|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ IFS='|'
++ read s c t a r h
++ inst 4
++ sudo installer -pkg bin/4.pkg -target /
++ sleep 3
++ codesign -dr- '/Library/Application Support/Helm/HelmMenu.app'
++ grep desig
+designated => identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ chk 'signed 4 over 3'
++ sudo rm -f /tmp/res
+++ date '+%Y-%m-%d %H:%M:%S'
++ T='2026-12-28 11:04:31'
++ touch /tmp/go
+++ seq 40
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ sleep .5
++ for i in '$(seq 40)'
++ '[' -s /tmp/res ']'
++ break
++ echo '== signed 4 over 3'
+== signed 4 over 3
++ cat /tmp/res
+CHK screen,ax = [67 1 1] <nil> uid 0
+<nil>
++ sleep 2
++ sudo log show --start '2026-12-28 11:04:31' --info --debug --predicate 'subsystem == "com.apple.TCC"'
++ grep -E 'AUTHREQ_SUBJECT|BUNDLE_ATTRIBUTION|AUTHREQ_RESULT|AUTHREQ_PROMPTING|PROMPT|does not match|Failed to match'
++ grep -iv cloudd
++ cut -c60-420
++ sort -u
++ head -14
+200              148    0    tccd: [com.apple.TCC:access] AUTHREQ_RESULT: msgID=2186.1, authValue=1, authReason=5, authVersion=1, desired_auth=0, error=(null),
+200              148    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2186.1, subject=/usr/local/bin/helm-agent,
+200              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///usr/local/bin/helm-agent resolves to attributed bundle: (null)
+220              148    0    tccd: [com.apple.TCC:access] AUTHREQ_RESULT: msgID=2186.1, authValue=2, authReason=4, authVersion=1, desired_auth=0, error=(null),
+220              148    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2186.1, subject=com.helm.menu,
+220              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///Library/Application%20Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO resolves to attributed bundle: file:///Library/Application%20Support/Helm/HelmMenu.app/
+220              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: validation of responsible executable /Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO is Valid (not secure) (NoNetworkAccess | FastExecutableValidation), status: 0
+222              148    0    tccd: [com.apple.TCC:access] AUTHREQ_RESULT: msgID=2186.2, authValue=2, authReason=4, authVersion=1, desired_auth=0, error=(null),
+222              148    0    tccd: [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=2186.2, subject=com.helm.menu,
+222              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: executable path file:///Library/Application%20Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO resolves to attributed bundle: file:///Library/Application%20Support/Helm/HelmMenu.app/
+222              148    0    tccd: [com.apple.TCC:access] BUNDLE_ATTRIBUTION: validation of responsible executable /Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmIO is Valid (not secure) (NoNetworkAccess | FastExecutableValidation), status: 0
++ rows
++ sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'select service,client,client_type,auth_value,auth_reason,hex(csreq) from access where client like '\''%elm%'\'''
++ IFS='|'
++ read s c t a r h
+++ echo FADE0C00000000480000000100000006000000020000000D636F6D2E68656C6D2E6D656E75000000000000040000000000000014CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ xxd -r -p
+++ csreq -r /tmp/r.bin -t
++ echo 'ROW kTCCServiceScreenCapture|com.helm.menu|type=0|auth=2|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"'
+ROW kTCCServiceScreenCapture|com.helm.menu|type=0|auth=2|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ IFS='|'
++ read s c t a r h
+++ echo FADE0C00000000480000000100000006000000020000000D636F6D2E68656C6D2E6D656E75000000000000040000000000000014CE470700D1690B6AAFBF54ACF2CC4609E86A0202
+++ xxd -r -p
+++ csreq -r /tmp/r.bin -t
++ echo 'ROW kTCCServiceAccessibility|com.helm.menu|type=0|auth=2|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"'
+ROW kTCCServiceAccessibility|com.helm.menu|type=0|auth=2|reason=4|identifier "com.helm.menu" and certificate leaf = H"ce470700d1690b6aafbf54acf2cc4609e86a0202"
++ IFS='|'
++ read s c t a r h
++ sips -Z 1200 /tmp/s1.png --out /Users/runner/work/_temp/shot.png
