@@ -209,7 +209,7 @@ FILM = '''<a class="filmtab" href="film/helm-cloud.mp4" data-film aria-label="Wa
 '''
 
 KNOBS = ''.join(f'<g transform="rotate({a})"><path d="M10 0H22"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2"/></g>' for a in range(-90, 270, 45))
-GUIDE = f'''<button class="guide ask" type="button" aria-label="Go on to the next part of the page"><svg viewBox="-35 -35 70 70" aria-hidden="true"><g><circle r="6.5"/>{KNOBS}</g></svg><span>Scroll</span><i></i></button>
+GUIDE = f'''<button class="guide ask" type="button" aria-label="Go on to the next part of the page"><svg viewBox="-35 -35 70 70" aria-hidden="true"><g><circle r="6.5"/>{KNOBS}</g></svg><span>Scroll</span><i></i></button><div class="edge" aria-hidden="true"></div>
 '''
 
 home = f'''<section class="hero">
