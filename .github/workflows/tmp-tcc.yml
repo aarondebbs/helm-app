@@ -3,7 +3,8 @@ on:
   push:
     branches: [claude/project-thread-rgb5qu]
     paths: ['tmpprobe/**', '.github/workflows/tmp-tcc.yml']
-permissions: { contents: read }
+permissions: { contents: write }
+concurrency: { group: tmp-tcc, cancel-in-progress: true }
 jobs:
   probe:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
@@ -13,4 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: false }
-      - run: bash tmpprobe/run.sh
+      - run: bash tmpprobe/run.sh > "$RUNNER_TEMP/out.txt" 2>&1 || true
+      - run: |
+          git checkout -q -- . ; git clean -qfd
+          git config user.name Claude; git config user.email noreply@anthropic.com
+          mkdir -p tmpresults; cp "$RUNNER_TEMP/out.txt" tmpresults/${{ matrix.os }}.txt
+          git add tmpresults; git commit -qm "Temporary: results ${{ matrix.os }}"
+          for i in 1 2 3 4; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 3; done
