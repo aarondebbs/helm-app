@@ -96,6 +96,16 @@ type Hello struct {
 	Model       string   `json:"model,omitempty"`
 	Control     bool     `json:"control,omitempty"`   // the agent can block USB drives and programs
 	ChatFiles   bool     `json:"chatFiles,omitempty"` // the chat on this PC can show and send files
+
+	Undone  *UndoneUpdate `json:"undone,omitempty"`  // the last agent update was taken back on this PC
+	Started int64         `json:"started,omitempty"` // when the agent's process started (Unix time)
+}
+
+// UndoneUpdate is an agent version that did not work on a PC, which then went back to the one before.
+type UndoneUpdate struct {
+	Version string    `json:"version"`
+	Why     string    `json:"why"`
+	At      time.Time `json:"at"`
 }
 
 // Disk is one fixed drive.
@@ -335,6 +345,9 @@ func (h Hello) Sanitize() Hello {
 		h.Chassis = ""
 	}
 	h.Vendor, h.Model = cut(h.Vendor, 40), cut(h.Model, 60)
+	if h.Undone != nil {
+		h.Undone = &UndoneUpdate{Version: cut(h.Undone.Version, 40), Why: cut(h.Undone.Why, 200), At: h.Undone.At}
+	}
 	h.MACs, h.IPs = list(h.MACs, 16, 40), list(h.IPs, 32, 64)
 	return h
 }

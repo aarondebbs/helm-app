@@ -87,7 +87,11 @@ func (a *Agent) updateLoop(ctx context.Context) {
 }
 
 func (a *Agent) cmdAgentUpdate(ctx context.Context, c *cmdCtx) (any, error) {
-	msg, err := a.checkAndUpdate(ctx, true)
+	var args struct {
+		Auto bool `json:"auto"` // the server passes a tested version on; nobody pressed the button on purpose
+	}
+	_ = json.Unmarshal(c.args, &args)
+	msg, err := a.checkAndUpdate(ctx, !args.Auto)
 	if err != nil {
 		return nil, err
 	}

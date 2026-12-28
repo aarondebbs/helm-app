@@ -858,6 +858,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 						x.Hello = &h
 					}
 				})
+				s.noteStart(dev.ID, h)
 			}
 		case proto.TStats:
 			var st proto.Stats
@@ -962,7 +963,8 @@ func (s *Server) listReleases() map[string]string {
 }
 
 func (s *Server) handleAgentUpdate(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.authAgent(w, r); !ok {
+	dev, ok := s.authAgent(w, r)
+	if !ok {
 		return
 	}
 	goos, arch := r.URL.Query().Get("os"), r.URL.Query().Get("arch")
@@ -971,7 +973,7 @@ func (s *Server) handleAgentUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad platform")
 		return
 	}
-	rf, ok := s.readRelease(dir)
+	rf, ok := s.offer(dev, dir)
 	if !ok || !semverNewer(rf.Version, r.URL.Query().Get("cur")) {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -982,7 +984,7 @@ func (s *Server) handleAgentUpdate(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDownloadRelease(w http.ResponseWriter, r *http.Request) {
 	dir, file := r.PathValue("dir"), r.PathValue("file")
-	if !reDir.MatchString(dir) || !reFile.MatchString(file) || file == "latest.json" {
+	if !reDir.MatchString(dir) || !reFile.MatchString(file) || file == "latest.json" || file == "released.json" {
 		http.NotFound(w, r)
 		return
 	}

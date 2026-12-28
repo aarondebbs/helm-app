@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -523,41 +524,138 @@ func detached(cmdline string) error {
 	return cmd.Start()
 }
 
-func copyFile(src, dst string) error {
-	in, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(dst, in, 0o755)
-}
-
-// applyUpdate swaps the running executable for newExe and restarts the service.
-// A running .exe can be renamed but not overwritten, so the old file is moved aside.
+// applyUpdate puts the new program in place and lets the previous one, which is known to work, restart the service and
+// watch over it (RunUpdateWatch).
 func (a *Agent) applyUpdate(ctx context.Context, newExe, version string) error {
-	if err := selfCheck(ctx, newExe, version); err != nil {
-		return err
-	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	old := exe + ".old"
-	_ = os.Remove(old)
-	if err := os.Rename(exe, old); err != nil {
+	if err := a.installAgent(ctx, exe, newExe, version); err != nil {
 		return err
 	}
-	if err := copyFile(newExe, exe); err != nil {
-		_ = os.Remove(exe)
-		_ = os.Rename(old, exe) // roll back
-		return err
+	cmd := exec.Command(prevProgram(exe), "update-watch")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x00000008 | 0x00000200} // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+	if err := cmd.Start(); err != nil {                                                              // the new version still guards itself (GuardUpdate)
+		a.log.Printf("update: no watcher: %v", err)
+		return detached(`timeout /T 3 /NOBREAK >nul & net stop ` + ServiceName + ` & net start ` + ServiceName)
 	}
-	return detached(`timeout /T 3 /NOBREAK >nul & net stop ` + ServiceName + ` & net start ` + ServiceName)
+	return cmd.Process.Release()
 }
 
-// CleanupOldBinary removes the leftover from a previous self-update.
+// RunUpdateWatch is the previous program looking after the new one.
+func RunUpdateWatch(l *log.Logger) {
+	time.Sleep(3 * time.Second) // the answer to the console goes out first
+	limit := guardConnect()
+	superviseUpdate(context.Background(), DefaultDataDir(), winService{}, limit/180, limit/15, limit+limit/6, l)
+}
+
+// winService is the installed service, through the service control manager.
+type winService struct{}
+
+var (
+	procOpenSCManager      = advapi32.NewProc("OpenSCManagerW")
+	procOpenService        = advapi32.NewProc("OpenServiceW")
+	procCloseServiceHandle = advapi32.NewProc("CloseServiceHandle")
+	procQueryServiceStatus = advapi32.NewProc("QueryServiceStatus")
+	procControlService     = advapi32.NewProc("ControlService")
+	procStartService       = advapi32.NewProc("StartServiceW")
+)
+
+func withService(fn func(h uintptr) error) error {
+	const connect, queryStartStop = 0x1, 0x4 | 0x10 | 0x20
+	m, _, e := procOpenSCManager.Call(0, 0, connect)
+	if m == 0 {
+		return fmt.Errorf("OpenSCManager: %w", e)
+	}
+	defer procCloseServiceHandle.Call(m)
+	name, err := syscall.UTF16PtrFromString(ServiceName)
+	if err != nil {
+		return err
+	}
+	h, _, e := procOpenService.Call(m, uintptr(unsafe.Pointer(name)), queryStartStop)
+	if h == 0 {
+		return fmt.Errorf("OpenService: %w", e)
+	}
+	defer procCloseServiceHandle.Call(h)
+	return fn(h)
+}
+
+func serviceState(h uintptr) (uint32, error) {
+	var st serviceStatus
+	if r, _, e := procQueryServiceStatus.Call(h, uintptr(unsafe.Pointer(&st))); r == 0 {
+		return 0, fmt.Errorf("QueryServiceStatus: %w", e)
+	}
+	return st.CurrentState, nil
+}
+
+func waitService(h uintptr, want uint32, d time.Duration) error {
+	for end := time.Now().Add(d); ; time.Sleep(250 * time.Millisecond) {
+		st, err := serviceState(h)
+		if err != nil || st == want {
+			return err
+		}
+		if time.Now().After(end) {
+			return fmt.Errorf("the service is in state %d", st)
+		}
+	}
+}
+
+func (winService) Running() bool {
+	return withService(func(h uintptr) error {
+		st, err := serviceState(h)
+		if err == nil && st != svcRunning && st != svcStartPending {
+			err = errors.New("not running")
+		}
+		return err
+	}) == nil
+}
+
+func (winService) Start() error {
+	return withService(func(h uintptr) error {
+		const alreadyRunning = syscall.Errno(1056)
+		if r, _, e := procStartService.Call(h, 0, 0); r == 0 && e != alreadyRunning {
+			return fmt.Errorf("StartService: %w", e)
+		}
+		return waitService(h, svcRunning, 30*time.Second)
+	})
+}
+
+func (winService) Stop() error {
+	return withService(func(h uintptr) error {
+		const notActive = syscall.Errno(1062)
+		var st serviceStatus
+		if r, _, e := procControlService.Call(h, svcCtlStop, uintptr(unsafe.Pointer(&st))); r == 0 {
+			if e == notActive {
+				return nil
+			}
+			return fmt.Errorf("ControlService: %w", e)
+		}
+		if err := waitService(h, svcStopped, 40*time.Second); err == nil {
+			return nil
+		}
+		cmd := exec.Command(filepath.Join(sysDir(), "taskkill.exe"), "/F", "/FI", "SERVICES eq "+ServiceName)
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		_ = cmd.Run()
+		return waitService(h, svcStopped, 20*time.Second)
+	})
+}
+
+// CleanupOldBinary removes the programs earlier updates left behind; those that still run stay for the next time. The
+// previous version stays as long as an update has not proved itself.
 func CleanupOldBinary() {
-	if exe, err := os.Executable(); err == nil {
-		_ = os.Remove(exe + ".old")
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	_ = os.Remove(exe + ".old") // from versions before 2.1.8
+	old, _ := filepath.Glob(exe + ".old-*")
+	for _, f := range old {
+		_ = os.Remove(f)
+	}
+	_ = os.Remove(nextProgram(exe))
+	if m := readUpdateMark(DefaultDataDir()); m == nil || m.Undone {
+		_ = os.Remove(prevProgram(exe))
 	}
 }
 

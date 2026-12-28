@@ -1292,6 +1292,10 @@ async function viewActivity() {
         case 'watch_deleted': return T('', 'Stopped watching ' + det, '', 'admin', 'net');
         case 'data_repaired': return T('', 'Repaired a damaged data file', '', 'admin', 'warn', 'bad');
         case 'agents_updated': return T('', 'Updated agents on the PCs', '', 'admin', 'zap', 'ok');
+        case 'rollout_settings': return T('', 'Changed how agent updates are tried first', '', 'admin', 'gear');
+        case 'agent_version_released': return T('', 'Released agent ' + det + ' to all PCs', '', 'admin', 'zap', 'ok');
+        case 'agent_version_ready': return T('', 'Agent ' + det + ' runs well on the test PC', '', 'admin', 'zap', 'ok');
+        case 'agent_version_failed': return T('', 'Stopped agent ' + det, '', 'admin', 'warn', 'bad');
         case 'script_run': return T('', 'Ran a saved script', dev, 'pc', 'zap');
         case 'script_saved': return T('', 'Saved a script', '', 'admin', 'file');
         case 'schedule_saved': return T('', 'Saved a scheduled task', '', 'admin', 'zap');

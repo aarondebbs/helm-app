@@ -236,6 +236,7 @@ func (s *Server) evalAlerts() {
 	}
 	active = append(active, s.customConditions(time.Now())...)
 	active = append(active, s.noticeConditions(time.Now())...)
+	active = append(active, s.rolloutConditions()...)
 	active = append(active, s.alarmConditions(set, time.Now())...)
 	active = append(active, s.copyConditions(set, s.st.devices(), now)...)
 	keys := map[string]bool{}

@@ -14,6 +14,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -406,6 +407,9 @@ func DefaultDataDir() string {
 
 // CleanupOldBinary is a no-op outside Windows.
 func CleanupOldBinary() {}
+
+// RunUpdateWatch is only needed on Windows.
+func RunUpdateWatch(*log.Logger) {}
 
 // RunHelper is only meaningful on Windows.
 func RunHelper(args []string) int {
