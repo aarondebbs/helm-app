@@ -198,7 +198,7 @@ func (r *realUpdate) install() {
 	if st, b := r.do("POST", "/api/devices/"+r.id+"/approve", nil); st != 200 {
 		t.Fatalf("approve: %d %s", st, b)
 	}
-	r.wait("1.0.0", time.Minute, false)
+	r.wait("1.0.0", time.Minute, "")
 }
 
 type realDevice struct {
@@ -223,14 +223,14 @@ func (r *realUpdate) logs() string {
 	return out + fmt.Sprintln(l)
 }
 
-// wait until the PC is online on that version, with the update settled. back: after going back to it.
-func (r *realUpdate) wait(version string, d time.Duration, back bool) proto.Hello {
+// wait until the PC is online on that version, with the update settled. back: the version it has to come back from.
+func (r *realUpdate) wait(version string, d time.Duration, back string) proto.Hello {
 	r.t.Helper()
 	start := time.Now()
 	for time.Since(start) < d {
 		for _, x := range r.devices() {
 			_, err := os.Stat(filepath.Join(agent.DefaultDataDir(), "update-pending.json"))
-			if x.Online && x.Hello.Version == version && (back && x.Hello.Undone != nil || !back && os.IsNotExist(err)) {
+			if x.Online && x.Hello.Version == version && (back != "" && x.Hello.Undone != nil && x.Hello.Undone.Version == back || back == "" && os.IsNotExist(err)) {
 				r.t.Logf("on %s after %s, undone: %+v", version, time.Since(start).Round(time.Second), x.Hello.Undone)
 				return x.Hello
 			}
@@ -257,13 +257,13 @@ func TestRealUpdate(t *testing.T) {
 
 	r.publish("1.1.0", "")
 	r.update()
-	r.wait("1.1.0", 3*time.Minute, false)
+	r.wait("1.1.0", 3*time.Minute, "")
 
 	broken := func(version, mode, why string) {
 		t.Helper()
 		r.publish(version, mode)
 		r.update()
-		h := r.wait("1.1.0", 6*time.Minute, true)
+		h := r.wait("1.1.0", 6*time.Minute, version)
 		if h.Undone.Version != version || !strings.Contains(h.Undone.Why, why) {
 			t.Fatalf("undone: %+v, want %s %q\n%s", h.Undone, version, why, r.logs())
 		}
@@ -288,7 +288,7 @@ func TestRealUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 		run(t, "taskkill", "/F", "/FI", "SERVICES eq "+agent.ServiceName)
-		if h := r.wait("1.1.0", 5*time.Minute, true); h.Undone.Version != "1.5.0" || !strings.Contains(h.Undone.Why, "removed") {
+		if h := r.wait("1.1.0", 5*time.Minute, "1.5.0"); h.Undone.Version != "1.5.0" || !strings.Contains(h.Undone.Why, "removed") {
 			t.Fatalf("undone: %+v\n%s", h.Undone, r.logs())
 		}
 	}
@@ -296,7 +296,7 @@ func TestRealUpdate(t *testing.T) {
 	// after all that, a good version still goes through, and nothing is left lying around
 	r.publish("1.6.0", "")
 	r.update()
-	r.wait("1.6.0", 3*time.Minute, false)
+	r.wait("1.6.0", 3*time.Minute, "")
 	if j := r.cmd(r.id, "ping", nil); j.Status != "ok" {
 		t.Fatalf("ping: %+v", j)
 	}

@@ -339,6 +339,11 @@ func superviseUpdate(ctx context.Context, dir string, sv service, every, down, l
 		gone = 0
 		if m := readUpdateMark(dir); m != nil && (m.Undone || m.To != first.To) {
 			l.Printf("version %s was already taken back or replaced", first.To)
+			if m.Undone && !sv.Running() { // sooner than the service manager would
+				if err := sv.Start(); err != nil {
+					l.Printf("start: %v", err)
+				}
+			}
 			return
 		}
 		waited += every

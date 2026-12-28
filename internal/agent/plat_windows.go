@@ -617,7 +617,14 @@ func (winService) Start() error {
 		if r, _, e := procStartService.Call(h, 0, 0); r == 0 && e != alreadyRunning {
 			return fmt.Errorf("StartService: %w", e)
 		}
-		return waitService(h, svcRunning, 30*time.Second)
+		for end := time.Now().Add(30 * time.Second); ; time.Sleep(250 * time.Millisecond) {
+			switch st, err := serviceState(h); {
+			case err != nil || st == svcRunning:
+				return err
+			case st != svcStartPending || time.Now().After(end):
+				return fmt.Errorf("the service is in state %d", st)
+			}
+		}
 	})
 }
 

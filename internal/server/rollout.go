@@ -270,8 +270,7 @@ func (s *Server) rolloutStep(now time.Time) {
 		s.audit.add(AuditEntry{IP: "server", Action: "agent_version_" + r.Stage, Detail: strings.TrimSpace(r.Version + " " + r.Why)})
 	}
 	for _, id := range check {
-		s.wg.Add(1)
-		go func() { defer s.wg.Done(); s.lastCheck(id, r.Version) }()
+		go s.lastCheck(id, r.Version) // not waited for: closing the server must not take two minutes
 	}
 	s.pushAgents(r, tests, all, online)
 }
