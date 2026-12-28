@@ -221,6 +221,11 @@ func (a *Agent) chatBusy() bool {
 
 // syncMacApp brings the menu-bar app to the version of the agent. It returns true when it did.
 func (a *Agent) syncMacApp(ctx context.Context, byHand bool) (bool, error) {
+	select {
+	case <-a.reached:
+	default: // this version of the agent is still on trial itself; macAppLoop follows when it has worked for a while
+		return false, nil
+	}
 	s := appSwap{app: menuApp, check: func(app string) error { return checkMacApp(ctx, app, a.cfg.Version) },
 		restart: restartMacApp, pids: macAppPids, steady: macAppSteady, limit: macAppStart}
 	if !a.updMu.TryLock() {
