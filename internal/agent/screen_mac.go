@@ -85,7 +85,7 @@ type macIO struct {
 
 func startMacIO(ctx context.Context, path string) (*macIO, error) {
 	if _, err := os.Stat(path); err != nil {
-		return nil, fmt.Errorf("the Helm menu-bar app is not installed on this Mac (install the .pkg again)")
+		return nil, fmt.Errorf("the Helm menu-bar app is not installed on this Mac (open the Helm package on it once)")
 	}
 	cmd := exec.CommandContext(ctx, path)
 	in, err := cmd.StdinPipe()
@@ -278,13 +278,18 @@ func runMacHelper(args []string) int {
 	io0.send("chk")
 	select {
 	case st := <-io0.check:
+		if !st[0] || !st[1] && !*viewOnly {
+			if u, ok := activeDesktopUser(); ok { // macOS asks the person at the Mac, and lists Helm in System Settings
+				_ = u.inSession(menuApp+"/Contents/MacOS/HelmMenu", "--ask-access").Run()
+			}
+		}
 		if !st[0] {
-			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Screen Recording is not allowed for Helm on this Mac. Open System Settings, Privacy & Security, Screen Recording, turn on Helm, then try again."})
+			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Screen Recording is not allowed for Helm on this Mac. Open System Settings, Privacy & Security, Screen Recording, turn on HelmMenu, then try again."})
 			time.Sleep(300 * time.Millisecond)
 			return 0
 		}
 		if !st[1] && !*viewOnly {
-			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Accessibility is not allowed for Helm on this Mac, so mouse and keyboard cannot be controlled. Open System Settings, Privacy & Security, Accessibility, turn on Helm, then try again. (View only works without it.)"})
+			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Accessibility is not allowed for Helm on this Mac, so mouse and keyboard cannot be controlled. Open System Settings, Privacy & Security, Accessibility, turn on HelmMenu, then try again. (View only works without it.)"})
 			time.Sleep(300 * time.Millisecond)
 			return 0
 		}

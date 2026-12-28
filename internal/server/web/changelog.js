@@ -1,6 +1,17 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.14', date: '2026-12-28', title: 'Macs that update themselves completely', new: [
+    'Macs now update the Helm app in the menu bar, with its chat window and the screen capture, together with the agent. Nobody has to open the Helm package again, also on Macs that run an older version now.',
+    'If the new app does not stay open, the Mac goes back to the one before by itself. The app follows your test PC and the Release button like the agent does.',
+  ], better: [
+    'Screen Recording and Accessibility now belong to the Helm app on a Mac, under the name HelmMenu in System Settings, and stay allowed after an update. After this one the Mac asks for both once more.',
+    'The page of a Mac shows the version of its Helm app.',
+  ], fixed: [
+    'A Mac could lose its remote screen after an update, because macOS tied the permissions to one version of the agent.',
+    'The Helm icon did not appear on a Mac that was set up with the script first and got the Helm package later.',
+    'Uninstalling the agent from a Mac also removes the Helm icon from the menu bar.',
+  ] },
   { v: '2.1.13', date: '2026-12-28', title: 'Your name while you type', better: [
     'The chat window on the PC now says who is typing, with your name, under the last message and at the top. It is the full name from My account.',
   ] },

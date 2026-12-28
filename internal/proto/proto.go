@@ -100,6 +100,7 @@ type Hello struct {
 
 	Undone  *UndoneUpdate `json:"undone,omitempty"`  // the last agent update was taken back on this PC
 	Started int64         `json:"started,omitempty"` // when the agent's process started (Unix time)
+	App     string        `json:"app,omitempty"`     // Mac: the version of the menu-bar app, which has the chat and the screen capture
 }
 
 // UndoneUpdate is an agent version that did not work on a PC, which then went back to the one before.
@@ -364,7 +365,7 @@ func (h Hello) Sanitize() Hello {
 	if h.Chassis != "pi" && h.Chassis != "laptop" && h.Chassis != "desktop" && h.Chassis != "vm" && h.Chassis != "server" {
 		h.Chassis = ""
 	}
-	h.Vendor, h.Model = cut(h.Vendor, 40), cut(h.Model, 60)
+	h.Vendor, h.Model, h.App = cut(h.Vendor, 40), cut(h.Model, 60), cut(h.App, 40)
 	if h.Undone != nil {
 		h.Undone = &UndoneUpdate{Version: cut(h.Undone.Version, 40), Why: cut(h.Undone.Why, 200), At: h.Undone.At}
 	}

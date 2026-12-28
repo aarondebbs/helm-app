@@ -69,7 +69,13 @@ cp deploy/linux/install-linux.sh deploy/linux/helm-agent.service "$OUT/server-da
 
 # macOS agent (pure Go, cross-compiled): raw binary for install-macos.sh and signed self-update release.
 for arch in arm64 amd64; do
-  GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "$LD" -o "$OUT/agent/helm-agent-darwin-$arch" ./cmd/helm-agent
+  # The release workflow builds it on a Mac and signs it with the app's certificate, so macOS keeps permissions that were
+  # given to it (Full Disk Access). Without a free Mac it is built here, unsigned.
+  if [[ -f extra/helm-agent-darwin-$arch ]]; then
+    install -m 755 "extra/helm-agent-darwin-$arch" "$OUT/agent/helm-agent-darwin-$arch"
+  else
+    GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "$LD" -o "$OUT/agent/helm-agent-darwin-$arch" ./cmd/helm-agent
+  fi
   "$OUT/helm-sign" sign -key keys/release.key -version "$VERSION" -os darwin -arch "$arch" \
       -file "$OUT/agent/helm-agent-darwin-$arch" -out "$OUT/server-data/releases"
   cp "$OUT/agent/helm-agent-darwin-$arch" "$OUT/server-data/dist/helm-agent-darwin-$arch"

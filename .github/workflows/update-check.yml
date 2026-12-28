@@ -3,7 +3,7 @@ name: update-check
 # has to take the good ones and go back from the others by itself. It publishes nothing.
 on:
   push:
-    paths: ['internal/agent/update*', 'internal/agent/plat_windows.go', 'internal/agent/svc_windows.go', 'internal/updatecheck/**', 'cmd/helm-agent/**', '.github/workflows/update-check.yml']
+    paths: ['internal/agent/update*', 'internal/agent/macapp*', 'installer/build-pkg.sh', 'installer/mac-identity.sh', 'installer/macos/**', 'internal/agent/plat_windows.go', 'internal/agent/svc_windows.go', 'internal/updatecheck/**', 'cmd/helm-agent/**', '.github/workflows/update-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,3 +31,16 @@ jobs:
         with: { go-version-file: go.mod, check-latest: true, cache: false }
       - name: Good and broken updates
         run: sudo env "PATH=$PATH" HELM_REAL_UPDATE=1 go test ./internal/updatecheck -run TestRealUpdate -v -count=1 -timeout 25m
+  mac: # opens the package once; after that the agent, the menu-bar app and the screen capture update without it
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - name: Good, late, broken and changed Mac apps
+        run: |
+          openssl rand -hex 32 > "$RUNNER_TEMP/test.key"
+          ID=$(installer/mac-identity.sh "$RUNNER_TEMP/test.key"); eval "$ID"
+          sudo --preserve-env=HELM_MAC_IDENTITY,HELM_MAC_KEYCHAIN env "PATH=$PATH" HELM_REAL_UPDATE=1 go test ./internal/updatecheck -run TestRealMacApp -v -count=1 -timeout 35m

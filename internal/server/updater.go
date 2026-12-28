@@ -300,7 +300,9 @@ func (s *Server) importAgents(ctx context.Context, m *relManifest, urls map[stri
 			}
 		} else if st, err := os.Stat(filepath.Join(s.cfg.DataDir, "dist", f.Name)); err == nil && st.Size() > 0 {
 			if cur, ok := s.readDistVersion(f.Name); ok && !semverNewer(m.Version, cur) {
-				continue
+				if _, ok := s.readDistSig(f.Name); ok || !strings.HasSuffix(f.Name, ".pkg") || cur != m.Version {
+					continue
+				} // a Mac package that a server from before 2.1.14 fetched, without its signature
 			}
 		}
 		raw, ok := urls[f.Name]
@@ -366,7 +368,21 @@ func (s *Server) installDist(version string, f relFile, data []byte) error {
 	if err := writeAtomic(p, data, mode); err != nil {
 		return err
 	}
+	if strings.HasSuffix(f.Name, ".pkg") { // agents on a Mac check it themselves (see handleAgentMacApp)
+		sig, _ := json.Marshal(f)
+		if err := writeAtomic(p+".sig", sig, 0o644); err != nil {
+			return err
+		}
+	}
 	return writeAtomic(p+".version", []byte(version), 0o644)
+}
+
+func (s *Server) readDistSig(name string) (f relFile, ok bool) {
+	b, err := os.ReadFile(filepath.Join(s.cfg.DataDir, "dist", name+".sig"))
+	if err != nil || json.Unmarshal(b, &f) != nil {
+		return relFile{}, false
+	}
+	return f, f.Sig != ""
 }
 
 func (s *Server) readDistVersion(name string) (string, bool) {

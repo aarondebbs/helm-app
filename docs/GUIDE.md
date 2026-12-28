@@ -388,7 +388,7 @@ still for a moment, even while something else on the screen keeps moving. The sc
 press. Full-screen video is limited by the connection and the PC's processor.
 
 On a Mac with macOS 12.3 or later the system delivers the picture already scaled, and only when something changed. This part
-belongs to the Mac package, not to the agent's automatic update: open the new `.pkg` once on each Mac to get it.
+belongs to the Helm app in the menu bar, which updates itself along with the agent.
 
 ### When the connection breaks
 

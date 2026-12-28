@@ -36,6 +36,10 @@ const usage = `helm-sign - sign Helm agent releases
         copy the binary into DIR/<os>-<arch>/ and write the signed latest.json
         (DIR is the server's <data>/releases directory)
 
+  helm-sign mac-identity -key release.key -out DIR
+        write DIR/mac.key and DIR/mac.crt, the certificate the Mac app is signed with (see installer/mac-identity.sh).
+        It is made from the release key and always comes out the same, so macOS recognises the app after an update
+
 Keep release.key private and backed up; anyone holding it can push code to every PC.
 `
 
@@ -52,6 +56,8 @@ func main() {
 		err = pub(os.Args[2:])
 	case "sign":
 		err = sign(os.Args[2:])
+	case "mac-identity":
+		err = macIdentity(os.Args[2:])
 	case "manifest":
 		err = manifest(os.Args[2:])
 	default:

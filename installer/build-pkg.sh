@@ -4,12 +4,17 @@
 # The package carries no token. The console offers a small helm-enroll.conf for each enrollment token: put it
 # in the same folder as the .pkg and open the package, and the Mac enrols itself. (A .pkg is a signed archive,
 # so the server cannot rewrite it per token the way it does for the Windows .msi.)
+# With HELM_MAC_IDENTITY (see mac-identity.sh) the programs are signed with Helm's own certificate, otherwise ad hoc.
+# Agents take the menu-bar app out of this package when they update it (internal/agent/macapp.go).
 set -euo pipefail
+# sign <identifier> <program or app>
+sign() { codesign --force --timestamp=none --sign "${HELM_MAC_IDENTITY:--}" ${HELM_MAC_KEYCHAIN:+--keychain "$HELM_MAC_KEYCHAIN"} --identifier "$1" "$2"; }
 [[ $(uname) == Darwin ]] || { echo "build-pkg.sh must run on macOS (pkgbuild)" >&2; exit 1; }
 VERSION=$1; BIN=$2; ARCH=$3; OUT=$4
 ROOT=$(mktemp -d); SCRIPTS=$(mktemp -d); trap 'rm -rf "$ROOT" "$SCRIPTS" "${SWIFT:-}"' EXIT
 mkdir -p "$ROOT/usr/local/bin" "$ROOT/Library/LaunchDaemons"
 install -m 755 "$BIN" "$ROOT/usr/local/bin/helm-agent"
+sign com.helm.agent "$ROOT/usr/local/bin/helm-agent"
 install -m 644 "$(dirname "$0")/../deploy/macos/com.helm.agent.plist" "$ROOT/Library/LaunchDaemons/com.helm.agent.plist"
 # Menu-bar app: a small Swift program shown at the top of the screen for whoever is signed in. If it cannot be
 # compiled the package is still built (the agent works without it).
@@ -33,7 +38,9 @@ if swiftc -O -target "${ARCH/amd64/x86_64}-apple-macos12.0" -o "$APP/Contents/Ma
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PL
-  codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+  if [[ -f "$APP/Contents/MacOS/HelmIO" ]]; then sign com.helm.io "$APP/Contents/MacOS/HelmIO"; fi
+  sign com.helm.menu "$APP"
+  codesign --verify --strict "$APP"
   install -m 644 "$HERE/../deploy/macos/com.helm.menu.plist" "$ROOT/Library/LaunchAgents/com.helm.menu.plist"
 else
   echo "warning: menu-bar app not built:" >&2; cat /tmp/helm-swift.log >&2
@@ -53,9 +60,12 @@ for cand in "$(dirname "$1")/helm-enroll.conf" /Users/Shared/helm-enroll.conf /U
   if [ -z "$FOUND" ] || [ "$cand" -nt "$FOUND" ]; then FOUND="$cand"; fi
 done
 if [ -n "$FOUND" ]; then
-  mkdir -p "$DIR"; chmod 755 "$DIR"
+  mkdir -p "$DIR"
   cp "$FOUND" "$CONF" && chmod 600 "$CONF" && rm -f "$FOUND"
 fi
+# The install script used to make this folder for root only, and then the menu-bar app cannot start. What is secret in it
+# has permissions of its own.
+chmod 755 "$DIR"
 # Start the menu-bar app for whoever is signed in now (it starts at every login after this).
 U=$(stat -f%Su /dev/console 2>/dev/null)
 if [ -n "$U" ] && [ "$U" != root ] && [ -f /Library/LaunchAgents/com.helm.menu.plist ]; then

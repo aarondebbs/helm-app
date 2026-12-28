@@ -161,7 +161,7 @@ var retryLive = Date.distantPast
 func capture(maxW: Int, same: Bool) {
     if !screenAllowed() {
         _ = CGRequestScreenCaptureAccess()
-        sendErr("Screen Recording is not allowed for Helm on this Mac. Open System Settings, then Privacy & Security, then Screen Recording, turn on Helm, and start the session again.")
+        sendErr("Screen Recording is not allowed for Helm on this Mac. Open System Settings, then Privacy & Security, then Screen Recording, turn on HelmMenu, and start the session again.")
         return
     }
     if #available(macOS 12.3, *) {
@@ -242,6 +242,25 @@ func fromHex(_ s: String) -> String {
     }
     return String(decoding: bytes, as: UTF8.self)
 }
+
+// macOS asks for the permissions of the program that is responsible for this one. That was the agent, a bare program that
+// people cannot find in System Settings, and whose permission ended with its next update. So this program starts itself
+// again as responsible for itself, in the same process, and counts as part of the Helm app. A permission that the agent
+// has already is used as it is.
+func standAlone() {
+    if getenv("HELM_IO_OWN") != nil || (screenAllowed() && AXIsProcessTrusted()) { return }
+    typealias Disclaim = @convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32) -> Int32
+    guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_spawnattrs_setdisclaim"),
+          let exe = Bundle.main.executablePath else { return }
+    var attr: posix_spawnattr_t?
+    posix_spawnattr_init(&attr)
+    posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETEXEC))
+    guard unsafeBitCast(sym, to: Disclaim.self)(&attr, 1) == 0 else { return }
+    setenv("HELM_IO_OWN", "1", 1)
+    var args: [UnsafeMutablePointer<CChar>?] = [strdup(exe), nil]
+    posix_spawn(nil, exe, nil, &attr, &args, environ) // does not come back, unless it failed
+}
+standAlone()
 
 let captures = DispatchQueue(label: "helm.capture")
 let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: false] as CFDictionary

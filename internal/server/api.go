@@ -232,7 +232,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request, sess *sessio
 	var dist []string
 	if ents, err := os.ReadDir(filepath.Join(s.cfg.DataDir, "dist")); err == nil {
 		for _, e := range ents {
-			if !e.IsDir() && reFile.MatchString(e.Name()) && !strings.HasSuffix(e.Name(), ".version") {
+			if !e.IsDir() && reFile.MatchString(e.Name()) && !strings.HasSuffix(e.Name(), ".version") && !strings.HasSuffix(e.Name(), ".sig") {
 				dist = append(dist, e.Name())
 			}
 		}
@@ -986,6 +986,26 @@ func (s *Server) handleAgentUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, proto.UpdateInfo{Version: rf.Version, URL: "/dl/releases/" + dir + "/" + rf.File,
 		SHA256: rf.SHA256, Sig: rf.Sig})
+}
+
+// handleAgentMacApp tells an agent on a Mac about the package that holds the menu-bar app of its own version. The agent
+// got that version through offer, so a test PC and the Release button hold the app back as well.
+func (s *Server) handleAgentMacApp(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.authAgent(w, r); !ok {
+		return
+	}
+	arch, v := r.URL.Query().Get("arch"), r.URL.Query().Get("version")
+	if arch != "arm64" && arch != "amd64" {
+		writeErr(w, 400, "bad platform")
+		return
+	}
+	name := "Helm-Agent-macos-" + arch + ".pkg"
+	f, ok := s.readDistSig(name)
+	if have, known := s.readDistVersion(name); !ok || !known || have != v {
+		w.WriteHeader(http.StatusNoContent) // the packages can be added to a release later than the agents
+		return
+	}
+	writeJSON(w, 200, proto.UpdateInfo{Version: v, URL: "/dl/" + name, SHA256: f.SHA256, Sig: f.Sig})
 }
 
 func (s *Server) handleDownloadRelease(w http.ResponseWriter, r *http.Request) {

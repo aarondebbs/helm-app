@@ -7,6 +7,7 @@ import WebKit
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     static let showChat = Notification.Name("com.helm.menu.show-chat")
+    static let askAccess = Notification.Name("com.helm.menu.ask-access")
     var status = Status()
     var fresh = false
     let popover = NSPopover()
@@ -21,8 +22,22 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         item.button?.action = #selector(clicked(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(chat), name: App.showChat, object: nil, suspensionBehavior: .deliverImmediately)
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(askForAccess), name: App.askAccess, object: nil, suspensionBehavior: .deliverImmediately)
+        if !UserDefaults.standard.bool(forKey: "askedForAccess") { // once; after that only when somebody wants to see the screen
+            UserDefaults.standard.set(true, forKey: "askedForAccess")
+            askForAccess()
+        }
         refresh()
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.refresh() }
+    }
+
+    // The remote screen needs two permissions. Only an app that a person can see gets macOS to ask for them and to list Helm
+    // in System Settings; the screen capture itself (HelmIO) runs in the background and uses what was given to this app.
+    @objc func askForAccess() {
+        if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+        if !AXIsProcessTrusted() {
+            _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        }
     }
 
     func refresh() {
@@ -191,8 +206,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     }
 }
 
-if CommandLine.arguments.contains("--show-chat") { // the agent asks the app that is already running
-    DistributedNotificationCenter.default().postNotificationName(App.showChat, object: nil, userInfo: nil, deliverImmediately: true)
+if let ask = ["--show-chat": App.showChat, "--ask-access": App.askAccess][CommandLine.arguments.last ?? ""] { // the agent asks the app that is already running
+    DistributedNotificationCenter.default().postNotificationName(ask, object: nil, userInfo: nil, deliverImmediately: true)
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
     exit(0)
 }
