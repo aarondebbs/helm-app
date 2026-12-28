@@ -73,6 +73,7 @@ func (a *Agent) updateLoop(ctx context.Context) {
 	case <-time.After(time.Duration(60+rand.Intn(120)) * time.Second):
 	}
 	for {
+		a.waitForScreen(ctx) // an update restarts the agent, which would end a remote screen
 		if msg, err := a.checkAndUpdate(ctx, false); err != nil {
 			a.log.Printf("update check: %v", err)
 		} else if msg != "" {

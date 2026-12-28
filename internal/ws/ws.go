@@ -64,7 +64,7 @@ type Conn struct {
 	isClient  bool
 	wmu       sync.Mutex
 	readLimit int64
-	idle      time.Duration
+	idle      atomic.Int64 // a time.Duration
 	writeTO   time.Duration
 	closed    atomic.Bool
 	done      chan struct{}
@@ -81,11 +81,16 @@ func newConn(c net.Conn, br *bufio.Reader, client bool) *Conn {
 // SetReadLimit sets the maximum size of an incoming message in bytes.
 func (c *Conn) SetReadLimit(n int64) { c.readLimit = n }
 
-// SetIdleTimeout makes ReadMessage fail if no frame (including pings and
-// pongs) arrives within d. Zero disables the timeout.
-func (c *Conn) SetIdleTimeout(d time.Duration) { c.idle = d }
+// SetIdleTimeout makes ReadMessage fail if nothing at all (pings and pongs
+// included) arrives within d. A large frame that is still coming in counts as
+// something. Zero disables the timeout. It also applies to a read that is
+// already waiting.
+func (c *Conn) SetIdleTimeout(d time.Duration) {
+	c.idle.Store(int64(d))
+	c.awaitRead()
+}
 
-// SetWriteTimeout sets the per-frame write deadline.
+// SetWriteTimeout sets how long a write may make no progress.
 func (c *Conn) SetWriteTimeout(d time.Duration) { c.writeTO = d }
 
 // Done is closed once the connection is closed.
@@ -93,10 +98,16 @@ func (c *Conn) Done() <-chan struct{} { return c.done }
 
 // ---- reading ----
 
-func (c *Conn) readFrame() (fin bool, op int, payload []byte, err error) {
-	if c.idle > 0 {
-		_ = c.c.SetReadDeadline(time.Now().Add(c.idle))
+func (c *Conn) awaitRead() {
+	if d := time.Duration(c.idle.Load()); d > 0 {
+		_ = c.c.SetReadDeadline(time.Now().Add(d))
+	} else {
+		_ = c.c.SetReadDeadline(time.Time{})
 	}
+}
+
+func (c *Conn) readFrame() (fin bool, op int, payload []byte, err error) {
+	c.awaitRead()
 	var h [2]byte
 	if _, err = io.ReadFull(c.br, h[:]); err != nil {
 		return
@@ -155,8 +166,18 @@ func (c *Conn) readFrame() (fin bool, op int, payload []byte, err error) {
 		}
 	}
 	payload = make([]byte, n)
-	if _, err = io.ReadFull(c.br, payload); err != nil {
-		return
+	for got := 0; got < len(payload); { // on a slow link this takes longer than the idle time
+		var k int
+		if got > 0 {
+			c.awaitRead()
+		}
+		if k, err = c.br.Read(payload[got:]); k == 0 && err != nil {
+			if err == io.EOF {
+				err = io.ErrUnexpectedEOF
+			}
+			return
+		}
+		got, err = got+k, nil
 	}
 	if masked {
 		for i := range payload {
@@ -262,15 +283,36 @@ func (c *Conn) writeFrame(op int, data []byte) error {
 	}
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
-	if c.writeTO > 0 {
-		_ = c.c.SetWriteDeadline(time.Now().Add(c.writeTO))
-	}
-	bufs := net.Buffers{hdr[:hl], payload}
+	first := payload[:min(len(payload), writePiece)]
+	c.awaitWrite()
+	bufs := net.Buffers{hdr[:hl], first}
 	if _, err := bufs.WriteTo(c.c); err != nil {
 		c.shutdown()
 		return err
 	}
+	for rest := payload[len(first):]; len(rest) > 0; {
+		if c.closed.Load() {
+			return ErrClosed
+		}
+		n := min(len(rest), writePiece)
+		c.awaitWrite()
+		if _, err := c.c.Write(rest[:n]); err != nil {
+			c.shutdown()
+			return err
+		}
+		rest = rest[n:]
+	}
 	return nil
+}
+
+// writePiece is how much is written at a time: each piece gets the whole write timeout, so that a large frame on a slow
+// link does not end the connection while it is still getting through.
+const writePiece = 128 << 10
+
+func (c *Conn) awaitWrite() {
+	if c.writeTO > 0 {
+		_ = c.c.SetWriteDeadline(time.Now().Add(c.writeTO))
+	}
 }
 
 // WriteMessage sends a text or binary message.
@@ -311,6 +353,9 @@ func (c *Conn) shutdown() {
 	_ = c.c.Close()
 }
 
+// Drop closes the connection without a word, as if it had broken.
+func (c *Conn) Drop() { c.shutdown() }
+
 // Close sends a close frame (best effort) and closes the connection.
 func (c *Conn) Close(code int, reason string) {
 	if c.closed.Swap(true) {
@@ -323,6 +368,7 @@ func (c *Conn) Close(code int, reason string) {
 	p := make([]byte, 2+len(reason))
 	binary.BigEndian.PutUint16(p, uint16(code))
 	copy(p[2:], reason)
+	_ = c.c.SetWriteDeadline(time.Now().Add(2 * time.Second)) // also ends a write that is stuck on a dead link
 	c.wmu.Lock()
 	_ = c.c.SetWriteDeadline(time.Now().Add(2 * time.Second))
 	hdr := []byte{0x80 | opClose, 0}

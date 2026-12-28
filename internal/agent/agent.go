@@ -93,6 +93,7 @@ type Agent struct {
 
 	focus   focusWatch
 	opening sync.Map // sid -> *opening: screen sessions that have not started yet
+	kept    keptScreen
 }
 
 // processStart tells the server a restart of the agent from a lost connection.

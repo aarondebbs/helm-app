@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -27,6 +28,8 @@ import (
 var (
 	procGetLastInputInfo        = user32.NewProc("GetLastInputInfo")
 	procFindWindow              = user32.NewProc("FindWindowW")
+	procMessageExtraInfo        = user32.NewProc("GetMessageExtraInfo")
+	procSetWindowPos            = user32.NewProc("SetWindowPos")
 	procPostMessage             = user32.NewProc("PostMessageW")
 	procGetTickCount            = kernel32.NewProc("GetTickCount")
 	procSetThreadExecutionState = kernel32.NewProc("SetThreadExecutionState")
@@ -86,8 +89,15 @@ func RunHelper(args []string) int {
 	consent := fs.String("consent", ConsentPromptIfPresent, "consent mode")
 	viewOnly := fs.Bool("viewonly", false, "view-only session")
 	focus := fs.Bool("focus", false, "only report which app is in use")
+	crash := fs.String("crash", "", "file for the report of a crash")
 	if err := fs.Parse(args); err != nil || *addr == "" || *token == "" {
 		return 2
+	}
+	if *crash != "" {
+		if f, err := os.OpenFile(*crash, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
+			_ = debug.SetCrashOutput(f, debug.CrashOptions{})
+			_ = f.Close()
+		}
 	}
 	procSetProcessDPIAware.Call()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -137,7 +147,7 @@ func RunHelper(args []string) int {
 	c.SetIdleTimeout(0)
 
 	go runBanner(banner, func() { // clicking the banner ends the session
-		c.Close(ws.CloseNormal, "ended by the person at the PC")
+		c.Close(ws.CloseNormal, endedByPerson)
 		os.Exit(0)
 	})
 
@@ -304,6 +314,15 @@ const (
 	bannerUnasked = "Helm: an administrator is connected. Click here to end it."
 )
 
+// bannerPlaces are the positions along the top of the screen the banner moves between, the middle first.
+func bannerPlaces(screen, width int) []int {
+	mid := (screen - width) / 2
+	if mid < width { // too narrow to clear the middle without leaving the screen
+		return []int{mid, screen - width, 0}
+	}
+	return []int{mid, mid + width, mid - width}
+}
+
 func runBanner(message string, onClick func()) {
 	defer func() { _ = recover() }() // the banner must never take the session down
 	runtime.LockOSThread()
@@ -318,6 +337,10 @@ func runBanner(message string, onClick func()) {
 		wmPaint     = 0x000F
 		wmLButtonUp = 0x0202
 	)
+	sw, _, _ := procGetSystemMetrics.Call(0)
+	const w, h = 460, 30
+	x := (int(sw) - w) / 2
+	places, place := bannerPlaces(int(sw), w), 0
 	proc := syscall.NewCallback(func(hwnd, msg, wp, lp uintptr) uintptr {
 		switch msg {
 		case wmPaint:
@@ -332,6 +355,14 @@ func runBanner(message string, onClick func()) {
 			procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 			return 0
 		case wmLButtonUp:
+			// The banner is for the person at the PC. The administrator who clicks it meant what is under it (the tabs of a
+			// browser, a title bar), so it steps aside.
+			if extra, _, _ := procMessageExtraInfo.Call(); uint32(extra) == ownInput {
+				place = (place + 1) % len(places)
+				const noSize, noActivate, topmost = 0x1, 0x10, ^uintptr(0)
+				procSetWindowPos.Call(hwnd, topmost, uintptr(places[place]), 0, 0, 0, noSize|noActivate)
+				return 0
+			}
 			procDestroyWindow.Call(hwnd)
 			go onClick()
 			return 0
@@ -347,9 +378,6 @@ func runBanner(message string, onClick func()) {
 	if r, _, _ := procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
 		return
 	}
-	sw, _, _ := procGetSystemMetrics.Call(0)
-	const w, h = 460, 30
-	x := (int(sw) - w) / 2
 	const (
 		wsPopup      = 0x80000000
 		wsVisible    = 0x10000000
@@ -767,8 +795,11 @@ type kbdInputRec struct {
 	_    [8]byte // pad to the size of the INPUT union
 }
 
+// ownInput marks the mouse events that come from the administrator, so that the banner can tell them from the person's.
+const ownInput = 0x484C4D31
+
 func sendMouse(dx, dy int32, data, flags uint32) {
-	in := mouseInputRec{Type: 0, Mi: mouseInput{Dx: dx, Dy: dy, MouseData: data, Flags: flags}}
+	in := mouseInputRec{Type: 0, Mi: mouseInput{Dx: dx, Dy: dy, MouseData: data, Flags: flags, Extra: ownInput}}
 	procSendInput.Call(1, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in))
 }
 

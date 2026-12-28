@@ -273,7 +273,7 @@ func fakeHelper(ctx context.Context, hl helperLaunch) {
 		time.Sleep(200 * time.Millisecond)
 		return
 	}
-	if os.Getenv("HELM_FAKE_CONSENT") == "wait" { // nobody answers until the administrator stops waiting
+	if os.Getenv("HELM_FAKE_CONSENT") == "wait" && hl.Consent != ConsentUnattended { // nobody answers until the administrator stops waiting
 		_ = sendJSON(c, map[string]any{"t": "asking"})
 		for {
 			_, msg, err := c.ReadMessage()
@@ -311,30 +311,16 @@ func fakeHelper(ctx context.Context, hl helperLaunch) {
 			_ = c.WriteMessage(ws.OpBinary, EncodeTiles([]Tile{{X: 0, Y: 0, W: 64, H: 64, JPEG: buf.Bytes()}}))
 			continue
 		}
+		switch { // for tests of how a session ends
+		case strings.Contains(string(msg), "fake: person ends"):
+			c.Close(ws.CloseNormal, endedByPerson)
+			return
+		case strings.Contains(string(msg), "fake: crash"):
+			c.Drop()
+			return
+		}
 		_ = sendJSON(c, map[string]any{"t": "echo", "m": string(msg)})
 	}
-}
-
-// Size and number of pictures of the scrolling stand-in screen.
-const FakeW, FakeH, FakeFrames = 640, 480, 120
-
-// FakeScreen is picture n of the scrolling stand-in screen, BGRA: a document that scrolls under a fixed title bar.
-func FakeScreen(n int) []byte {
-	pix := make([]byte, FakeW*FakeH*4)
-	off := n * 11
-	for y := 0; y < FakeH; y++ {
-		for x := 0; x < FakeW; x++ {
-			v := byte(245)
-			if d := y + off; y < 40 {
-				v = 60
-			} else if d%18 < 11 && (uint32(d*7919+x/3)*2654435761)>>29 < 3 {
-				v = byte(30 + d/18%8*12)
-			}
-			i := (y*FakeW + x) * 4
-			pix[i], pix[i+1], pix[i+2], pix[i+3] = v, v, v/2+40, 255
-		}
-	}
-	return pix
 }
 
 // fakeScroll streams the pictures the way the real helpers do, then leaves the last one standing.

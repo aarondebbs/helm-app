@@ -66,7 +66,7 @@ func (s *Server) serverUpdateDue(now time.Time) string {
 	if undone { // it was tried here and did not work
 		return ""
 	}
-	busy := false
+	busy := screenMayGoOn()
 	activeSessions.Range(func(_, _ any) bool { busy = true; return false })
 	if busy {
 		return ""

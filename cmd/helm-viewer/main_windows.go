@@ -250,12 +250,14 @@ var (
 	festive    bool
 	hover      string       // the button of the bar, or "go" on the page, under the mouse
 	dragging   bool         // a mouse button went down on the picture
+	pageShown  bool         // our page was painted last, not the picture
 	barShown   bool         // full screen: the bar has come down because the mouse is at the top
 	asking     atomic.Int32 // see the ask constants
 	hook       uintptr
 	sess       *viewer.Session
 	link       viewer.Link
 	connected  atomic.Bool
+	brokenAt   atomic.Int64 // since when the connection is being set up again, or 0
 	statusText atomic.Value // string: shown in the window until the first frame
 	statusBad  atomic.Bool
 	titleStats atomic.Value // string
@@ -404,6 +406,17 @@ func connect() {
 			pendingMon.Unlock()
 			pPostMessage.Call(hwnd, msgMonitors, 0, 0)
 		},
+		Again: func(msg string) {
+			asking.Store(askNo)
+			statusText.Store(msg)
+			brokenAt.Store(time.Now().UnixNano())
+			pPostMessage.Call(hwnd, msgStatus, 0, 0)
+		},
+		Back: func() {
+			asking.Store(askNo)
+			brokenAt.Store(0)
+			pPostMessage.Call(hwnd, msgStatus, 0, 0)
+		},
 		Clip: func(text string, ok bool) {
 			if !ok {
 				notice("Could not read the PC's clipboard")
@@ -446,6 +459,7 @@ func connect() {
 	s.Tune(quality, fpsCap, 1)
 	err = s.Run()
 	connected.Store(false)
+	brokenAt.Store(0)
 	reason := "The session ended."
 	if err != nil {
 		reason = "Disconnected: " + err.Error()
@@ -559,7 +573,7 @@ func callOrdinal(n, arg uintptr) {
 
 func installHook() {
 	cb := syscall.NewCallback(func(code, wp, lp uintptr) uintptr {
-		if int32(code) >= 0 && connected.Load() {
+		if int32(code) >= 0 && connected.Load() && brokenAt.Load() == 0 {
 			if fg, _, _ := pGetFG.Call(); fg == hwnd {
 				k := (*kbdHook)(ptrOf(lp))
 				alt := k.Flags&0x20 != 0
@@ -632,7 +646,14 @@ func barHeight() int { return ui.BarHeight(scale) }
 // live says whether the PC's picture is on the screen; before that and afterwards there is a page of ours.
 func live() bool {
 	w, _ := pictureSize()
-	return w > 0 && connected.Load()
+	return w > 0 && connected.Load() && brokenAt.Load() == 0
+}
+
+// waitingPage says whether our page takes the place of the picture although there is one: the connection broke off, and
+// it takes longer than a moment, or the person at the PC is asked again.
+func waitingPage() bool {
+	at := brokenAt.Load()
+	return at != 0 && (asking.Load() != askNo || time.Since(time.Unix(0, at)) > 1500*time.Millisecond)
 }
 
 // barVisible says whether the bar is on the screen; in full screen it comes down when the mouse touches the top edge.
@@ -708,14 +729,21 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 		pInvalidate.Call(h, 0, 0)
 		return 0
 	case msgStatus:
+		if brokenAt.Load() != 0 { // the PC lets go of them by itself
+			held, dragging = map[int]bool{}, false
+		}
 		pInvalidate.Call(h, 0, 0)
 		return 0
 	case msgTitle:
 		invalidateBar()
 		return 0
 	case wmTimer:
-		if fw, _ := pictureSize(); fw == 0 && !statusBad.Load() {
-			invalidatePage()
+		if fw, _ := pictureSize(); (fw == 0 || waitingPage()) && !statusBad.Load() {
+			if fw != 0 && !pageShown { // the picture gives way to the page
+				pInvalidate.Call(h, 0, 0)
+			} else {
+				invalidatePage()
+			}
 		}
 		return 0
 	case wmMouseLeave:
@@ -777,13 +805,13 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case wmMouseWheel:
-		if sess != nil {
+		if sess != nil && live() {
 			d := float64(int16(wp>>16)) / 120 * 100
 			sess.Wheel(0, -d)
 		}
 		return 0
 	case wmMouseHWheel:
-		if sess != nil {
+		if sess != nil && live() {
 			d := float64(int16(wp>>16)) / 120 * 100
 			sess.Wheel(d, 0)
 		}
@@ -794,7 +822,7 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 			toggleFullscreen()
 			return 0
 		}
-		if connected.Load() {
+		if live() {
 			scan := int((lp >> 16) & 0xFF)
 			ext := lp&(1<<24) != 0
 			sendScan(scan, ext, up)
@@ -829,7 +857,7 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 func keyDown(vk uintptr) bool { r, _, _ := pGetKeyState.Call(vk); return r&0x8000 != 0 }
 
 func mouseButton(m uintptr, lp uintptr, down bool) {
-	if sess == nil || !connected.Load() {
+	if sess == nil || !live() {
 		return
 	}
 	b := 0
@@ -1127,11 +1155,14 @@ func paint(h uintptr) {
 			} else if !connected.Load() || s == "" {
 				s = "Connecting"
 			}
-			if fw, _ := pictureSize(); fw == 0 && asking.Load() != askNo && !statusBad.Load() {
+			if brokenAt.Load() != 0 && !statusBad.Load() {
+				s = "Reconnecting"
+			}
+			if fw, _ := pictureSize(); (fw == 0 || waitingPage()) && asking.Load() != askNo && !statusBad.Load() {
 				s = "Waiting"
 			}
 			var m *image.RGBA
-			m, barButtons = ui.DrawBar(cw, scale, theme, ui.Bar{Name: link.Name, Live: connected.Load(), Bad: statusBad.Load(), Stats: s,
+			m, barButtons = ui.DrawBar(cw, scale, theme, ui.Bar{Name: link.Name, Live: connected.Load() && brokenAt.Load() == 0, Bad: statusBad.Load(), Stats: s,
 				Displays: len(monitors), Hover: hover, Full: fullscreen, Festive: festive})
 			blit(hdc, m, 0, 0)
 		}
@@ -1139,7 +1170,7 @@ func paint(h uintptr) {
 
 	fw, fh := pictureSize()
 	drawn := false
-	if x, y, w, hh := imageRect(); fw > 0 && fh > 0 && w > 0 && hh > 0 {
+	if x, y, w, hh := imageRect(); !waitingPage() && fw > 0 && fh > 0 && w > 0 && hh > 0 {
 		// the edges around the picture
 		black, _, _ := pStock.Call(4)
 		fill(rect{0, int32(top), int32(cw), int32(y)}, black)
@@ -1163,7 +1194,8 @@ func paint(h uintptr) {
 		})
 		pRestoreDC.Call(hdc, save)
 	}
-	if drawn && !statusBad.Load() {
+	pageShown = !drawn || statusBad.Load()
+	if !pageShown {
 		return
 	}
 	// no picture yet, or the session is over: the page
