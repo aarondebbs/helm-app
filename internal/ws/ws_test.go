@@ -1,8 +1,10 @@
 package ws
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -99,5 +101,51 @@ func TestBadHandshake(t *testing.T) {
 	_, err := Dial(context.Background(), "ws"+strings.TrimPrefix(s.URL, "http"), DialOptions{})
 	if he, ok := err.(*HandshakeError); !ok || he.Status != 404 {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// slowLink passes bytes on in small pieces with pauses, as a congested connection does.
+type slowLink struct {
+	net.Conn
+	piece int
+	pause time.Duration
+}
+
+func (l slowLink) Read(p []byte) (int, error) {
+	time.Sleep(l.pause)
+	return l.Conn.Read(p[:min(len(p), l.piece)])
+}
+
+// A large frame that takes longer than the idle time is fine as long as some of it keeps coming; silence is not.
+func TestIdleTimeCountsBytes(t *testing.T) {
+	a, b := net.Pipe()
+	from := newConn(a, bufio.NewReader(a), false)
+	to := newConn(b, bufio.NewReaderSize(slowLink{b, 1000, 20 * time.Millisecond}, 16), true)
+	to.SetIdleTimeout(150 * time.Millisecond)
+	msg := bytes.Repeat([]byte{'x'}, 30000) // 30 pieces, 600 ms
+	go func() { _ = from.WriteMessage(OpBinary, msg) }()
+	if _, got, err := to.ReadMessage(); err != nil || !bytes.Equal(got, msg) {
+		t.Fatalf("large frame: %v, %d bytes", err, len(got))
+	}
+	start := time.Now()
+	if _, _, err := to.ReadMessage(); err == nil || time.Since(start) > time.Second {
+		t.Fatalf("silence was not noticed: %v after %s", err, time.Since(start))
+	}
+}
+
+// A shorter idle time applies to a read that is already waiting.
+func TestIdleTimeWhileReading(t *testing.T) {
+	a, b := net.Pipe()
+	defer a.Close()
+	c := newConn(b, bufio.NewReader(b), true)
+	c.SetIdleTimeout(time.Minute)
+	done := make(chan struct{})
+	go func() { _, _, _ = c.ReadMessage(); close(done) }()
+	time.Sleep(50 * time.Millisecond)
+	c.SetIdleTimeout(50 * time.Millisecond)
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the read kept its old deadline")
 	}
 }

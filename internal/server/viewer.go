@@ -22,7 +22,7 @@ type viewerTicket struct {
 	exp      time.Time
 
 	mu    sync.Mutex
-	state string // "" until the viewer app used it, then opening, asking, connected, refused or ended
+	state string // "" until the viewer app used it, then opening, asking, connected, reconnecting, refused or ended
 	msg   string
 	now   bool // asking: the operator may connect without waiting
 	code  bool // asking: Connect now was pressed in the viewer app and needs a fresh code, which only the console can take
@@ -157,6 +157,10 @@ func (s *Server) handleConnectNow(w http.ResponseWriter, r *http.Request, sess *
 
 // handleViewerWS is the WebSocket the native viewer connects to with its ticket.
 func (s *Server) handleViewerWS(w http.ResponseWriter, r *http.Request) {
+	if name := r.URL.Query().Get("resume"); name != "" {
+		s.carryOn(w, r, name, nil, true)
+		return
+	}
 	t := strings.TrimSpace(r.URL.Query().Get("ticket"))
 	v, ok := viewerTickets.LoadAndDelete(t)
 	if !ok || t == "" {
@@ -178,5 +182,5 @@ func (s *Server) handleViewerWS(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, "device is offline or not approved")
 		return
 	}
-	s.serveChannel(w, withActor(r, vt.sess.User), vt.sess, proto.KindScreen, vt.device, vt.viewOnly, "", vt)
+	s.serveChannel(w, withActor(r, vt.sess.User), vt.sess, proto.KindScreen, vt.device, vt.viewOnly, "", vt, nil)
 }

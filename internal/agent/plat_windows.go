@@ -629,6 +629,9 @@ func launchHelper(ctx context.Context, hl helperLaunch) (func(), error) {
 	if hl.ViewOnly {
 		cl += " --viewonly"
 	}
+	if hl.Crash != "" {
+		cl += ` --crash "` + hl.Crash + `"`
+	}
 	if hl.Focus {
 		cl = fmt.Sprintf(`"%s" helper --addr %s --token %s --focus`, exe, hl.Addr, hl.Token)
 	}
@@ -639,6 +642,7 @@ func launchHelper(ctx context.Context, hl helperLaunch) (func(), error) {
 	var once sync.Once
 	stop := func() {
 		once.Do(func() {
+			_, _ = syscall.WaitForSingleObject(h, 1000) // it lets go of held keys on its way out
 			_ = syscall.TerminateProcess(h, 1)
 			_ = syscall.CloseHandle(h)
 		})

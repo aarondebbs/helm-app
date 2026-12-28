@@ -252,6 +252,9 @@ pre.out { background: var(--term-bg); color: var(--term-fg); padding: 14px; bord
 .viewerpart h3 { font-size: 1.35rem; }
 .asknow { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .screenbox canvas { max-width: 100%; height: auto; outline: none; cursor: crosshair; display: block; }
+.screenbox { position: relative; }
+.screenpause { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: #fff; font-weight: 600; background: rgba(8, 14, 28, .62); backdrop-filter: blur(3px); }
+.screenpause.hidden { display: none; }
 .screenbox:fullscreen { align-items: center; } .screenbox:fullscreen canvas { max-height: 100vh; width: auto; }
 .finding { display: grid; grid-template-columns: 84px 1fr auto; gap: 14px; padding: 11px 18px; border-bottom: 1px solid var(--line); align-items: start; }
 .finding:last-child { border-bottom: none; } .finding:hover { background: var(--hover); }

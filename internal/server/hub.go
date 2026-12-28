@@ -440,7 +440,10 @@ type opener struct {
 	gaveUp <-chan struct{}    // closed when the operator is no longer waiting
 	now    <-chan struct{}    // closed when the operator does not want to wait for the person's answer
 	asking func(mayskip bool) // the person at the PC is being asked
+	quick  time.Duration      // how long to wait for a first sign from the PC, when that is shorter than the whole wait
 }
+
+var errNoAnswer = errors.New("timed out waiting for the PC (no response or consent prompt unanswered)")
 
 var errGaveUp = errors.New("cancelled before the PC answered")
 
@@ -470,6 +473,10 @@ func (h *Hub) openChannelWith(deviceID, kind string, args any, wait time.Duratio
 		return nil, err
 	}
 	timeout := time.After(wait)
+	quick := timeout
+	if op.quick > 0 {
+		quick = time.After(op.quick)
+	}
 	for {
 		select {
 		case c := <-ch:
@@ -477,6 +484,7 @@ func (h *Hub) openChannelWith(deviceID, kind string, args any, wait time.Duratio
 		case msg := <-refused:
 			return nil, errors.New(msg)
 		case mayskip := <-asked:
+			quick = nil
 			if op.asking != nil {
 				op.asking(mayskip)
 			}
@@ -488,7 +496,10 @@ func (h *Hub) openChannelWith(deviceID, kind string, args any, wait time.Duratio
 			return nil, errGaveUp
 		case <-timeout:
 			_ = a.send(proto.Frame{T: proto.TOpenStop, SID: sid})
-			return nil, errors.New("timed out waiting for the PC (no response or consent prompt unanswered)")
+			return nil, errNoAnswer
+		case <-quick:
+			_ = a.send(proto.Frame{T: proto.TOpenStop, SID: sid})
+			return nil, errNoAnswer
 		}
 	}
 }

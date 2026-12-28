@@ -35,6 +35,18 @@ func (s *Server) sessionEnd(id, result, detail string) {
 	})
 }
 
+// sessionGoesOn takes back the end of a session that has been picked up again.
+func (s *Server) sessionGoesOn(id string) {
+	s.db.update(func(d *dbData) {
+		for i := len(d.Sessions) - 1; i >= 0; i-- {
+			if d.Sessions[i].ID == id {
+				d.Sessions[i].Ended, d.Sessions[i].Result, d.Sessions[i].Detail = time.Time{}, "active", ""
+				return
+			}
+		}
+	})
+}
+
 // sessionRefused records a session that never started.
 func (s *Server) sessionRefused(r *http.Request, deviceID, kind, why string) {
 	id := s.sessionStart(r, deviceID, kind, false)

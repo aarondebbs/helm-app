@@ -130,6 +130,24 @@ func (m *Mux) Close() {
 	}
 }
 
+// Reset forgets the direct way, because the PC's side has started again. The caller then looks for a new one with Try.
+func (m *Mux) Reset() {
+	m.wmu.Lock()
+	m.mu.Lock()
+	w := m.cur
+	m.cur, m.stuck, m.tries = nil, false, 0
+	m.mu.Unlock()
+	used := m.out != nil
+	m.out = nil
+	m.wmu.Unlock()
+	if w != nil {
+		w.close() // before its failure could be reported: the new side knows nothing of it
+	}
+	if used && m.o.Changed != nil {
+		m.o.Changed(false)
+	}
+}
+
 func (m *Mux) end(err error) {
 	m.endOnce.Do(func() { m.err = err; close(m.done) })
 }

@@ -181,11 +181,22 @@ type FileEntry struct {
 // OpenArgs are the arguments of a TOpen frame (per kind).
 type OpenArgs struct {
 	ViewOnly  bool   `json:"viewOnly,omitempty"`  // screen
+	Keep      string `json:"keep,omitempty"`      // screen: names the session; the same name again carries it on after a break, without asking
 	Shell     string `json:"shell,omitempty"`     // term
 	Path      string `json:"path,omitempty"`      // filedl / fileul
 	Size      int64  `json:"size,omitempty"`      // fileul
 	Overwrite bool   `json:"overwrite,omitempty"` // fileul
 }
+
+// Why a remote screen's data channel is closed (WebSocket close codes). A channel that closes any other way than these and the
+// normal one has broken.
+const (
+	CloseOver    = 4001 // over for good: the person at the PC or the administrator ended it; the reason says so
+	CloseCarryOn = 4002 // this PC could not go on, but the same session may be opened again; the reason says why
+)
+
+// CarryOnFor is how long after a break a remote screen may go on without asking the person at the PC again.
+const CarryOnFor = 3 * time.Minute
 
 // Config is the deploy profile the server sends to an agent each time it connects.
 // It only changes how the agent presents itself on the PC; it carries no secrets.

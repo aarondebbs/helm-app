@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -9,7 +10,10 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"helm/internal/direct"
@@ -23,7 +27,8 @@ type helperLaunch struct {
 	Token    string
 	Consent  string
 	ViewOnly bool
-	Focus    bool // no screen: only report which app is in use (see focus.go)
+	Focus    bool   // no screen: only report which app is in use (see focus.go)
+	Crash    string // file for the last words of a helper that crashes (Windows)
 }
 
 // rendezvous is a one-shot loopback listener the helper connects back to.
@@ -128,10 +133,20 @@ func readSignals(c *ws.Conn) helperSignals {
 // interactive session, waits for consent (when required), then bridges the
 // helper's frames to the server channel.
 func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs) error {
-	if !a.screenMu.TryLock() {
+	consent := a.cfg.ConsentMode
+	if mine, ask := a.kept.takeOver(args, consent); mine {
+		if !a.lockScreen(15 * time.Second) { // the old one is on its way out
+			return errors.New("the previous screen session on this PC has not ended yet")
+		}
+		if !ask {
+			consent = ConsentUnattended
+		}
+	} else if !a.screenMu.TryLock() {
 		return errors.New("a screen session is already running on this PC")
 	}
 	defer a.screenMu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	op := &opening{now: make(chan struct{}), stop: make(chan struct{})}
 	a.opening.Store(sid, op)
 	defer a.opening.Delete(sid)
@@ -141,8 +156,11 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 		return err
 	}
 	defer rv.close()
+	crash := filepath.Join(a.cfg.DataDir, "screen-crash.txt")
+	_ = os.Remove(crash)
+	console, hasConsole := consoleSessionID()
 	stop, err := launchHelper(ctx, helperLaunch{Addr: rv.ln.Addr().String(), Token: rv.token,
-		Consent: a.cfg.ConsentMode, ViewOnly: args.ViewOnly})
+		Consent: consent, ViewOnly: args.ViewOnly, Crash: crash})
 	if err != nil {
 		return err
 	}
@@ -234,6 +252,9 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 		return err
 	}
 	defer ch.Close(ws.CloseNormal, "")
+	if args.Keep != "" { // this server says something every few seconds
+		ch.SetIdleTimeout(45 * time.Second)
+	}
 	// the picture may take a shorter way when the viewer proposes one and is within reach
 	mx := direct.New(ch, direct.Options{Prepare: a.allowDirect, Log: a.log.Printf,
 		Changed: func(on bool) {
@@ -244,19 +265,39 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 		Lost: func() { _ = hc.WriteText(`{"t":"reset"}`) }})
 	defer mx.Close()
 	a.log.Printf("screen session started (viewOnly=%v)", args.ViewOnly)
+	keep := a.kept.begin(args, cancel)
+	defer keep.pause()
 	_ = hc.WriteText(`{"t":"start"}`)
 	hc.SetIdleTimeout(30 * time.Second) // the helper streams or pings continuously
 
-	done := make(chan string, 2) // why it ended
-	go func() {                  // helper -> server
+	done := make(chan screenEnd, 4)
+	var heard atomic.Int64 // when the helper last sent something
+	heard.Store(time.Now().UnixNano())
+	go func() { // helper -> server
 		for {
 			op, d, err := hc.ReadMessage()
-			if err != nil {
-				done <- "the capture on this PC ended: " + err.Error()
+			var ce *ws.CloseError
+			if errors.As(err, &ce) && ce.Reason == endedByPerson {
+				done <- screenEnd{proto.CloseOver, "The person at the PC ended the session."}
 				return
 			}
+			if err != nil {
+				why := "the capture on this PC ended: " + err.Error()
+				if b, e := os.ReadFile(crash); e == nil && len(b) > 0 {
+					a.log.Printf("the screen helper crashed: %s", b[:min(len(b), 2000)])
+				}
+				done <- screenEnd{proto.CloseCarryOn, why}
+				return
+			}
+			heard.Store(time.Now().UnixNano())
+			if op == ws.OpText {
+				if msg := helperError(d); msg != "" {
+					done <- screenEnd{proto.CloseCarryOn, msg}
+					return
+				}
+			}
 			if err := mx.WriteMessage(op, d); err != nil {
-				done <- "sending: " + err.Error()
+				done <- screenEnd{ws.CloseNormal, "sending: " + err.Error()}
 				return
 			}
 		}
@@ -265,7 +306,11 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 		for {
 			op, d, err := mx.ReadMessage()
 			if err != nil {
-				done <- "the viewer or the server closed it: " + err.Error()
+				var ce *ws.CloseError
+				if errors.As(err, &ce) && ce.Code == proto.CloseOver {
+					keep.forget()
+				}
+				done <- screenEnd{ws.CloseNormal, "the viewer or the server closed it: " + err.Error()}
 				return
 			}
 			if op != ws.OpText {
@@ -288,18 +333,163 @@ func (a *Agent) openScreen(ctx context.Context, sid string, args proto.OpenArgs)
 				continue
 			}
 			if err := hc.WriteMessage(ws.OpText, d); err != nil {
-				done <- "the capture on this PC ended: " + err.Error()
+				select { // the reader knows more about why
+				case <-time.After(time.Second):
+				case <-ctx.Done():
+				}
+				done <- screenEnd{proto.CloseCarryOn, "the capture on this PC ended: " + err.Error()}
 				return
 			}
 		}
 	}()
-	why := "the agent is stopping or lost the server"
-	select {
-	case why = <-done:
-	case <-ctx.Done():
+	// The helper stays in the Windows session it was started in. When another one comes to the screen (someone signed out or
+	// switched user) and the old one has gone quiet, a new helper has to take over there.
+	look := time.NewTicker(2 * time.Second)
+	defer look.Stop()
+	end := screenEnd{proto.CloseCarryOn, "the agent is stopping"}
+wait:
+	for {
+		select {
+		case end = <-done:
+			break wait
+		case <-ctx.Done():
+			if keep.replaced() {
+				end = screenEnd{ws.CloseNormal, "carried on by a new connection"}
+			}
+			break wait
+		case <-look.C:
+			id, ok := consoleSessionID()
+			if ok && hasConsole && id != console && time.Since(time.Unix(0, heard.Load())) > 5*time.Second {
+				end = screenEnd{proto.CloseCarryOn, "another Windows session came to the screen"}
+				break wait
+			}
+		}
 	}
-	a.log.Printf("screen session ended (%s)", why)
+	if end.code == proto.CloseOver {
+		keep.forget()
+	}
+	ch.Close(end.code, end.why)
+	a.log.Printf("screen session ended (%s)", end.why)
 	return nil
+}
+
+// endedByPerson is what the helper says when someone clicks the banner on the PC.
+const endedByPerson = "ended by the person at the PC"
+
+// screenEnd is why a session ended, and the code its channel is closed with.
+type screenEnd struct {
+	code int
+	why  string
+}
+
+func helperError(d []byte) string {
+	if len(d) > 4096 || !bytes.Contains(d, []byte(`"error"`)) {
+		return ""
+	}
+	var m struct{ T, Msg string }
+	if json.Unmarshal(d, &m) != nil || m.T != "error" {
+		return ""
+	}
+	return m.Msg
+}
+
+// keptScreen remembers the last remote screen, so that it can go on after a break without asking the person at the PC again.
+// The server names the session with a secret; only that name carries it on, and only for a short while.
+type keptScreen struct {
+	mu       sync.Mutex
+	name     string
+	user     string // who was signed in at the PC
+	viewOnly bool
+	ended    time.Time // zero while it runs
+	cancel   func()
+	n        int // counts the sessions, so that an old one does not touch what a newer one has set
+	gone     int // the session that a newer one has pushed aside
+}
+
+// takeOver says whether args name the kept session (it is then stopped if it still runs), and whether the person has to be
+// asked again after all: someone else sits there now, or it was longer ago.
+func (k *keptScreen) takeOver(args proto.OpenArgs, consent string) (mine, ask bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if args.Keep == "" || subtle.ConstantTimeCompare([]byte(args.Keep), []byte(k.name)) != 1 {
+		return false, true
+	}
+	if k.cancel != nil {
+		k.gone = k.n
+		k.cancel()
+	}
+	user, _ := loggedOnUser()
+	other := user != k.user && (consent == ConsentAlwaysPrompt || user != "" && k.user != "")
+	late := !k.ended.IsZero() && time.Since(k.ended) > proto.CarryOnFor
+	return true, other || late || k.viewOnly && !args.ViewOnly
+}
+
+type keptRun struct {
+	k *keptScreen
+	n int
+}
+
+// begin notes that a session has started, with the consent it needed.
+func (k *keptScreen) begin(args proto.OpenArgs, cancel func()) keptRun {
+	user, _ := loggedOnUser()
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.n++
+	k.name, k.user, k.viewOnly, k.ended, k.cancel = args.Keep, user, args.ViewOnly, time.Time{}, cancel
+	return keptRun{k, k.n}
+}
+
+func (r keptRun) pause() {
+	r.k.mu.Lock()
+	defer r.k.mu.Unlock()
+	if r.k.n == r.n {
+		r.k.ended, r.k.cancel = time.Now(), nil
+	}
+}
+
+func (r keptRun) forget() {
+	r.k.mu.Lock()
+	defer r.k.mu.Unlock()
+	if r.k.n == r.n {
+		r.k.name = ""
+	}
+}
+
+func (r keptRun) replaced() bool {
+	r.k.mu.Lock()
+	defer r.k.mu.Unlock()
+	return r.k.gone == r.n
+}
+
+func (a *Agent) lockScreen(wait time.Duration) bool {
+	for end := time.Now().Add(wait); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if a.screenMu.TryLock() {
+			return true
+		}
+	}
+	return false
+}
+
+// screenInUse is true while a remote screen is open, or has just broken and may go on.
+func (a *Agent) screenInUse() bool {
+	if !a.screenMu.TryLock() {
+		return true
+	}
+	a.screenMu.Unlock()
+	a.kept.mu.Lock()
+	defer a.kept.mu.Unlock()
+	return a.kept.name != "" && time.Since(a.kept.ended) < proto.CarryOnFor
+}
+
+// waitForScreen holds back something that would end a remote screen until none is open.
+func (a *Agent) waitForScreen(ctx context.Context) {
+	for a.screenInUse() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+	}
 }
 
 func viewOnlyMsg(d []byte) bool {

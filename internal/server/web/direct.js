@@ -66,6 +66,14 @@ function directRoute(ws, opt) {
         }
       } catch (e) { fail(w); return false; }
     },
+    // the PC's side has started again and knows nothing of the direct route in use: look for a new one with start
+    reset() {
+      const w = cur; cur = null; tries = 0;
+      if (!w || w.dead) return;
+      w.dead = true; clearTimeout(w.timer);
+      try { w.pc.close(); } catch (e) { /* closed already */ }
+      if (w.using) { w.using = false; opt.changed(false); }
+    },
     close() { over = true; if (cur) fail(cur); },
   };
 }

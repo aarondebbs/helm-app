@@ -3,7 +3,7 @@ name: screen-check
 # own screen while a terminal scrolls on it. The numbers are in the log. It publishes nothing.
 on:
   push:
-    paths: ['internal/agent/**', 'internal/viewer/**', 'installer/macos/**', 'cmd/helm-viewer/**', 'installer/viewer.wxs', 'installer/build-viewer-msi.sh', 'installer/build-helmio.sh', '.github/workflows/screen-check.yml']
+    paths: ['internal/agent/**', 'internal/ws/**', 'internal/server/carryon.go', 'internal/e2e/realpc_windows_test.go', 'internal/viewer/**', 'installer/macos/**', 'cmd/helm-viewer/**', 'installer/viewer.wxs', 'installer/build-viewer-msi.sh', 'installer/build-helmio.sh', '.github/workflows/screen-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ concurrency:
   group: screen-check-${{ github.ref }}
   cancel-in-progress: true
 env:
-  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share|DirectFirewall|NetCheck|Festive|Idle|Focus'
+  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share|DirectFirewall|NetCheck|Festive|Idle|Focus|Banner|KeptScreen'
 jobs:
   viewer-msi:
     runs-on: ubuntu-latest
@@ -49,6 +49,27 @@ jobs:
       - name: The window
         shell: bash
         run: VIEWER_EXE="C:/Program Files/Helm Viewer/Helm-Viewer.exe" go test ./cmd/helm-viewer -run TestWindow -v -count=1
+  real-pc: # server, agent as SYSTEM and viewer on one machine: the helper is killed, the cable pulled, the person signed out
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { how: [stay, signout] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - name: The remote screen goes on
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\real | Out-Null
+          go test -c -o C:\real\e2e.test.exe ./internal/e2e
+          Set-Content C:\real\run.cmd "@echo off`r`nset HELM_REAL_PC=${{ matrix.how }}`r`ncd /d C:\real`r`ne2e.test.exe -test.run TestRealScreenGoesOn -test.v > out.txt 2>&1`r`necho %errorlevel% > code.txt"
+          schtasks /create /tn real /tr C:\real\run.cmd /sc once /st 00:00 /ru SYSTEM /f | Out-Null
+          schtasks /run /tn real | Out-Null
+          foreach ($i in 1..60) { if (Test-Path C:\real\code.txt) { break }; Start-Sleep 4 }
+          Get-Content C:\real\out.txt
+          if ((Get-Content C:\real\code.txt).Trim() -ne '0') { exit 1 }
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
