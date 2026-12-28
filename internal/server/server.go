@@ -129,7 +129,7 @@ func New(cfg Config) (*Server, error) {
 	s.cve = newCVEEngine(cfg.DataDir, func() string { return s.db.settings().NVDKey })
 	s.tunnels = newTunnelMgr(s)
 	s.tasks = newTaskBook()
-	s.hub.onFinish = func(j Job) { s.storeInventory(j); s.storeAV(j); s.notePower(j) }
+	s.hub.onFinish = func(j Job) { s.storeInventory(j); s.storeAV(j); s.notePower(j); s.storeHealth(j) }
 	s.hookTasks()
 	s.upd = newUpdater(cfg)
 	s.upd.exit = func() { s.Close(); os.Exit(0) }
@@ -155,6 +155,7 @@ func (s *Server) StartBackground() {
 	go s.loop(time.Hour, s.autoUpdateCheck)
 	go s.loop(5*time.Minute, s.autoServerUpdate)
 	go s.loop(10*time.Minute, s.autoInventory)
+	go s.loop(10*time.Minute, s.autoHealth)
 	go s.loop(30*time.Second, s.evalAlerts)
 	go s.loop(5*time.Second, s.chatFlush)
 	go s.loop(time.Hour, s.chatPurge)

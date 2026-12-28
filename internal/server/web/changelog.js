@@ -1,6 +1,15 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.5', date: '2026-12-28', title: 'Know before a disk fails', new: [
+    'Hardware health: twice a day every PC reports what its disks and battery say about themselves. You see it on the PC\u2019s Overview, and Check now asks again.',
+    'An alert when a disk shows early signs of failure, and a critical one when it is failing or getting worse quickly. The critical one also reaches you during quiet hours.',
+    'An alert when a laptop battery holds less than 70% of its original capacity. Change the limit in Settings > Alerts > Thresholds.',
+    'A plan can show a message on the PC when one of its disks is failing. It is off until you turn it on.',
+    'On Linux, disks are checked with the free tool smartmontools. Helm installs it when you press the button on the PC\u2019s page.',
+  ], better: [
+    'The hardware report (CSV) has columns for disk health and battery capacity.',
+  ] },
   { v: '2.1.4', date: '2026-12-28', title: 'Encrypted drives, keys at hand', new: [
     'Disk encryption: turn BitLocker or FileVault on from a PC\u2019s Findings page, or for a whole plan. Helm stores the recovery key.',
     'Locked out? Show key gives you the recovery key, even while the PC is offline. It asks for a fresh code or passkey, and every viewing is logged.',

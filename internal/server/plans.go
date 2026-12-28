@@ -59,6 +59,7 @@ type PlanPC struct {
 	HideTray       bool   `json:"hideTray"`
 	NoSupportBtn   bool   `json:"noSupportBtn"`
 	SupportText    string `json:"supportText"`
+	TellFailing    bool   `json:"tellFailing"` // show a message on the PC when one of its disks is failing
 }
 
 // PlanSelf is what the agent may do on its own. Updates use the plan's maintenance window and restart setting,

@@ -265,7 +265,8 @@ type deviceView struct {
 	Stats     *proto.Stats `json:"stats,omitempty"`
 	StatsAt   time.Time    `json:"statsAt,omitempty"`
 	Maint     *Maintenance `json:"maintenance,omitempty"`
-	Away      *awayView    `json:"away,omitempty"` // only when one PC is asked for
+	Away      *awayView    `json:"away,omitempty"`   // only when one PC is asked for
+	Health    *healthView  `json:"health,omitempty"` // likewise
 }
 
 func (s *Server) view(d Device, online map[string]*Agent) deviceView {
@@ -321,6 +322,7 @@ func (s *Server) handleDevice(w http.ResponseWriter, r *http.Request, sess *sess
 	online := s.hub.onlineIDs()
 	v := s.view(d, online)
 	v.Away = s.whyAway(d, online)
+	v.Health = s.healthView(d.ID)
 	writeJSON(w, 200, v)
 }
 
@@ -530,6 +532,7 @@ func (s *Server) handleDeleteDevice(w http.ResponseWriter, r *http.Request, sess
 		delete(x.Maint, id)
 		delete(x.Away, id)
 		forgetControl(x, id)
+		delete(x.Health, id)
 		delete(x.Chat, id)
 	})
 	s.chatSweepFiles()

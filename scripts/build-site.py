@@ -213,6 +213,7 @@ for t, d in [
     ('Self management', 'The agent installs updates and restarts, applies safe fixes, removes threats and keeps apps and services healthy on its own.'),
     ('The antivirus you have', 'Helm Cloud drives Microsoft Defender, ClamAV or XProtect, installs one where it is missing and keeps its definitions fresh.'),
     ('Disk encryption', 'Turn on BitLocker or FileVault from the console. The recovery key is stored on your server, ready when someone is locked out.'),
+    ('Hardware health', 'An alert when a disk shows signs of failure or a laptop battery is worn, so you can act while there is still time.'),
     ('App in use', 'See which app is in use on a PC while its page is open. Only the app is named, never the document.'),
     ('Isolate a PC', 'One click cuts a suspicious PC off from the network. It is released by itself after the time you choose.'),
     ('Automation', 'A script library in PowerShell and Bash, schedules, patch windows, and a result for every PC.'),
@@ -307,7 +308,7 @@ sudo tailscale funnel --bg 8787</code></pre>
 
 # ---------------------------------------------------------------- docs
 def sec(i, t, body): return f'<section id="{i}"><h2>{t}</h2>{body}</section>\n'
-toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('chat','Chat with the person at a PC'),('fixes','Fixing security findings'),('encryption','Disk encryption'),('security','Security')]
+toc = [('overview','How it fits together'),('windows','Install the server on Windows'),('linux','Install the server on Linux or a Pi'),('signin','Signing in'),('addpc','Add a PC'),('plans','Plans and onboarding'),('updates','Updates and rolling back'),('backups','Backups'),('alerts','Alerts'),('chat','Chat with the person at a PC'),('fixes','Fixing security findings'),('encryption','Disk encryption'),('hardware','Hardware health'),('security','Security')]
 docs = pagehead('Documentation', 'The essentials for installing, running and updating Helm Cloud. The full text is in the <a href="' + REPO + '#readme">README</a>.')
 docs += '<div class="wrap docgrid"><nav class="toc" aria-label="On this page"><ul>' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in toc) + '</ul></nav><div class="prose">\n'
 docs += sec('overview', 'How it fits together', '''<p>Helm has three parts. The <b>agent</b> is a small service on each PC that dials out to your server, so no ports need opening on the PC's network. The <b>server</b> is one program and a JSON state file; it serves the console and relays screen, terminal and file traffic between your browser and the PCs. The <b>console</b> is the web page you sign in to.</p>
@@ -362,6 +363,12 @@ docs += sec('encryption', 'Disk encryption', '''<p>Open a PC, choose <b>Findings
 <p>When someone is locked out, press <b>Show key</b>, compare the key ID with the one on their screen and read out the digits. It works while the PC is offline, asks for a fresh authenticator code or passkey, and is written to the activity log. A BitLocker key that was looked at is replaced once the PC is back online.</p>
 <p>The keys are stored encrypted and are part of every backup, so keep downloaded backups safe.</p>
 ''' + dshot('encryption.png', 'The Disk encryption tab of the Security page: every PC, the state of its system drive and whether its recovery key is stored.', 'Every PC, the state of its drive and whether its key is stored.') + '''''')
+docs += sec('hardware', 'Hardware health', '''<p>Twice a day every PC reports what its disks and battery say about their own condition. The <b>Hardware health</b> panel on the PC\'s <b>Overview</b> shows it, and <b>Check now</b> asks again.</p>
+<ul><li>A disk with its first errors, or an SSD near the end of its life, gives a warning. A disk that is failing gives a critical alert, which also reaches you during quiet hours.</li>
+<li>A battery that holds less than 70% of its original capacity gives a warning. Change the limit under <b>Settings &gt; Alerts</b>.</li>
+<li>A plan can also show a message on the PC when its disk is failing. This is off until you turn it on.</li></ul>
+<p>Windows PCs and Macs need nothing extra. On Linux, press <b>Install it</b> in the panel to add the free tool smartmontools. Virtual machines, SD cards and many USB drives do not report their condition and show as <b>Not reported</b>. Some disks fail without any sign, so keep your backups.</p>
+''' + dshot('hardware.png', 'The Hardware health panel of a PC: one good SSD and one failing hard disk, with the reasons.', 'One disk is fine, the other should be replaced now.') + '''''')
 docs += sec('security', 'Security', '''<ul><li>Only you use the website. PCs authenticate with a per-device secret that the server stores hashed.</li>
 <li>Passwords are at least 12 characters. Sign-in uses an authenticator code with replay protection, lockouts, and sessions that end after 30 minutes idle or 12 hours.</li>
 <li>Everything an agent reports is treated as untrusted text by the console.</li>

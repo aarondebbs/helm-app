@@ -8,6 +8,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"image"
@@ -209,6 +210,20 @@ var fixtures = map[string]string{
 		`{"id":"reboot","title":"No restart pending","category":"Patching","severity":"low","status":"warn","detail":"A restart is pending.","fix":"Restart the PC."}]}`,
 }
 
+// fixtureHealth is a PC with one good disk; HELM_FAKE_HEALTH=bad gives it a failing one and a worn battery too.
+func fixtureHealth() string {
+	disk, bat := "", ""
+	if os.Getenv("HELM_FAKE_HEALTH") == "bad" {
+		smart := make([]byte, 512)
+		smart[2], smart[7] = 5, 24
+		smart[14], smart[19] = 197, 8
+		smart[26], smart[31] = 198, 8
+		disk = `,{"number":"1","model":"ST1000LM035-1RK172","serial":"WL1D5KXH","bus":"SATA","media":"HDD","size":1000204886016,"health":"Warning","wear":null,"temp":41,"hours":28711,"readErrors":null,"writeErrors":null,"predict":true,"smart":"` + base64.StdEncoding.EncodeToString(smart) + `"}`
+		bat = "<Batteries><Battery><Id>DELL 7FHHV</Id><SerialNumber>1482</SerialNumber><DesignCapacity>60002</DesignCapacity><FullChargeCapacity>37800</FullChargeCapacity><CycleCount>812</CycleCount></Battery></Batteries>"
+	}
+	return `{"disks":[{"number":"0","model":"Samsung SSD 980 500GB","serial":"S64DNL0T512345","bus":"NVMe","media":"SSD","size":500107862016,"health":"Healthy","wear":7,"temp":38,"hours":9120,"readErrors":0,"writeErrors":0,"predict":null,"smart":""}` + disk + `],"batteries":"` + bat + `"}`
+}
+
 func fixtureFor(script string) (string, bool) {
 	if realUnix() {
 		return "", false
@@ -217,6 +232,9 @@ func fixtureFor(script string) (string, bool) {
 		return "", false
 	}
 	name := strings.TrimSpace(strings.SplitN(strings.TrimPrefix(script, "# helm:"), "\n", 2)[0])
+	if name == "health" {
+		return fixtureHealth(), true
+	}
 	out, ok := fixtures[name]
 	return out, ok
 }

@@ -24,6 +24,7 @@ type Settings struct {
 	NVDKey         string            `json:"nvdKey"`
 	OfflineMinutes int               `json:"offlineMinutes"`
 	DiskFreePct    int               `json:"diskFreePct"`
+	BatteryPct     int               `json:"batteryPct"` // warn below this share of the original capacity; batteryNever: do not
 	AutoScan       bool              `json:"autoScan"`
 	ScanEveryHours int               `json:"scanEveryHours"`
 	Rules          map[string]bool   `json:"rules"`
@@ -50,20 +51,24 @@ type GoogleSettings struct {
 
 // Alert rule identifiers.
 const (
-	RuleOffline   = "offline"
-	RuleDiskLow   = "disk_low"
-	RuleNewDevice = "new_device"
-	RuleSecurity  = "security"
-	RulePatches   = "patches"
-	RuleSupport   = "support_request"
-	RuleReboot    = "reboot_pending"
-	RuleChat      = "chat"
-	RuleWatch     = "watch_down"
+	RuleOffline    = "offline"
+	RuleDiskLow    = "disk_low"
+	RuleNewDevice  = "new_device"
+	RuleSecurity   = "security"
+	RulePatches    = "patches"
+	RuleSupport    = "support_request"
+	RuleReboot     = "reboot_pending"
+	RuleChat       = "chat"
+	RuleWatch      = "watch_down"
+	RuleDiskHealth = "disk_health"
+	RuleBattery    = "battery_worn"
 )
 
 var ruleInfo = []struct{ ID, Title, Desc string }{
 	{RuleOffline, "PC offline", "An approved PC has not been seen for the configured number of minutes."},
 	{RuleDiskLow, "Low disk space", "A drive has less free space than the configured percentage."},
+	{RuleDiskHealth, "Disk failing", "A disk reports errors or heavy wear. Failing disks also alert you during quiet hours."},
+	{RuleBattery, "Battery worn", "A laptop battery holds less than the configured share of its original capacity."},
 	{RuleNewDevice, "New PC waiting for approval", "A PC enrolled and is waiting for you to approve it."},
 	{RuleSecurity, "Critical or high security findings", "A scan found critical/high vulnerabilities or configuration problems."},
 	{RulePatches, "Security updates missing", "A scan found missing critical or important system updates."},
@@ -74,7 +79,7 @@ var ruleInfo = []struct{ ID, Title, Desc string }{
 }
 
 func defaultSettings() Settings {
-	s := Settings{OfflineMinutes: 15, DiskFreePct: 10, AutoScan: true, ScanEveryHours: 24, Rules: map[string]bool{}}
+	s := Settings{OfflineMinutes: 15, DiskFreePct: 10, BatteryPct: 70, AutoScan: true, ScanEveryHours: 24, Rules: map[string]bool{}}
 	for _, r := range ruleInfo {
 		s.Rules[r.ID] = true
 	}
@@ -206,6 +211,7 @@ type dbData struct {
 	Sessions   []*SessionRec                         `json:"sessions"`
 	Seen       map[string]time.Time                  `json:"seen,omitempty"`
 	Inventory  map[string]*InvRec                    `json:"inventory,omitempty"`
+	Health     map[string]*HealthRec                 `json:"health,omitempty"`    // device id -> condition of its disks and batteries
 	AV         map[string]*AVRec                     `json:"av,omitempty"`        // device id -> antivirus intelligence state
 	Accepted   map[string]AcceptRec                  `json:"accepted,omitempty"`  // finding key -> accepted risk
 	NoFix      map[string]time.Time                  `json:"noFix,omitempty"`     // "deviceID|software" -> when an update was found to be unavailable
@@ -447,6 +453,9 @@ func (d *dbData) normalize() {
 	}
 	if d.Settings.DiskFreePct == 0 {
 		d.Settings.DiskFreePct = def.DiskFreePct
+	}
+	if d.Settings.BatteryPct == 0 {
+		d.Settings.BatteryPct = def.BatteryPct
 	}
 	if d.Settings.ScanEveryHours == 0 {
 		d.Settings.ScanEveryHours = def.ScanEveryHours

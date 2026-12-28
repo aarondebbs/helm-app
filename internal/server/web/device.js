@@ -89,11 +89,41 @@ function suggestedFixes(dev, id) {
   else if (sec && sec.hasData && sec.counts && (sec.counts.critical || 0) + (sec.counts.high || 0)) out.push({ tone: 'warn', title: plural(sec.counts.critical + sec.counts.high, 'serious finding'), why: 'Most are fixed by updating the program. Helm can apply the recommended fixes for you.', acts: [go('Fix them', 'security')] });
   if (sec && !sec.hasData && dev.online) out.push({ tone: 'info', title: 'Not scanned yet', why: 'A scan checks software, settings, open ports and updates.', acts: [actionButton('Scan now', async () => { await api('POST', `/api/devices/${id}/scan`, {}); toast('Security scan started', 'ok'); location.hash = `#/d/${id}/security`; }, 'small primary')] });
   if (st && st.disks) for (const d of st.disks) { const pct = d.total ? d.free / d.total * 100 : 100; if (pct < 15) out.push({ tone: pct < 7 ? 'bad' : 'warn', title: (d.name || 'A drive') + ' has ' + fmtBytes(d.free) + ' free (' + Math.round(pct) + '%)', why: 'Under 15% free slows Windows and can stop updates. Clear temporary files or remove programs.', acts: [go('Open tools', 'tools'), go('Software', 'software')] }); }
+  if (dev.health) {
+    for (const d of dev.health.disks) if (d.state === 'critical' || d.state === 'warning') out.push({ tone: d.state === 'critical' ? 'bad' : 'warn', title: (d.model || 'A disk') + (d.state === 'critical' ? ' is failing' : ' needs attention'), why: d.why.join(' ') + (d.state === 'critical' ? ' Copy the important files now and replace the disk.' : ' Check that there is a backup and plan a new disk.'), acts: [d.state === 'critical' ? go('Copy files', 'files') : null] });
+    for (const b of dev.health.batteries) if (b.state === 'warning') out.push({ tone: 'info', title: 'The battery is worn', why: b.why.join(' '), acts: [] });
+  }
   if (st && st.memTotal && st.memUsed / st.memTotal > .9) out.push({ tone: 'warn', title: 'Memory is ' + Math.round(st.memUsed / st.memTotal * 100) + '% used', why: 'Close the programs using the most memory, or restart the PC.', acts: [go('See processes', 'processes')] });
   if (st && st.cpu > 90) out.push({ tone: 'warn', title: 'The processor is at ' + Math.round(st.cpu) + '%', why: 'One program is probably using most of it.', acts: [go('See processes', 'processes')] });
   const u = S.uptime && S.uptime.strips && S.uptime.strips[id];
   if (u) { const last = [...u.slice(-7)].filter(c => c === 'd').length; if (last >= 2) out.push({ tone: 'info', title: 'Unreachable on ' + last + ' of the last 7 days', why: 'It keeps dropping out. Check its power settings, Wi-Fi and sleep options.', acts: [] }); }
   return out;
+}
+// Condition of the PC's disks and batteries, as the hardware itself reports it.
+const HW_STATE = { ok: ['ok', 'Good'], warning: ['warning', 'Early signs of failure'], critical: ['critical', 'Failing'], unknown: ['na', 'Not reported'] };
+function healthPanel(dev, id) {
+  const box = h('div'), os = (dev.hello || {}).os;
+  const refresh = async () => { const d = await api('GET', `/api/devices/${id}`); dev.health = d.health; draw(); };
+  const check = () => actionButton('Check now', async () => { await runCmd(id, 'health.check', {}, { wait: 60 }); await refresh(); }, 'small');
+  const row = (name, facts, x, label) => { const [cls, text] = HW_STATE[x.state] || HW_STATE.unknown; return h('div', { class: 'hwrow' },
+    h('div', { class: 'fmain' }, h('b', null, name), h('span', { class: 'muted small-text' }, facts.filter(Boolean).join(' · ')), (x.why || []).length ? h('span', { class: 'small-text' }, x.why.join(' ')) : null),
+    h('span', { class: 'badge ' + cls }, label || text)); };
+  const size = n => !n ? '' : n >= 999e9 ? String(+(n / 1e12).toFixed(1)) + ' TB' : Math.round(n / 1e9) + ' GB';
+  const draw = () => {
+    const v = dev.health;
+    if (!v) { clear(box).append(h('p', { class: 'muted', style: { margin: 0 } }, dev.online ? 'Not checked yet. This happens by itself within a few minutes. An older agent has to be updated first.' : 'Not checked yet. It is checked when the PC is online.')); return; }
+    clear(box).append(
+      v.needsTool && os === 'linux' ? h('div', { class: 'notice', style: { display: 'flex', gap: '12px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' } },
+        h('span', null, 'This PC needs the free tool smartmontools before its disks can be checked.'),
+        dev.online && (dev.modules || []).includes('rmm') ? actionButton('Install it', async () => { await runCmd(id, 'health.setup', {}, { wait: 1500 }); await refresh(); toast('Disk health is now checked', 'ok'); }, 'small primary') : null) : null,
+      ...v.disks.map(d => row(d.model || 'Disk', [size(d.size), [d.bus, d.kind ? d.kind.toUpperCase() : ''].filter(Boolean).join(' '), d.wear != null ? d.wear + '% of its life used' : '', d.temp != null ? d.temp + ' °C' : '', d.hours != null ? 'switched on for ' + (d.hours >= 17520 ? (d.hours / 8760).toFixed(1) + ' years' : d.hours >= 48 ? Math.round(d.hours / 24) + ' days' : d.hours + ' h') + ' in total' : '', d.serial ? 'serial number ' + d.serial : ''], d,
+        d.state === 'warning' && !d.realloc && !d.pending && !d.uncorrect && d.wear >= 90 ? 'Nearly worn out' : null)),
+      ...v.batteries.map(b => row('Battery' + (b.model ? ' ' + b.model : ''), [b.capacity != null ? b.capacity + '% of its original capacity' : '', b.cycles != null ? b.cycles + ' charge cycles' : ''], b, b.state === 'warning' ? 'Worn' : null)),
+      !v.disks.length && !v.batteries.length ? h('p', { class: 'muted', style: { margin: 0 } }, 'No disks or batteries reported.') : null,
+      h('p', { class: 'muted small-text', style: { margin: '10px 0 0' } }, 'Checked ' + fmtAgo(v.at) + '. Repeated twice a day.'));
+  };
+  draw();
+  return h('div', { class: 'panel', style: { marginTop: '16px' } }, h('div', { class: 'row spread' }, h('h3', null, 'Hardware health'), dev.online ? check() : null), box);
 }
 function overviewTop(dev, id) {
   const strip = ustrip(id), tally = h('span', { class: 'muted small-text' });
@@ -195,6 +225,7 @@ function tabOverview(body, dev, id) {
         h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'Group'), group), h('label', { class: 'field', style: { flex: 1 } }, h('span', null, 'Tags (comma separated)'), tagsIn)), notes,
         actionButton('Save', async () => { await api('POST', `/api/devices/${id}/edit`, { name: name.value, notes: notes.value, group: group.value, tags: parseTags(tagsIn.value) }); dev.name = name.value.trim(); dev.notes = notes.value; dev.group = group.value.trim(); dev.tags = parseTags(tagsIn.value); S.devices = null; toast('Saved', 'ok'); }))),
     dev.online ? h('div', { class: 'panel', style: { marginTop: '16px' } }, h('div', { class: 'phead' }, h('h3', null, 'Performance'), h('span', { class: 'sub' }, 'Last hour')), perf) : null,
+    healthPanel(dev, id),
     h('div', { class: 'panel', style: { marginTop: '16px' } }, h('div', { class: 'row spread' }, h('h3', null, 'Hardware inventory'), dev.online ? invBtn : null), inv));
   if (dev.online) {
     const my = routeToken;

@@ -56,6 +56,7 @@ Raspberry Pi or any server and publish with Tailscale Funnel. Website: <https://
   releases itself after a time you choose.
 * **Disk encryption:** turns on BitLocker and FileVault per PC or per plan, stores the recovery keys encrypted on your server,
   and shows one after a fresh code or passkey when someone is locked out.
+* **Hardware health:** warns when a disk shows signs of failure or a laptop battery is worn, on Windows, Mac and Linux.
 * **Console:** vulnerability scanner with CVE matching that also applies the recommended fixes and checks the result, alerts by push, e-mail and Telegram, reports,
   quiet hours, repair scripts that run on an alert, watched routers and printers, sign-in with a passkey, users with roles,
   daily backups with an encrypted copy elsewhere, an outside alarm, a brand colour, installable on a phone.

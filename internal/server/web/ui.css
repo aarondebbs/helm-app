@@ -498,6 +498,7 @@ html[data-motion="off"] .dtab, html[data-motion="off"] .dwrow { transition: none
 .fix + .fix { border-top: 1px solid var(--line); }
 .fix .edge { position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--accent); }
 .fix.bad .edge { background: var(--bad); } .fix.warn .edge { background: var(--sev-m); }
+.hwrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 0; } .hwrow + .hwrow { border-top: 1px solid var(--line); } .hwrow .badge { text-transform: none; }
 .fmain { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
 
 /* command bar */
