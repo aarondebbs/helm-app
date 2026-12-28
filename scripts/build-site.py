@@ -116,7 +116,7 @@ ROWS = 'w w m w w l m w'.split()  # the system of each PC in the pictures row0 t
 def scene_fleet():
     rows = ''.join(part(f'row{i}', 1740, 102, '', f'row {o}', f' style="--i:{i}"') for i, o in enumerate(ROWS))
     says = ''.join(f'<p class="huge" data-on="{n}" data-off="{n + 1}">{rise(w)}</p>' for n, w in [(2, 'Windows.'), (3, 'Mac.'), (4, 'Linux.'), (5, '*Together.')])
-    return f"""<section class="scene navy fleet" id="fleet" data-go="0,.75" data-scene="-.4,.5" data-steps="1,2,5" data-play="850" style="--len:2.1"><div class="pin split">
+    return f"""<section class="scene navy fleet" id="fleet" data-go="0,.7" data-scene="-.4,.45" data-steps="1,2,5" data-play="700" style="--len:2.5"><div class="pin split">
   <div class="lines"><h2 class="huge" data-on="1" data-off="2">{rise('See | them | all.')}</h2>{says}</div>
   <div class="vis"><div class="win">{part('fleet', 2160, 1350, 'The PCs page: eight Windows, Mac and Linux machines with their load, group and security score.', 'base')}{rows}</div></div>
 </div></section>
@@ -124,7 +124,7 @@ def scene_fleet():
 def scene_risk():
     finds = ''.join(f'<div style="--i:{i}">{part(f"find{i}", 1840, 170, "A finding: 7-Zip has a known vulnerability that is used in real attacks." if i == 0 else "")}</div>' for i in (3, 2, 1, 0))
     dlg = ''.join(part(f'dlg{i}', 1500, 1176, 'The recommended fixes for a PC, ticked one after the other.' if i == 3 else '', '', f' data-on="{3 + i}"' + (f' data-off="{4 + i}"' if i < 3 else '')) for i in range(4))
-    return f"""<section class="scene black risk" id="risk" data-go="0,.95,1.8" data-scene="-.4,.15,.7,1.5" data-steps="1,2,3,7,7" data-play="420" style="--len:3.1"><div class="pin">
+    return f"""<section class="scene black risk" id="risk" data-go="0,.75,1.45" data-scene="-.02,.2,.6,1.3" data-steps="1,2,3,7,7" data-play="420" style="--len:3.2"><div class="pin">
   <div class="shot1 take" data-on="1" data-off="3"><h2 class="huge">{rise('See the risk | before it *bites.')}</h2><div class="stack">{finds}</div></div>
   <div class="shot2 take split" data-on="3" data-off="7"><p class="huge">{rise('Then | *fix_it.')}</p><div class="vis"><div class="win dlg">{dlg}</div></div></div>
   <div class="shot3 take split" data-on="7"><div class="score"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86"/><circle cx="100" cy="100" r="86" class="arc"/></svg><p><b data-count="96" data-from="58" data-at="7">96</b><span>Security score</span></p></div><div class="vis"><div class="win run">{part('run', 1500, 362, 'All three fixes are done and checked.')}</div><p class="sub">Helm Cloud applies the fixes you tick, then scans again to make sure they worked.</p></div></div>
@@ -133,7 +133,7 @@ def scene_risk():
 def scene_screen():
     book = [('09:00', 'Room 1', 'Check-up'), ('09:30', 'Room 2', 'Cleaning'), ('10:00', 'Room 1', 'Filling'), ('11:15', 'Room 2', 'Check-up'), ('12:00', 'Room 1', 'Cleaning'), ('14:00', 'Room 2', 'Filling')]
     rows = ''.join('<li>' + ''.join(f'<span>{c}</span>' for c in r) + '</li>' for r in book)
-    return f"""<section class="scene navy screen" id="screen" data-go="0,.7" data-scene="-.4,.4" style="--len:2.1"><div class="pin">
+    return f"""<section class="scene navy screen" id="screen" data-go="0,.55" data-scene="-.02,.4" style="--len:2.3"><div class="pin">
   <div class="lines"><h2 class="huge" data-on="1" data-off="2">{rise('Any screen.')}</h2><p class="huge" data-on="2">{rise('As if you | were *there.')}</p></div>
   <div class="vis"><div class="win rs">{part('bar', 1920, 66, '', 'rbar')}{part('connect', 1120, 680, 'The page that connects to a remote PC.', 'ask')}<div class="desk" aria-hidden="true"><svg viewBox="0 0 1280 736" preserveAspectRatio="none"><path d="M0 520C220 420 380 560 600 480S1000 380 1280 500V736H0Z" fill="#17364a"/><path d="M0 610C260 520 480 660 760 570S1120 540 1280 600V736H0Z" fill="#0d2435"/></svg><div class="app"><b>Bookings: Today</b><ul>{rows}<li class="new"><span>16:00</span><span>Room 2</span><span>New booking</span></li></ul></div></div></div></div>
   <p class="sub">Windows and Mac. Straight from computer to computer when they can reach each other.</p>
@@ -146,26 +146,41 @@ CARDS = [
     ('ink', 'Sleep | well.', 'Quiet hours let through only what is critical. The rest waits until morning.', '<svg class="c-moon" viewBox="0 0 120 120" aria-hidden="true"><path d="M70 12a48 48 0 1 0 40 72A42 42 0 0 1 70 12Z"/><circle cx="96" cy="22" r="1.4"/><circle cx="108" cy="50" r="1"/><circle cx="86" cy="48" r="1.1"/><circle cx="14" cy="18" r="1.2"/></svg>'),
 ]
 def scene_cards():
-    return '<section class="cards" id="more">' + ''.join(f'<article class="card {c}"><div class="split"><div class="ctext"><h2 class="huge">{rise(t)}</h2><p class="sub">{d}</p></div><div class="vis">{v}</div></div></article>' for c, t, d, v in CARDS) + '</section>\n'
+    cards = ''.join(f'<article class="card {c}" data-on="{i + 1}" data-off="{i + 2}"><div class="split"><div class="ctext"><h2 class="huge">{rise(t)}</h2><p class="sub">{d}</p></div><div class="vis">{v}</div></div></article>' for i, (c, t, d, v) in enumerate(CARDS))
+    return f'<section class="scene cards" id="more" data-go="0,.6,1.15,1.7" data-scene="-.02,.55,1.1,1.65" style="--len:3.5"><div class="deck">{cards}</div></section>\n'
 def scene_server():
     xs, kinds = [190, 490, 790, 1130, 1430, 1730], ['desktop', 'laptop', 'server', 'desktop', 'laptop', 'desktop']
     line = lambda x: f'd="M{x} 200C{x} 350 960 290 960 460" pathLength="1"'
     ways = ''.join(f'<path class="way" {line(x)} style="--i:{abs(i - 2.5)}"/><path class="pulse" {line(x)} style="--i:{i}"/>' for i, x in enumerate(xs))
-    devs = ''.join(f'<g transform="translate({x} 120)"><g class="dev" style="--i:{abs(i - 2.5)}"><g transform="scale(3.4)">{DEV[k]}</g></g></g>' for i, (x, k) in enumerate(zip(xs, kinds)))
+    devs = ''.join(f'<g transform="translate({x} 120)"><g class="dev" style="--i:{abs(i - 2.5)}"><g transform="scale(4.4)">{DEV[k]}</g></g></g>' for i, (x, k) in enumerate(zip(xs, kinds)))
     pins = ''.join(f'<path d="M{20 + i * 5} 9h2.6v2.6h-2.6zm0 4.6h2.6v2.6h-2.6z"/>' for i in range(20))
     ports = ''.join(f'<rect x="136" y="{y}" width="33" height="22" rx="2"/>' for y in (16, 43, 70)) + '<rect x="22" y="92" width="16" height="13" rx="2"/><rect x="50" y="94" width="12" height="11" rx="2"/><rect x="70" y="94" width="12" height="11" rx="2"/>'
     mark = ''.join(f'<g transform="rotate({a})"><path d="M10 0H22" stroke="#e3b04b" stroke-width="2" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="#e3b04b"/></g>' for a in range(0, 360, 45))
-    pi = f'<g transform="translate(750 430) scale(2.5)"><g class="pi"><rect x="3" y="3" width="162" height="102" rx="9" fill="#0e2a3f" stroke="#e3b04b" stroke-width="2.4"/><g fill="#e3b04b">{pins}</g><rect x="50" y="36" width="34" height="34" rx="3" fill="#07121e" stroke="#7f98b1" stroke-width="1.4"/><rect x="98" y="42" width="20" height="24" rx="2" fill="#07121e" stroke="#7f98b1" stroke-width="1.2"/><g fill="#c9d5e0">{ports}</g><g transform="translate(67 53) scale(.4)"><g class="turn"><circle r="6.5" fill="#e3b04b"/>{mark}</g></g></g></g>'
-    return f"""<section class="scene black server" id="server" data-go=".25" data-scene="-.4,.05" data-steps="1,2,3" data-play="2000" style="--len:1.7"><div class="pin">
+    pi = f'<g transform="translate(708 398) scale(3)"><g class="pi"><rect x="3" y="3" width="162" height="102" rx="9" fill="#0e2a3f" stroke="#e3b04b" stroke-width="2.4"/><g fill="#e3b04b">{pins}</g><rect x="50" y="36" width="34" height="34" rx="3" fill="#07121e" stroke="#7f98b1" stroke-width="1.4"/><rect x="98" y="42" width="20" height="24" rx="2" fill="#07121e" stroke="#7f98b1" stroke-width="1.2"/><g fill="#c9d5e0">{ports}</g><g transform="translate(67 53) scale(.4)"><g class="turn"><circle r="6.5" fill="#e3b04b"/>{mark}</g></g></g></g>'
+    return f"""<section class="scene black server" id="server" data-go=".1" data-scene="-.02,.05" data-steps="1,2,3" data-play="1300" style="--len:2.3"><div class="pin">
   <div class="lines"><h2 class="huge" data-on="1" data-off="3">{rise('Your server.')}</h2><p class="huge" data-on="3">{rise('Your *data.')}</p></div>
-  <svg class="net" viewBox="0 0 1920 710" role="img" aria-label="Six PCs, each connected to one small server.">{ways}{devs}{pi}</svg>
+  <svg class="net" viewBox="96 36 1728 690" role="img" aria-label="Six PCs, each connected to one small server.">{ways}{devs}{pi}</svg>
   <div class="lines subs"><p class="sub" data-on="1" data-off="3">Even a Raspberry Pi is enough.</p><p class="sub" data-on="3">No ports to open on a client&rsquo;s network.</p></div>
+</div></section>
+"""
+def scene_guard():
+    lock = '<svg viewBox="14 8 92 122" aria-hidden="true"><path class="sh" d="M36 66V44a24 24 0 0 1 48 0v22"/><rect x="20" y="62" width="80" height="62" rx="15"/><circle cx="60" cy="88" r="7"/><path class="key" d="M60 88v14"/></svg>'
+    doors = [
+        ('Two steps to sign in.', 'A password and a code, or a passkey.'),
+        ('Dangerous actions ask again.', 'Running a script on many PCs needs a fresh code.'),
+        ('Updates must be signed.', 'The server and agents refuse one that isn&rsquo;t.'),
+        ('Every action is written down.', 'The activity log keeps who did what.'),
+    ]
+    li = ''.join(f'<li data-on="{i + 2}">{lock}<div><h3>{t}</h3><p>{d}</p></div></li>' for i, (t, d) in enumerate(doors))
+    return f"""<section class="scene navy guard" id="secure" data-go=".1" data-scene="-.02,.05" data-steps="1,2,5" data-play="450" style="--len:2.3"><div class="pin split">
+  <div class="gtext"><h2 class="huge" data-on="1">{rise('A lock | on every | *door.')}</h2><a class="go" href="docs.html#security">How it is secured</a></div>
+  <ul class="locks">{li}</ul>
 </div></section>
 """
 def scene_pocket():
     ph = ''.join(f'<div class="ph p{i}">{pic(n, a, 1170, 2532)}</div>' for i, (n, a) in enumerate(PHONES))
     note = lambda n, t, d: f'<div class="note" data-on="{n}"><i>{LOGO}</i><b>{t}</b><span>{d}</span><small>now</small></div>'
-    return f"""<section class="scene navy pocket" id="phone" data-go=".3" data-scene="-.4,.1" data-steps="1,2,4" data-play="750" style="--len:1.8"><div class="pin">
+    return f"""<section class="scene navy pocket" id="phone" data-go=".15" data-scene="-.02,.1" data-steps="1,2,4" data-play="750" style="--len:2.3"><div class="pin">
   <h2 class="huge" data-on="1">{rise('In your *pocket.')}</h2>
   <div class="phs">{ph}{note(3, 'Drive C: is almost full', 'WAREHOUSE-PC')}{note(4, 'Clean-up script ran', '18 GB freed. Alert closed.')}</div>
 </div></section>
@@ -178,14 +193,14 @@ def scene_setup():
         ('Done.', 'Pick a plan for the PC. Helm Cloud sets up the rest.', f'<div class="su-ok">{ico("desktop")}<b>RECEPTION-01</b><em>Online</em></div>'),
     ]
     li = ''.join(f'<li data-on="{i + 2}"><div class="su-art" aria-hidden="true">{art}</div><div><h3>{t}</h3><p>{d}</p></div></li>' for i, (t, d, art) in enumerate(steps))
-    return f"""<section class="scene navy setup" id="setup" data-go=".25" data-scene="-.4,.02" data-steps="1,2,4" data-play="700" style="--len:2"><div class="pin">
+    return f"""<section class="scene navy setup" id="setup" data-go=".1" data-scene="-.02,.05" data-steps="1,2,4" data-play="700" style="--len:2.3"><div class="pin">
   <h2 class="huge" data-on="1">{rise('Up and running | in *minutes.')}</h2>
   <ol>{li}</ol>
   <a class="go" href="download.html#install">See every step</a>
 </div></section>
 """
 def scene_words():
-    return f"""<section class="scene words" data-go="0" data-scene="-.3" data-steps="1,3" data-play="900" style="--len:1.6"><div class="pin"><h2><span data-on="1" data-off="2">Free.</span> <span data-on="2" data-off="3">Open source.</span> <span data-on="3"><em class="glow">Yours.</em></span></h2></div></section>
+    return f"""<section class="scene words" data-go="0" data-scene="-.02" data-steps="1,3" data-play="900" style="--len:1.9"><div class="pin"><h2><span data-on="1" data-off="2">Free.</span> <span data-on="2" data-off="3">Open source.</span> <span data-on="3"><em class="glow">Yours.</em></span></h2></div></section>
 """
 
 # The film waits at the side of the home page and opens large (site/film.js). Without JavaScript the links play the file itself.
@@ -207,7 +222,7 @@ home = f'''<section class="hero">
   <div class="stage"><figure class="display" data-scale>{pic('home', 'The Helm Cloud home screen: one thing needs you, seven of eight PCs online, an average security score of 92, and a line showing how many PCs were reachable.', lazy=False)}</figure></div>
 </section>
 
-{scene_fleet()}{scene_risk()}{scene_screen()}{scene_cards()}{scene_server()}{scene_pocket()}
+{scene_fleet()}{scene_risk()}{scene_screen()}{scene_cards()}{scene_server()}{scene_guard()}{scene_pocket()}
 {scene_setup()}{scene_words()}
 <section class="endcta last"><div class="wrap rv"><p class="heromark">{LOGO}</p><h2>Ready when you are.</h2><p>Free and open source. Your first PC takes a few minutes.</p><div class="cta"><a class="btn primary big" href="download.html">Download</a><a class="go" href="docs.html">Read the docs</a></div></div></section>
 {FILM}{GUIDE}'''

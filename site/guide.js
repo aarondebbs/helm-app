@@ -9,8 +9,7 @@
     document.querySelectorAll('main>section').forEach(function (s) {
       var y = s.getBoundingClientRect().top + scrollY;
       if (moves && s.dataset.go) s.dataset.go.split(',').forEach(function (x) { out.push(y + x * H); });
-      else if (moves && s.classList.contains('cards')) [].forEach.call(s.children, function (c, i) { out.push(y + i * c.offsetHeight); });
-      else if (s.classList.contains('cards')) [].forEach.call(s.children, function (c) { out.push(c.getBoundingClientRect().top + scrollY); });
+      else if (s.classList.contains('cards')) [].forEach.call(s.querySelectorAll('.card'), function (c) { out.push(c.getBoundingClientRect().top + scrollY); });
       else out.push(y);
     });
     return out;
