@@ -1,0 +1,94 @@
++ openssl rand -hex 32
+++ installer/mac-identity.sh /Users/runner/work/_temp/test.key
+certificate sha256 bde73329e9077f48ca43b7117107387288152fca772344b155f7a7c6120f7993
+1 identity imported.
++ ID='export HELM_MAC_IDENTITY=1197DB4E74D7A928B70485B19915DA3F5D425C9F HELM_MAC_KEYCHAIN=/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.boam51vEhy/helm.keychain-db'
++ eval 'export HELM_MAC_IDENTITY=1197DB4E74D7A928B70485B19915DA3F5D425C9F HELM_MAC_KEYCHAIN=/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.boam51vEhy/helm.keychain-db'
+++ export HELM_MAC_IDENTITY=1197DB4E74D7A928B70485B19915DA3F5D425C9F HELM_MAC_KEYCHAIN=/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.boam51vEhy/helm.keychain-db
+++ HELM_MAC_IDENTITY=1197DB4E74D7A928B70485B19915DA3F5D425C9F
+++ HELM_MAC_KEYCHAIN=/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.boam51vEhy/helm.keychain-db
++ sudo --preserve-env=HELM_MAC_IDENTITY,HELM_MAC_KEYCHAIN env PATH=/Users/runner/go/bin:/Users/runner/hostedtoolcache/go/1.26.0/arm64/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/lib/ruby/gems/3.4.0/bin:/opt/homebrew/opt/ruby@3.4/bin:/Users/runner/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Users/runner/.cargo/bin:/usr/local/opt/curl/bin:/usr/local/bin:/usr/local/sbin:/Users/runner/bin:/Users/runner/.yarn/bin:/Users/runner/Library/Android/sdk/tools:/Users/runner/Library/Android/sdk/platform-tools:/Library/Frameworks/Python.framework/Versions/Current/bin:/Library/Frameworks/Mono.framework/Versions/Current/Commands:/usr/bin:/bin:/usr/sbin:/sbin:/Users/runner/.dotnet/tools HELM_REAL_UPDATE=1 go test ./internal/updatecheck -run TestRealMacApp -v -count=1 -timeout 35m
+go: downloading github.com/pion/logging v0.2.4
+go: downloading github.com/pion/stun/v4 v4.0.1
+go: downloading github.com/pion/ice/v4 v4.4.11
+go: downloading github.com/pion/transport/v5 v5.1.7
+go: downloading github.com/pion/turn/v5 v5.1.5
+go: downloading github.com/pion/webrtc/v4 v4.2.32
+go: downloading github.com/pion/dtls/v3 v3.1.16
+go: downloading github.com/google/uuid v1.6.0
+go: downloading github.com/pion/mdns/v2 v2.2.2
+go: downloading github.com/pion/randutil v0.1.0
+go: downloading golang.org/x/net v0.50.0
+go: downloading golang.org/x/sys v0.51.0
+go: downloading github.com/wlynxg/anet v0.0.5
+go: downloading golang.org/x/time v0.14.0
+go: downloading github.com/pion/datachannel v1.6.4
+go: downloading github.com/pion/interceptor v0.1.53
+go: downloading github.com/pion/rtcp v1.2.21
+go: downloading github.com/pion/rtp v1.10.6
+go: downloading github.com/pion/sctp v1.12.4
+go: downloading github.com/pion/sdp/v3 v3.0.20
+go: downloading github.com/pion/srtp/v3 v3.1.3
+go: downloading golang.org/x/crypto v0.48.0
+=== RUN   TestRealMacApp
+    real_test.go:271: on 1.0.0 after 0s, undone: <nil>
+    mac_test.go:118: app 1.0.0 after 0s
+    mac_test.go:124: on 1.1.0 after 1m2s, undone: <nil>
+    mac_test.go:126: app 1.0.0 after 0s
+    mac_test.go:131: app 1.1.0 after 19s
+    mac_test.go:135: Executable=/Library/Application Support/Helm/HelmMenu.app/Contents/MacOS/HelmMenu
+        Identifier=com.helm.menu
+        Format=app bundle with Mach-O thin (arm64)
+        CodeDirectory v=20400 size=1190 flags=0x0(none) hashes=31+3 location=embedded
+        Signature size=1621
+        Authority=Helm Cloud Mac app
+        Signed Time=Dec 28, 2026 at 10:37:58 AM
+        Info.plist entries=8
+        TeamIdentifier=not set
+        Sealed Resources version=2 rules=13 files=1
+        designated => identifier "com.helm.menu" and certificate leaf = H"1197db4e74d7a928b70485b19915da3f5d425c9f"
+        
+    mac_test.go:136: total 0
+        drwxr-xr-x  5 root  wheel  160 Dec 28 10:37 Contents
+        
+        /Library/Application Support/Helm/HelmMenu.app/Contents:
+        total 8
+        drwxr-xr-x  3 root  wheel   96 Dec 28 10:37 _CodeSignature
+        -rw-r--r--  1 root  wheel  606 Dec 28 10:37 Info.plist
+        drwxr-xr-x  4 root  wheel  128 Dec 28 10:37 MacOS
+        
+        /Library/Application Support/Helm/HelmMenu.app/Contents/_CodeSignature:
+        total 8
+        -rw-r--r--  1 root  wheel  2465 Dec 28 10:37 CodeResources
+        
+        /Library/Application Support/Helm/HelmMenu.app/Contents/MacOS:
+        total 1368
+        -rwxr-xr-x  1 root  wheel  176544 Dec 28 10:37 HelmIO
+        -rwxr-xr-x  1 root  wheel  519568 Dec 28 10:37 HelmMenu
+        
+    mac_test.go:142: on 1.2.0 after 1m2s, undone: <nil>
+    mac_test.go:149: the broken app was not noticed
+        --- agent.log
+        2026/12/28 10:36:18 helm agent 1.0.0 starting (server http://127.0.0.1:49173)
+        2026/12/28 10:36:18 enrolled as device da76c162ba98282d (waiting for admin approval)
+        2026/12/28 10:36:18 connected to server as da76c162ba98282d
+        2026/12/28 10:36:20 approved by administrator
+        2026/12/28 10:36:26 helm agent 1.1.0 starting (server http://127.0.0.1:49173)
+        2026/12/28 10:36:26 connected to server as da76c162ba98282d
+        2026/12/28 10:36:26 approved by administrator
+        2026/12/28 10:37:26 update to 1.1.0 works
+        2026/12/28 10:38:17 Mac app: now version 1.1.0
+        2026/12/28 10:38:37 helm agent 1.2.0 starting (server http://127.0.0.1:49173)
+        2026/12/28 10:38:37 connected to server as da76c162ba98282d
+        2026/12/28 10:38:37 approved by administrator
+        2026/12/28 10:39:38 update to 1.2.0 works
+        2026/12/28 10:39:42 update check: another update operation is running
+        2026/12/28 10:40:58 Mac app: version 1.2.0 was taken back: the new app does not stay open
+        --- update.log
+        --- update-pending.json
+        [/usr/local/bin/helm-agent]
+        
+--- FAIL: TestRealMacApp (421.27s)
+FAIL
+FAIL	helm/internal/updatecheck	421.300s
+FAIL
