@@ -278,6 +278,11 @@ func runMacHelper(args []string) int {
 	io0.send("chk")
 	select {
 	case st := <-io0.check:
+		if !st[0] || !st[1] && !*viewOnly {
+			if u, ok := activeDesktopUser(); ok { // macOS asks the person at the Mac, and lists Helm in System Settings
+				_ = u.inSession(menuApp+"/Contents/MacOS/HelmMenu", "--ask-access").Run()
+			}
+		}
 		if !st[0] {
 			_ = sendJSON(c, map[string]any{"t": "error", "msg": "Screen Recording is not allowed for Helm on this Mac. Open System Settings, Privacy & Security, Screen Recording, turn on Helm, then try again."})
 			time.Sleep(300 * time.Millisecond)

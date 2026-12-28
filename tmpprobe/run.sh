@@ -14,20 +14,12 @@ openssl rand -hex 32 > "$RUNNER_TEMP/t.key"
 sudo mkdir -p "/Library/Application Support/Helm"; echo '{}' | sudo tee "/Library/Application Support/Helm/agent.conf"
 build() { go build -ldflags "-X main.v=$1" -o bin/a$1 ./tmpprobe; sed -i '' "s/^let captures/let build$1 = \"$1\"; let captures/" installer/macos/HelmIO.swift; installer/build-pkg.sh 0.0.$1 bin/a$1 arm64 bin/$1.pkg >/dev/null 2>&1; }
 inst() { sudo installer -pkg bin/$1.pkg -target / >/dev/null; sleep 3; codesign -dr- "$A" 2>&1 | grep desig; }
-mkdir -p bin; build 1; build 2
-eval "$(installer/mac-identity.sh "$RUNNER_TEMP/t.key")"
+mkdir -p bin; eval "$(installer/mac-identity.sh "$RUNNER_TEMP/t.key")"
 build 3; build 4
-echo "######## A: today's way, ad hoc"
-inst 1; chk "adhoc 1 nothing allowed" 30
+clean; sudo installer -pkg bin/3.pkg -target / >/dev/null; sleep 6; echo "== after the first start"; rows
 screencapture -x /tmp/s1.png; sleep 1
-CL=$(cut -d'|' -f2 /tmp/rows | sort -u | grep -v '^$' | head -1); echo "CLIENT FROM ROWS: $CL"
-grant com.helm.menu "$A" 0; chk "adhoc 1 app allowed"
-grant "$A/Contents/MacOS/HelmIO" "$A/Contents/MacOS/HelmIO" 1; chk "adhoc 1 app and HelmIO path allowed"
-inst 2; chk "adhoc 2 over 1"
-clean
-echo "######## B: lasting certificate"
-inst 3; grant com.helm.menu "$A" 0; chk "signed 3 app allowed"
+"$A/Contents/MacOS/HelmMenu" --ask-access; sleep 3; echo "== after asking again"; rows; pgrep -l HelmMenu
+sudo sqlite3 "$DB" "update access set auth_value=2 where client like '%helm%'"; sudo killall tccd; sleep 2
+chk "switched on in the entries macOS made"
 inst 4; chk "signed 4 over 3"
-clean; grant /usr/local/bin/helm-agent /usr/local/bin/helm-agent 1; chk "only the agent allowed (inherited)"
-inst 3; chk "agent allowed, other build"
-mkdir -p tmpresults; sips -Z 1200 /tmp/s1.png --out "$RUNNER_TEMP/shot.png" >/dev/null
+sips -Z 1200 /tmp/s1.png --out "$RUNNER_TEMP/shot.png" >/dev/null
