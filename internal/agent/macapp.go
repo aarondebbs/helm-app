@@ -181,6 +181,7 @@ func (a *Agent) macAppLoop(ctx context.Context) {
 	if !realMac() || len(a.cfg.UpdatePubKey) == 0 {
 		return
 	}
+	_ = os.Chmod(filepath.Dir(menuApp), 0o755) // older installs made it for root only, which keeps the app from starting
 	every, err := time.ParseDuration(macAppEvery)
 	if err != nil {
 		every = 10 * time.Minute

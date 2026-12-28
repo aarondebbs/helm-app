@@ -105,6 +105,7 @@ func TestRealMacApp(t *testing.T) {
 		t.Fatalf("token: %d %s", st, b)
 	}
 	first := r.pkg("1.0.0", false)
+	// configure is what the install script runs, so this Mac was set up with the script first
 	run(t, r.build("1.0.0", ""), "configure", "--server", r.ts.URL, "--token", tk.Token)
 	f, err := os.OpenFile(macConf, os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {

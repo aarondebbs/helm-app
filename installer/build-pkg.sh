@@ -60,9 +60,12 @@ for cand in "$(dirname "$1")/helm-enroll.conf" /Users/Shared/helm-enroll.conf /U
   if [ -z "$FOUND" ] || [ "$cand" -nt "$FOUND" ]; then FOUND="$cand"; fi
 done
 if [ -n "$FOUND" ]; then
-  mkdir -p "$DIR"; chmod 755 "$DIR"
+  mkdir -p "$DIR"
   cp "$FOUND" "$CONF" && chmod 600 "$CONF" && rm -f "$FOUND"
 fi
+# The install script used to make this folder for root only, and then the menu-bar app cannot start. What is secret in it
+# has permissions of its own.
+chmod 755 "$DIR"
 # Start the menu-bar app for whoever is signed in now (it starts at every login after this).
 U=$(stat -f%Su /dev/console 2>/dev/null)
 if [ -n "$U" ] && [ "$U" != root ] && [ -f /Library/LaunchAgents/com.helm.menu.plist ]; then

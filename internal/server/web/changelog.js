@@ -9,6 +9,7 @@ const CHANGELOG = [
     'The page of a Mac shows the version of its Helm app.',
   ], fixed: [
     'A Mac could lose its remote screen after an update, because macOS tied the permissions to one version of the agent.',
+    'The Helm icon did not appear on a Mac that was set up with the script first and got the Helm package later.',
     'Uninstalling the agent from a Mac also removes the Helm icon from the menu bar.',
   ] },
   { v: '2.1.13', date: '2026-12-28', title: 'Your name while you type', better: [
