@@ -1,9 +1,14 @@
 package agent
 
 import (
+	"crypto/ecdh"
+	"crypto/rand"
+	"helm/internal/proto"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -50,7 +55,17 @@ func TestChatGuards(t *testing.T) {
 func TestChatRoundTrip(t *testing.T) {
 	a, h, base := chatTestAgent(t)
 	const host = "127.0.0.1:5555"
-	a.chatIncoming("m1", "  hello\x00 there ", nil)
+	support, _ := ecdh.P256().GenerateKey(rand.Reader)
+	send := func(id, bodyID, text string) {
+		m, err := proto.SealChat(proto.SealToPC, support, a.chatPublicKey(), proto.ChatBody{ID: bodyID, Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.chatIncoming(id, proto.ChatPush{Seal: m})
+	}
+	a.chatSetSupport(support.PublicKey().Bytes())
+	send("m1", "b1", "  hello\x00 there ")
+	send("m2", "b1", "the same message again") // handed over a second time
 	if a.tray.ChatSeq != 1 || a.tray.ChatUnread != 1 {
 		t.Fatalf("tray not told: %+v", a.tray)
 	}
@@ -88,5 +103,54 @@ func TestChatPageNames(t *testing.T) {
 		if regexp.MustCompile(`(var |,)` + m[1] + `=[^=]`).MatchString(regexp.MustCompile(`'[^']*'`).ReplaceAllString(draw, "''")) {
 			t.Errorf("draw() hides %q", m[1])
 		}
+	}
+}
+
+// Only what support has sealed for this PC is shown, and the key of support is remembered.
+func TestChatSealed(t *testing.T) {
+	a, _, _ := chatTestAgent(t)
+	a.cfg.DataDir, a.cfg.Server = t.TempDir(), "https://one"
+	key := func() *ecdh.PrivateKey { k, _ := ecdh.P256().GenerateKey(rand.Reader); return k }
+	support, stranger := key(), key()
+	own := a.chatPublicKey()
+	a.chatSetSupport(support.PublicKey().Bytes())
+	a.chatSetSupport(nil) // a portal that suddenly has no key changes nothing
+	bad := func(s *proto.ChatSeal) {
+		t.Helper()
+		if b, err := a.chatOpen(s); err == nil {
+			t.Errorf("opened: %+v", b)
+		}
+	}
+	bad(nil)
+	m, _ := proto.SealChat(proto.SealToPC, stranger, own, proto.ChatBody{ID: "1", Text: "x"})
+	bad(m)
+	m.Support = support.PublicKey().Bytes() // claims to be support
+	bad(m)
+	m, _ = proto.SealChat(proto.SealToPC, support, stranger.PublicKey().Bytes(), proto.ChatBody{ID: "1", Text: "x"})
+	bad(m)
+	mine, _ := a.chatSeal(proto.ChatBody{ID: "1", Text: "x"})
+	bad(mine) // its own message handed back
+	m, _ = proto.SealChat(proto.SealToPC, support, own, proto.ChatBody{ID: "1", Text: "x"})
+	m.Box[3] ^= 1
+	bad(m)
+	a.chatIncoming("s1", proto.ChatPush{})
+	a.chatIncoming("s1", proto.ChatPush{})
+	if len(a.chat) != 1 || a.chat[0].Text != chatUnreadable {
+		t.Fatalf("plain message: %+v", a.chat)
+	}
+
+	b := &Agent{chatQuiet: true} // after a restart
+	b.cfg = a.cfg
+	if string(b.chatPublicKey()) != string(own) || string(b.chatKeys.Support) != string(support.PublicKey().Bytes()) || !b.chatKeys.Changed.IsZero() {
+		t.Fatal("the keys did not survive a restart")
+	}
+	if fi, err := os.Stat(b.chatKeyPath()); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("key file: %v %v", fi, err)
+	}
+	c := &Agent{chatQuiet: true} // moved to another portal
+	c.cfg = a.cfg
+	c.cfg.Server = "https://two"
+	if string(c.chatPublicKey()) == string(own) || c.chatKeys.Support != nil {
+		t.Fatal("the keys went along to another portal")
 	}
 }

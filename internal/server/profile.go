@@ -63,6 +63,9 @@ func (s *Server) configFrame(r *http.Request, d Device) proto.Frame {
 	if p := d.Profile; p != nil {
 		cfg.SupportText, cfg.ShowTray, cfg.AllowSupport = p.SupportText, !p.HideTray, !p.NoSupportBtn
 	}
+	if k := s.chatKey(); k != nil {
+		cfg.ChatKey = k.Pub
+	}
 	br := s.db.settings().Brand
 	cfg.Accent = br.Accent
 	b, _ := json.Marshal(cfg)

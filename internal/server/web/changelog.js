@@ -1,6 +1,16 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.8', date: '2026-12-28', title: 'Chats only you can read', new: [
+    'Support chats are end-to-end encrypted, with their pictures and files. They are locked in your browser and opened only on the PC, and the other way round. Your server and its backups cannot read them.',
+    'One chat key opens the chats in your browsers. Make it the first time you open the Inbox and save it well: every other browser or phone asks for it once, and nobody can restore it.',
+    'A safety code on both sides shows that nobody sits in between. Click End-to-end encrypted under a chat to see it.',
+  ], better: [
+    'Telegram, e-mail and phone alerts for a chat message say who wrote, not what was written.',
+    'Pictures in a chat open in front of the conversation, with a button to save them.',
+    'Pictures sent from the console now ask for a fresh code like other files, because the server can no longer see what a file is.',
+    'Update your PCs before you write to them: older agents cannot read encrypted messages.',
+  ] },
   { v: '2.1.7', date: '2026-12-28', title: 'See who is typing', new: [
     'The chat shows when the other person is typing: you see it in the Inbox, and the person at the PC sees it in their chat window. Only the fact that someone is typing is passed on, never the text before it is sent.',
   ], better: [

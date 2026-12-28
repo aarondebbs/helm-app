@@ -11,7 +11,7 @@ concurrency:
   group: screen-check-${{ github.ref }}
   cancel-in-progress: true
 env:
-  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share|DirectFirewall|NetCheck|Festive|Idle|Focus'
+  TESTS: 'Pacer|Scroll|CopyTile|TrimRect|SoftMap|Stream|Flat|MergeRuns|ChangedRects|MacFlags|ScanCodes|AgentUpdate|SystemFolders|MacListCovers|RealTerminal|Outage|Diagnose|CheckNames|Share|DirectFirewall|NetCheck|Festive|Idle|Focus|Chat'
 jobs:
   viewer-msi:
     runs-on: ubuntu-latest

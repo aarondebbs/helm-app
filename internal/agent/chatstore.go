@@ -1,10 +1,15 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"net/http"
 	"net/url"
@@ -123,21 +128,21 @@ func (a *Agent) chatMarkRead() {
 	}
 }
 
-func (a *Agent) chatFileOf(id string) *proto.ChatFile {
+func (a *Agent) chatFileOf(id string) (*proto.ChatFile, []byte) {
 	a.chatMu.Lock()
 	defer a.chatMu.Unlock()
 	a.chatLoad()
 	for _, l := range a.chat {
 		if l.File != nil && l.File.ID == id {
-			return l.File
+			return l.File, l.Key
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // chatFileGet hands a file of the conversation to the window. The first time it comes from the server.
 func (a *Agent) chatFileGet(w http.ResponseWriter, r *http.Request) {
-	c := a.chatFileOf(r.PathValue("id"))
+	c, key := a.chatFileOf(r.PathValue("id"))
 	if c == nil {
 		http.NotFound(w, r)
 		return
@@ -146,7 +151,7 @@ func (a *Agent) chatFileGet(w http.ResponseWriter, r *http.Request) {
 	a.chatGetMu.Lock() // the window asks for the same picture again while it is still on its way
 	fi, err := os.Stat(path)
 	if err != nil || fi.Size() != c.Size {
-		err = a.chatFetchFile(r.Context(), c, path)
+		err = a.chatFetchFile(r.Context(), c, key, path)
 	}
 	a.chatGetMu.Unlock()
 	if err != nil {
@@ -178,7 +183,7 @@ func headOf(f *os.File) string {
 	return string(b[:n])
 }
 
-func (a *Agent) chatFetchFile(ctx context.Context, c *proto.ChatFile, path string) error {
+func (a *Agent) chatFetchFile(ctx context.Context, c *proto.ChatFile, key []byte, path string) error {
 	a.stMu.Lock()
 	online := a.tray.State == "connected"
 	a.stMu.Unlock()
@@ -202,14 +207,16 @@ func (a *Agent) chatFetchFile(ctx context.Context, c *proto.ChatFile, path strin
 	if resp.StatusCode != 200 {
 		return errors.New("this file is no longer available")
 	}
-	f, err := os.OpenFile(path+".tmp", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-	if err != nil {
-		return errors.New("the file cannot be stored on this PC")
+	b, err := io.ReadAll(io.LimitReader(resp.Body, c.Size+1024))
+	if err == nil && key != nil { // files from before the encryption have none
+		b, err = proto.OpenFile(b, key)
 	}
-	n, err := io.Copy(f, io.LimitReader(resp.Body, c.Size+1))
-	if cerr := f.Close(); err != nil || cerr != nil || n != c.Size {
-		_ = os.Remove(path + ".tmp")
+	if err != nil || int64(len(b)) != c.Size {
 		return errors.New("the file could not be fetched; try again")
+	}
+	if os.WriteFile(path+".tmp", b, 0o600) != nil {
+		_ = os.Remove(path + ".tmp")
+		return errors.New("the file cannot be stored on this PC")
 	}
 	if os.Rename(path+".tmp", path) != nil {
 		return errors.New("the file cannot be stored on this PC")
@@ -238,23 +245,38 @@ func (a *Agent) chatFileSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, text := proto.CleanFileName(r.URL.Query().Get("name")), cleanText(r.URL.Query().Get("text"), 2000)
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	if err != nil || int64(len(b)) != r.ContentLength {
+		http.Error(w, "the file did not arrive completely", http.StatusBadRequest)
+		return
+	}
+	c := proto.ChatFile{Name: name, Size: int64(len(b)), Image: proto.ImageKind(b[:min(16, len(b))])}
+	if c.Image != "" {
+		if im, _, err := image.DecodeConfig(bytes.NewReader(b)); err == nil {
+			c.W, c.H = im.Width, im.Height
+		}
+	}
+	sealed, key, err := proto.SealFile(b)
+	l := chatLine{ID: randToken(), From: "user", Text: text, Key: key}
+	var seal *proto.ChatSeal
+	if err == nil {
+		seal, err = a.chatSeal(proto.ChatBody{ID: l.ID, Text: text, File: &proto.ChatBodyFile{Name: c.Name, Size: c.Size, Image: c.Image, W: c.W, H: c.H, Key: key}})
+	}
+	switch {
+	case err != nil:
+		http.Error(w, "the file could not be encrypted", http.StatusInternalServerError)
+		return
+	case seal == nil:
+		a.sendFrame(proto.Frame{T: proto.TChat, ID: proto.ChatWaiting})
+		http.Error(w, "support cannot take files yet; please write a message instead", http.StatusConflict)
+		return
+	}
+	body := proto.FrameChatFile(seal, sealed)
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 	defer cancel()
-	// keep a copy, so that the window shows it without fetching it back
-	keep, err := (*os.File)(nil), os.MkdirAll(a.chatDir(), 0o700)
-	if err == nil {
-		keep, err = os.CreateTemp(a.chatDir(), "new-*")
-	}
-	var body io.Reader = http.MaxBytesReader(w, r.Body, limit)
-	if err == nil {
-		defer os.Remove(keep.Name())
-		defer keep.Close()
-		body = io.TeeReader(body, keep)
-	}
-	req, _ := http.NewRequestWithContext(ctx, "POST", a.cfg.Server+"/api/agent/chat/file?"+url.Values{"name": {name}, "text": {text}}.Encode(), body)
+	req, _ := http.NewRequestWithContext(ctx, "POST", a.cfg.Server+"/api/agent/chat/file", bytes.NewReader(body))
 	req.Header = a.authHeader()
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.ContentLength = r.ContentLength
 	cl := a.httpClient()
 	defer cl.CloseIdleConnections()
 	resp, rerr := cl.Do(req)
@@ -263,10 +285,10 @@ func (a *Agent) chatFileSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	ans, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode != 200 {
 		var e struct{ Error string }
-		if json.Unmarshal(b, &e) != nil || e.Error == "" {
+		if json.Unmarshal(ans, &e) != nil || e.Error == "" {
 			e.Error = "the file could not be sent; try again"
 		}
 		code := http.StatusBadGateway
@@ -276,15 +298,17 @@ func (a *Agent) chatFileSend(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, e.Error, code)
 		return
 	}
-	var c proto.ChatFile
-	if json.Unmarshal(b, &c) != nil || !reChatFile.MatchString(c.ID) {
+	var got struct{ ID string }
+	if json.Unmarshal(ans, &got) != nil || !reChatFile.MatchString(got.ID) {
 		http.Error(w, "the server gave an unexpected answer", http.StatusBadGateway)
 		return
 	}
-	if err == nil && keep.Close() == nil {
-		_ = os.Rename(keep.Name(), filepath.Join(a.chatDir(), c.ID))
+	c.ID = got.ID
+	// keep a copy, so that the window shows it without fetching it back
+	if os.MkdirAll(a.chatDir(), 0o700) == nil && os.WriteFile(filepath.Join(a.chatDir(), c.ID), b, 0o600) == nil {
 		chatRoom(a.chatDir(), chatRoomBytes)
 	}
-	a.chatAppend(chatLine{ID: randToken()[:8], From: "user", Text: text, At: time.Now().UTC(), File: &c})
+	l.At, l.File = time.Now().UTC(), &c
+	a.chatAppend(l)
 	w.WriteHeader(http.StatusNoContent)
 }

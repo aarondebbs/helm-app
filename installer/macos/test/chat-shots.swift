@@ -20,6 +20,18 @@ let w = ChatWindow()
 w.show(front: true)
 wait(4)
 shot(w, "mac-1")
+func scroller(_ v: NSView) -> NSScrollView? { // the conversation: the tallest scroll view
+    var l: [NSScrollView] = []
+    func look(_ v: NSView) { if let s = v as? NSScrollView { l.append(s) }; v.subviews.forEach(look) }
+    look(v)
+    return l.max { $0.frame.height < $1.frame.height }
+}
+if let s = w.window.contentView.flatMap(scroller) { // the note about the encryption is on top
+    let end = s.contentView.bounds.origin
+    s.contentView.scroll(to: .zero)
+    shot(w, "mac-top")
+    s.contentView.scroll(to: end)
+}
 w.add([URL(fileURLWithPath: pic)])
 w.add("Notes from today.txt", Data("Printer: OK\n".utf8))
 wait(1)
