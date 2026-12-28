@@ -38,6 +38,7 @@ struct ChatMessage: Decodable, Equatable {
 
 struct ChatState: Decodable {
     var messages: [ChatMessage]
+    var typing: Bool?
     var online: Bool
     var enabled: Bool
     var org: String?
@@ -341,6 +342,7 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private var busy = false
     private var logoAsked = false
     private var noteCalm = false
+    private var told = Date.distantPast
     private var atEnd = true // the newest message is in view, and stays there when the room for the messages changes
 
     private let root = ChatRoot()
@@ -604,7 +606,7 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
         let org = state?.org ?? ""
         name.stringValue = org.isEmpty ? "Chat with support" : org + " support"
         window.title = name.stringValue
-        status.stringValue = problem ?? (state == nil ? "Connecting…" : state?.enabled == false ? "Chat is turned off for this Mac" : canSend ? "Connected" : "Not connected right now")
+        status.stringValue = problem ?? (state == nil ? "Connecting…" : state?.enabled == false ? "Chat is turned off for this Mac" : canSend ? (state?.typing == true ? "Support is typing…" : "Connected") : "Not connected right now")
         dot.fill = state == nil && problem == nil ? theme.muted : canSend ? theme.ok : theme.bad
         let f = (state?.maxFile ?? 0) == 0
         clip.isHidden = f
@@ -979,7 +981,13 @@ final class ChatWindow: NSObject, NSWindowDelegate, NSTextViewDelegate {
 
     // MARK: Sending
 
-    func textDidChange(_ n: Notification) { fit() }
+    func textDidChange(_ n: Notification) {
+        fit()
+        if !text.string.isEmpty && Date().timeIntervalSince(told) > 3 { // support sees that somebody is writing
+            told = Date()
+            agent.call("typing", body: Data()) { _ in }
+        }
+    }
 
     // Makes the field as high as its text, up to a limit; from there on it scrolls.
     private func fit() {

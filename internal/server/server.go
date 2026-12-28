@@ -374,6 +374,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/chat", s.authed(s.handleChatInbox, false))
 	mux.HandleFunc("GET /api/devices/{id}/chat", s.authed(s.handleChatGet, false))
 	mux.HandleFunc("POST /api/devices/{id}/chat", s.authed(s.handleChatSend, true))
+	mux.HandleFunc("POST /api/devices/{id}/chat/typing", s.authed(s.handleChatTyping, true))
 	mux.HandleFunc("POST /api/devices/{id}/chat/file", s.authed(s.handleChatFileSend, true))
 	mux.HandleFunc("GET /api/devices/{id}/chat/file/{file}", s.authed(s.handleChatFileGet, false))
 	mux.HandleFunc("POST /api/agent/chat/file", s.handleAgentChatUpload)

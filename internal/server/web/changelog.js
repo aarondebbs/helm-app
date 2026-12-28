@@ -1,6 +1,11 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.7', date: '2026-12-28', title: 'See who is typing', new: [
+    'The chat shows when the other person is typing: you see it in the Inbox, and the person at the PC sees it in their chat window. Only the fact that someone is typing is passed on, never the text before it is sent.',
+  ], better: [
+    'New messages show up in the Inbox a second sooner.',
+  ] },
   { v: '2.1.6', date: '2026-12-28', title: 'USB drives and programs under control', new: [
     'A plan can block USB drives or make them read only. Keyboards, mice, printers and charging keep working. Set it under Plans > USB and programs; it is off until you turn it on.',
     'Approve a client\u2019s own drive once, for one PC or for every PC, or allow all drives on a PC for 1 or 24 hours. The lock comes back by itself.',

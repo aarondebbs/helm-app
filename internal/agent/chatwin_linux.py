@@ -219,6 +219,8 @@ class Window(Gtk.ApplicationWindow):
         over.add_overlay(hint)
         over.set_overlay_pass_through(hint, True)
         self.buf.connect("changed", lambda b: hint.set_visible(b.get_char_count() == 0))
+        self.told = 0
+        self.buf.connect("changed", self.typing)
         self.compose.pack_start(over, True, True, 0)
         self.send = Gtk.Button.new_from_icon_name("go-up-symbolic", Gtk.IconSize.BUTTON)
         self.send.set_tooltip_text("Send (Enter)")
@@ -329,7 +331,7 @@ class Window(Gtk.ApplicationWindow):
         self.title.set_text(name)
         self.paint(d.get("accent") or "")
         ok = d["online"] and d["enabled"]
-        self.online(ok, "Chat is turned off for this computer" if not d["enabled"] else "Connected" if ok else "Not connected right now")
+        self.online(ok, "Chat is turned off for this computer" if not d["enabled"] else "Support is typing…" if ok and d.get("typing") else "Connected" if ok else "Not connected right now")
         for w in (self.clip, self.camera):
             w.set_visible(d.get("maxFile", 0) > 0)
         if not self.asked_logo:
@@ -655,6 +657,13 @@ class Window(Gtk.ApplicationWindow):
             a.set_value(a.get_value() + a.get_page_size() * (.8 if e.keyval == Gdk.KEY_Page_Down else -.8))
             return True
         return False
+
+    def typing(self, b):
+        """Lets support see that somebody is writing, every 3 seconds at most."""
+        now = GLib.get_monotonic_time()
+        if b.get_char_count() and now - self.told > 3000000:
+            self.told = now
+            self.work(lambda: self.agent.call("typing", b""), lambda _: None, lambda _: None)
 
     def post(self):
         text = self.buf.get_text(self.buf.get_start_iter(), self.buf.get_end_iter(), False).strip()[:2000]

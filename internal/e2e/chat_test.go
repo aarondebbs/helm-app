@@ -193,6 +193,56 @@ func TestChatFiles(t *testing.T) {
 	}
 }
 
+// Both sides see that the other one is writing; a message ends it.
+func TestChatTyping(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HELM_PUBLIC_DIR", dir)
+	e := newEnv(t)
+	e.login()
+	_, b := e.do("POST", "/api/tokens", map[string]any{"label": "typing", "hours": 1, "maxUses": 1})
+	var tk struct{ Token string }
+	_ = json.Unmarshal(b, &tk)
+	e.startAgent(t, tk.Token)
+	id := "/api/devices/" + e.waitDevice(func(d devView) bool { return d.Online }).ID
+	e.do("POST", id+"/approve", nil)
+	var s agent.TrayStatus
+	for i := 0; i < 100 && (s.State != "connected" || !s.AllowSupport); i++ {
+		time.Sleep(100 * time.Millisecond)
+		raw, _ := os.ReadFile(filepath.Join(dir, "status.json"))
+		_ = json.Unmarshal(raw, &s)
+	}
+	local, hdr := "http://"+s.Control+"/chat/"+s.ChatToken, map[string]string{"X-Helm-Chat": "1"}
+	console := func() (v struct{ Typing bool }) { e.json("GET", id+"/chat", nil, &v); return }
+	pc := func() (v struct{ Typing bool }) {
+		if r, err := http.Get(local + "/m"); err == nil {
+			_ = json.NewDecoder(r.Body).Decode(&v)
+			r.Body.Close()
+		}
+		return
+	}
+	until := func(what string, want bool, got func() struct{ Typing bool }) {
+		t.Helper()
+		for i := 0; i < 50; i++ {
+			if got().Typing == want {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatalf("%s: typing is not %v", what, want)
+	}
+	until("console at the start", false, console)
+	rawPost(t, http.DefaultClient, local+"/typing", hdr, nil)
+	until("console", true, console)
+	rawPost(t, http.DefaultClient, local+"/send", hdr, []byte(`{"text":"Hello"}`))
+	until("console after the message", false, console)
+	if st, _ := e.do("POST", id+"/chat/typing", nil); st != 200 {
+		t.Fatal(st)
+	}
+	until("PC", true, pc)
+	e.do("POST", id+"/chat", map[string]string{"text": "Hi"})
+	until("PC after the message", false, pc)
+}
+
 // Not a test. HELM_PREVIEW_CHAT=<seconds> starts a console and one PC with a conversation. The console's address and cookie
 // are in /tmp/preview.txt; the chat window finds the agent through HELM_PUBLIC_DIR. HELM_PREVIEW_PIC is a picture to send.
 func TestPreviewChat(t *testing.T) {

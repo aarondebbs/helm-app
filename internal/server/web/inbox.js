@@ -58,7 +58,8 @@ function chatThread(id, name, opt) {
     let r; try { r = await api('GET', `/api/devices/${id}/chat`); } catch (e) { return; }
     if (!alive) return;
     online = r.online; maxFile = r.files ? r.maxFile : 0; clipBtn.classList.toggle('hidden', !maxFile);
-    state.textContent = online ? 'Online. Messages arrive at once.' : 'Offline. Your message is delivered when the PC reconnects.';
+    const writes = !!r.typing; state.classList.toggle('typing', writes);
+    state.textContent = writes ? name + ' is typing' : online ? 'Online. Messages arrive at once.' : 'Offline. Your message is delivered when the PC reconnects.';
     const s = JSON.stringify(r.messages);
     if (!force && s === sig) return; sig = s;
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90;
@@ -74,14 +75,17 @@ function chatThread(id, name, opt) {
     if (opt.onRead) opt.onRead();
   };
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBtn.click(); } });
-  box.addEventListener('input', () => { box.style.height = 'auto'; box.style.height = Math.min(140, box.scrollHeight) + 'px'; });
+  let told = 0;
+  box.addEventListener('input', () => {
+    if (box.value && online && Date.now() - told > 3000) { told = Date.now(); fetch(`/api/devices/${id}/chat/typing`, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': S.csrf } }).catch(() => {}); }
+    box.style.height = 'auto'; box.style.height = Math.min(140, box.scrollHeight) + 'px'; });
   const node = h('div', { class: 'thread' }, log, h('div', { class: 'composer' }, clipBtn, picker, box, sendBtn), h('div', { class: 'composer-note' }, progress, state));
   box.addEventListener('paste', e => { const l = [...(e.clipboardData ? e.clipboardData.files : [])]; if (l.length && maxFile) { e.preventDefault(); sendFiles(l); } });
   node.addEventListener('dragover', e => { if (maxFile && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); node.classList.add('drop'); } });
   node.addEventListener('dragleave', e => { if (!node.contains(e.relatedTarget)) node.classList.remove('drop'); });
   node.addEventListener('drop', e => { node.classList.remove('drop'); if (maxFile && e.dataTransfer.files.length) { e.preventDefault(); sendFiles(e.dataTransfer.files); } });
   load(true);
-  const t = setInterval(() => load(false), 3000);
+  const t = setInterval(() => load(false), 2000);
   onLeave(() => { alive = false; clearInterval(t); });
   return { node, focus: () => box.focus(), stop: () => { alive = false; clearInterval(t); } };
 }

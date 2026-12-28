@@ -44,7 +44,7 @@ function file(m){var f=m.file;if(!f)return '';var u=base+'/file/'+f.id,n=esc(f.n
 function hm(iso){var d=new Date(iso);return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
 function draw(d){
   document.getElementById('dot').className=d.online?'on':'';
-  document.getElementById('state').textContent=d.enabled===false?'Chat is turned off':d.online?'Connected':'Not connected';
+  document.getElementById('state').textContent=d.enabled===false?'Chat is turned off':d.online?(d.typing?'Support is typing…':'Connected'):'Not connected';
   if(d.logo){var lg=document.getElementById('logo');if(lg.hidden){lg.src=base+'/logo';lg.hidden=false}}
   if(/^#[0-9a-fA-F]{6}$/.test(d.accent||'')){var a=d.accent,r=parseInt(a.substr(1,2),16),g=parseInt(a.substr(3,2),16),b=parseInt(a.substr(5,2),16),st=document.documentElement.style;st.setProperty('--accent',a);st.setProperty('--accent-ink',(0.299*r+0.587*g+0.114*b)>150?'#10181a':'#ffffff')}
   if(d.org)document.getElementById('title').textContent=d.org+' support';
@@ -68,7 +68,7 @@ document.getElementById('f').onsubmit=function(e){e.preventDefault();var v=t.val
     if(r.status===204){t.value='';t.style.height='';poll()}else return r.text().then(function(x){err.textContent=x.trim()||'Could not send'})
   }).catch(function(){err.textContent='Could not reach the Helm agent'}).then(function(){s.disabled=false;t.focus()})};
 t.onkeydown=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.getElementById('f').requestSubmit()}};
-t.oninput=function(){t.style.height='42px';t.style.height=Math.min(110,t.scrollHeight)+'px'};
+var told=0;t.oninput=function(){if(t.value&&Date.now()-told>3000){told=Date.now();fetch(base+'/typing',{method:'POST',headers:{'X-Helm-Chat':'1'}}).catch(function(){})}t.style.height='42px';t.style.height=Math.min(110,t.scrollHeight)+'px'};
 if(/\/panel\//.test(document.referrer)){var bk=document.getElementById('back');bk.hidden=false;bk.href=document.referrer}
 addEventListener('focus',poll);poll();setInterval(poll,2000);
 </script></body></html>`

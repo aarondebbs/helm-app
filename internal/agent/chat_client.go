@@ -15,6 +15,7 @@ import (
 // chatState is what the chat window shows: the conversation plus whether the PC is connected.
 type chatState struct {
 	Messages []chatLine `json:"messages"`
+	Typing   bool       `json:"typing"` // support is writing
 	Online   bool       `json:"online"`
 	Enabled  bool       `json:"enabled"`
 	Org      string     `json:"org"`
@@ -61,6 +62,19 @@ func chatFetch(s TrayStatus, peek bool) (chatState, error) {
 		return st, errors.New("the Helm agent refused the request")
 	}
 	return st, json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&st)
+}
+
+// chatTellTyping lets support see that somebody here is writing.
+func chatTellTyping(s TrayStatus) {
+	b, err := chatBase(s)
+	if err != nil {
+		return
+	}
+	req, _ := http.NewRequest("POST", b+"/typing", nil)
+	req.Header.Set("X-Helm-Chat", "1")
+	if resp, err := chatHTTP.Do(req); err == nil {
+		resp.Body.Close()
+	}
 }
 
 // chatPost sends one message from the person at this PC.

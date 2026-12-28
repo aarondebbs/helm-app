@@ -29,6 +29,7 @@ type ChatMsg struct {
 }
 
 var (
+	chatTyping sync.Map // device id -> time.Time the person at the PC was last seen writing
 	chatRate   sync.Map // device id -> []time.Time of recent messages from the PC
 	chatRateMu sync.Mutex
 )
@@ -52,6 +53,9 @@ func (s *Server) chatAdd(devID, from, text string) ChatMsg {
 }
 
 func (s *Server) chatAddFile(devID, from, text string, file *ChatFile) ChatMsg {
+	if from == "user" {
+		chatTyping.Delete(devID)
+	}
 	m := ChatMsg{ID: randHex(8), At: time.Now().UTC(), From: from, Text: text, File: file}
 	s.db.update(func(d *dbData) {
 		if d.Chat == nil {
@@ -238,7 +242,25 @@ func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request, sess *ses
 	if news && a != nil { // the window on the PC shows "Seen"
 		_ = a.send(proto.Frame{T: proto.TChat, ID: proto.ChatSeen})
 	}
-	writeJSON(w, 200, map[string]any{"messages": msgs, "online": a != nil, "files": chatTakesFiles(dev), "maxFile": int64(chatMaxFile)})
+	writeJSON(w, 200, map[string]any{"messages": msgs, "online": a != nil, "typing": a != nil && chatIsTyping(id), "files": chatTakesFiles(dev), "maxFile": int64(chatMaxFile)})
+}
+
+func chatIsTyping(id string) bool {
+	t, ok := chatTyping.Load(id)
+	return ok && time.Since(t.(time.Time)) < proto.ChatTypingFor
+}
+
+// handleChatTyping tells the PC that support is writing. It carries nothing of the text, and nothing is stored.
+func (s *Server) handleChatTyping(w http.ResponseWriter, r *http.Request, sess *session) {
+	id := r.PathValue("id")
+	if dev, ok := s.st.device(id); !ok || !dev.Approved {
+		writeErr(w, 404, "no such device")
+		return
+	}
+	if a := s.hub.online(id); a != nil {
+		_ = a.send(proto.Frame{T: proto.TTyping})
+	}
+	writeJSON(w, 200, map[string]any{})
 }
 
 func (s *Server) handleChatSend(w http.ResponseWriter, r *http.Request, sess *session) {

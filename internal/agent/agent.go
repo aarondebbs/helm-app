@@ -69,7 +69,9 @@ type Agent struct {
 
 	chatMu      sync.Mutex
 	chat        []chatLine
-	chatRead    bool // the stored conversation has been loaded
+	chatTyping  time.Time // when support was last writing (guarded by chatMu)
+	chatTold    time.Time // when the portal was last told that the person here is writing (guarded by chatMu)
+	chatRead    bool      // the stored conversation has been loaded
 	chatGetMu   sync.Mutex
 	chatLast    time.Time // last message sent from this PC, for rate limiting
 	supportMu   sync.Mutex
@@ -357,6 +359,10 @@ func (a *Agent) session(ctx context.Context) error {
 				file = nil
 			}
 			a.chatIncoming(f.ID, f.Msg, file)
+		case proto.TTyping:
+			a.chatMu.Lock()
+			a.chatTyping = time.Now()
+			a.chatMu.Unlock()
 		case proto.TApproved:
 			a.log.Printf("approved by administrator")
 			a.setState("connected")

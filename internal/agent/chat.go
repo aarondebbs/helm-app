@@ -86,6 +86,9 @@ func (a *Agent) chatIncoming(id, text string, file *proto.ChatFile) {
 	if text == "" && file == nil || a.chatHas(id) { // the server repeats a message when it is not sure that it arrived
 		return
 	}
+	a.chatMu.Lock()
+	a.chatTyping = time.Time{}
+	a.chatMu.Unlock()
 	a.chatAppend(chatLine{ID: id, From: "admin", Text: text, At: time.Now().UTC(), File: file})
 	a.stMu.Lock()
 	a.tray.ChatSeq++
@@ -195,6 +198,7 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 		a.chatLoad()
 		a.chatTrim()
 		msgs := append([]chatLine{}, a.chat...)
+		typing := time.Since(a.chatTyping) < proto.ChatTypingFor
 		a.chatMu.Unlock()
 		a.stMu.Lock()
 		unread, online := a.tray.ChatUnread, a.tray.State == "connected"
@@ -212,8 +216,23 @@ func (a *Agent) chatRoutes(mux *http.ServeMux, host string) {
 			a.sendFrame(proto.Frame{T: proto.TChat, ID: proto.ChatSeen}) // lets the console show "seen"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"messages": msgs, "online": online, "enabled": sup, "org": title, "accent": accent, "logo": hasLogo, "maxFile": maxFile})
+		_ = json.NewEncoder(w).Encode(map[string]any{"messages": msgs, "typing": typing && online, "online": online, "enabled": sup, "org": title, "accent": accent, "logo": hasLogo, "maxFile": maxFile})
 	}, false))
+	mux.HandleFunc("POST /chat/{tok}/typing", guard(func(w http.ResponseWriter, r *http.Request) {
+		a.stMu.Lock()
+		ok := a.tray.State == "connected" && a.tray.AllowSupport
+		a.stMu.Unlock()
+		a.chatMu.Lock()
+		ok = ok && time.Since(a.chatTold) > 2*time.Second
+		if ok {
+			a.chatTold = time.Now()
+		}
+		a.chatMu.Unlock()
+		if ok {
+			a.sendFrame(proto.Frame{T: proto.TTyping})
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}, true))
 	mux.HandleFunc("GET /chat/{tok}/file/{id}", guard(a.chatFileGet, false))
 	mux.HandleFunc("POST /chat/{tok}/file", guard(a.chatFileSend, true))
 	mux.HandleFunc("POST /chat/{tok}/send", guard(func(w http.ResponseWriter, r *http.Request) {

@@ -194,6 +194,7 @@ versions, and PCs whose agent is older than 2.1.0, get the simpler line-by-line 
 
 Open **Inbox** (or a PC's **Chat** tab) and write to a PC. A chat window opens at the PC, and the person replies from there;
 the reply comes back to your Inbox, and you get a Telegram or e-mail alert if you have those on (rule *New chat message*).
+While one side writes, the other side sees that they are typing; the text itself is only passed on when it is sent. This needs agent 2.1.7.
 Your messages show *delivered* and then *seen* once the person has the chat in front of them, and the person sees when you
 have read theirs. Chat follows the *Request support* setting of the install profile.
 

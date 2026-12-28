@@ -230,6 +230,7 @@ type chatWin struct {
 	thumbs  map[string]*image.RGBA // nil while a picture is on its way
 	logo    *image.RGBA
 	logoFor bool
+	told    time.Time // when support was last told that somebody is writing here
 	sentOK  bool
 }
 
@@ -599,7 +600,7 @@ func chatApply() {
 	if !c.have || st.Org != c.shown.Org {
 		pSetWindowText.Call(c.wnd, uintptr(unsafe.Pointer(wstr(chatTitle(st.Org)))))
 	}
-	sig := fmt.Sprint(st.Online, st.Enabled, st.Org, st.Accent, st.MaxFile, time.Now().YearDay())
+	sig := fmt.Sprint(st.Online, st.Enabled, st.Typing, st.Org, st.Accent, st.MaxFile, time.Now().YearDay())
 	admin := 0
 	for _, m := range st.Messages {
 		sig += m.ID
@@ -1194,6 +1195,8 @@ func (c *chatWin) draw(g *chatPainter, w, h int) {
 		state = "Chat is turned off for this PC"
 	case c.have && !c.shown.Online:
 		dot, state = t.bad, "Not connected right now"
+	case c.have && c.shown.Typing:
+		dot, state = t.ok, "Support is typing…"
 	case c.have:
 		dot, state = t.ok, "Connected"
 	}
@@ -1409,6 +1412,10 @@ func chatWndProc(hwnd, m, wp, lp uintptr) uintptr {
 			pSetTimer.Call(hwnd, timerShot, 350, 0)
 		case idInput:
 			if wp>>16 == enChange {
+				if l, _, _ := pSendMessage.Call(c.input, 0x000E, 0, 0); l > 0 && time.Since(c.told) > 3*time.Second { // WM_GETTEXTLENGTH
+					c.told = time.Now()
+					go chatTellTyping(cw.status())
+				}
 				n, _, _ := pSendMessage.Call(c.input, emGetLineCount, 0, 0)
 				if l := max(1, min(5, int(n))); l != c.lines {
 					c.lines = l

@@ -4,6 +4,7 @@ package proto
 import (
 	"encoding/json"
 	"strings"
+	"time"
 )
 
 // Frame types sent on the agent control WebSocket.
@@ -19,6 +20,7 @@ const (
 	TConfig   = "config"   // server -> agent: deploy profile (Data is a Config)
 	TSupport  = "support"  // agent -> server: the person at the PC asked for help (Msg)
 	TChat     = "chat"     // both ways: a chat message (Msg); server -> agent carries the message ID in ID
+	TTyping   = "typing"   // both ways: somebody is writing a chat message; repeated every few seconds while they do
 	TOpenFail = "openfail" // agent -> server: refused a TOpen (SID, Err)
 	TOpenWait = "openwait" // agent -> server: the person at the PC is being asked (SID); Msg "now" when a TOpenNow may skip that
 	TOpenNow  = "opennow"  // server -> agent: do not wait for the answer (SID)
@@ -208,6 +210,9 @@ type ChatFile struct {
 	W     int    `json:"w,omitempty"`
 	H     int    `json:"h,omitempty"`
 }
+
+// ChatTypingFor is how long a TTyping counts. It comes about every 3 seconds.
+const ChatTypingFor = 7 * time.Second
 
 // ChatSeen is the ID of the TChat frame that says the other side has read the conversation.
 const ChatSeen = "seen"
