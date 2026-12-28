@@ -14,6 +14,14 @@ NAV = [('features.html', 'Features'), ('download.html', 'Download'), ('docs.html
 # A fingerprint of the style and scripts in their address makes a browser fetch them together with the new pages.
 V = '?v=' + hashlib.sha256(b''.join(open(os.path.join(SITE, f), 'rb').read() for f in sorted(os.listdir(SITE)) if f.endswith(('.css', '.js')))).hexdigest()[:10]
 
+# The welcome on the home page (site/welcome.js). It plays once for each session and only where motion is welcome.
+MOTION_IF = ';if("IntersectionObserver" in window&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("motion")'
+WELCOME_IF = ';try{if(!sessionStorage.getItem("helm-welcome")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("welcome")}catch(e){}'
+def wsay(text): return '<p class="wsay">' + ' '.join(f'<span><i>{w}</i></span>' for w in text.split()) + '</p>'
+WELCOME = f'''
+<div id="welcome"><div class="wveil"></div><div aria-hidden="true"><svg></svg>{wsay('One PC is easy.')}{wsay('Eight are not.')}</div><button type="button">Skip</button></div>
+<script src="welcome.js{V}" onerror="document.documentElement.classList.remove('welcome')"></script>'''
+
 def page(fname, title, desc, body, og='img/og.png', extra=''):
     nav = ''.join(f'<a href="{h}"' + (' aria-current="page"' if h == fname or (fname == 'archive.html' and h == 'whats-new.html') else '') + f'>{t}</a>' for h, t in NAV)
     url = BASE if fname == 'index.html' else BASE + fname
@@ -35,10 +43,10 @@ def page(fname, title, desc, body, og='img/og.png', extra=''):
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css{V}">
-<script>document.documentElement.classList.add("js")</script>
+<script>document.documentElement.classList.add("js"){MOTION_IF + WELCOME_IF if fname == 'index.html' else ''}</script>
 <script src="festive.js{V}"></script>
 </head>
-<body class="p-{fname[:-5]}">
+<body class="p-{fname[:-5]}">{WELCOME if fname == 'index.html' else ''}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap bar">
@@ -83,13 +91,9 @@ def feature(title, paras, aside, media, flip=False):
 '''
 
 def pagehead(title, lead):
-    return f'<section class="pagehead"><div class="wrap"><h1>{title}</h1><p class="lead">{lead}</p></div></section>\n'
+    return f'<section class="pagehead"><div class="wrap"><h1><span class="ln"><span>{title}</span></span></h1><p class="lead">{lead}</p></div></section>\n'
 
 # ---------------------------------------------------------------- home
-def tile(cls, title, text, art, eyebrow=''):
-    e = f'<p class="eyebrow">{eyebrow}</p>' if eyebrow else ''
-    return f'<article class="tile {cls} rv"><div class="tiletext">{e}<h3>{title}</h3><p>{text}</p></div><div class="art" aria-hidden="true">{art}</div></article>\n'
-
 def pic(name, alt, w=2880, h=1800, lazy=True, cls=''):
     l = ' loading="lazy" decoding="async"' if lazy else ' fetchpriority="high"'
     return f'<img{l}{f" class={chr(34)}{cls}{chr(34)}" if cls else ""} src="img/{name}.webp" width="{w}" height="{h}" alt="{html.escape(alt)}">'
@@ -97,58 +101,111 @@ def pic(name, alt, w=2880, h=1800, lazy=True, cls=''):
 PHONES = [('phone-pcs', 'Helm Cloud on a phone: the list of PCs with their load and security score.'), ('phone-home', 'Helm Cloud on a phone: one thing needs you, seven of eight PCs online.'), ('phone-pc', 'Helm Cloud on a phone: one PC with its processor, memory and drive.')]
 def phones(): return '<div class="phones">' + ''.join(f'<div class="phone rv">{pic(n, a, 1170, 2532)}</div>' for n, a in PHONES) + '</div>'
 
-ART_DIRECT = '''<svg viewBox="0 0 560 220" class="a-direct"><defs><linearGradient id="gd" x1="0" x2="1"><stop offset="0" stop-color="#f0c262"/><stop offset="1" stop-color="#e3b04b"/></linearGradient></defs>
-<path d="M110 118 C180 20 380 20 450 118" class="viasrv"/><g class="srv"><rect x="252" y="18" width="56" height="38" rx="9"/><circle cx="266" cy="37" r="3"/><path d="M278 37h18"/></g><path d="M128 150H432" class="way"/><path d="M128 150H432" class="pulse"/>
-<g class="mac"><rect x="38" y="106" width="100" height="66" rx="8"/><path d="M24 182h128"/></g><g class="mac"><rect x="422" y="100" width="104" height="68" rx="8"/><path d="M474 168v14M450 184h48"/></g></svg>'''
-ART_KEY = '''<svg viewBox="0 0 200 200" class="a-key"><g fill="none" stroke-linecap="round"><path d="M62 92a38 38 0 0 1 76 0v18"/><path d="M76 134c2-10 2-24 2-40a22 22 0 0 1 44 0c0 22-1 40-8 58"/><path d="M100 94c0 30-3 46-12 62"/><path d="M62 112c0 8-1 14-3 20"/><path d="M137 128c-1 8-3 16-5 23"/><path d="M48 96a52 52 0 0 1 90-36"/></g></svg>'''
-ART_LOCK = '''<div class="a-copies"><span>helm-20261225</span><span>helm-20261226</span><span class="on">helm-20261227</span></div><svg viewBox="0 0 120 120" class="a-lock"><path d="M38 56V42a22 22 0 0 1 44 0v14" fill="none" stroke-width="9" stroke-linecap="round"/><rect x="26" y="54" width="68" height="50" rx="14"/><circle cx="60" cy="76" r="6"/><path d="M60 80v9" stroke-width="5" stroke-linecap="round"/></svg>'''
-ART_TERM = '''<div class="a-term"><div class="tbar"><i></i><i></i><i></i><b>STUDIO-IMAC</b></div><pre><em>root@studio-imac</em> ~ % softwareupdate --list
-Software Update found the following:
-* macOS Sequoia 15.3
-<em>root@studio-imac</em> ~ % uptime
-19:24  up 12 days, load 1.42 1.38 1.30
-<em>root@studio-imac</em> ~ % <u></u></pre></div>'''
-ART_MOON = '''<svg viewBox="0 0 240 150" class="a-moon"><path d="M138 28a48 48 0 1 0 44 66 40 40 0 0 1-44-66Z"/><circle cx="60" cy="40" r="2.5"/><circle cx="206" cy="52" r="2"/><circle cx="42" cy="96" r="1.8"/><circle cx="196" cy="24" r="1.6"/></svg><div class="pills"><span>22:00</span><i></i><span>07:00</span></div>'''
-ART_FIX = '''<ol class="a-fix"><li><i class="w"></i><span>Drive C: is almost full</span></li><li><i class="r"></i><span>Clean-up script ran</span></li><li><i class="g"></i><span>18 GB freed. Alert closed.</span></li></ol>'''
-ART_WATCH = '''<ul class="a-watch"><li><b>Office router</b><span>Answers</span></li><li><b>Reception printer</b><span>Answers</span></li><li class="bad"><b>Door camera</b><span>No answer</span></li></ul>'''
-ART_WHY = '''<div class="a-why"><span class="q">Why is it offline?</span><span class="a">It had internet, but could not look up the server\'s name (DNS).</span></div>'''
-ART_ALARM = '''<svg viewBox="0 0 320 130" class="a-alarm"><path d="M0 74H70l12-34 18 62 16-46 10 18h34"/><path d="M160 74H300" class="flat"/><circle cx="300" cy="74" r="7"/></svg>'''
+# The scenes of the home page: the film, told by scrolling (site/scenes.js explains data-scene, data-on and data-off).
+def rise(text):
+    """Words that rise from behind an edge, one after the other. *word is in brass, | starts a new line, _ joins words."""
+    n, bits = 0, []
+    for w in text.split():
+        if w == '|': bits.append('<br>'); continue
+        bits.append(f'<span class="rw" style="--n:{n}"><i{" class=" + chr(34) + "glow" + chr(34) if w[0] == "*" else ""}>{w.lstrip("*").replace("_", " ")}</i></span>'); n += 1
+    return ' '.join(bits)
+def part(name, w, h, alt='', cls='', attrs=''):
+    return f'<img loading="lazy" decoding="async" class="{cls}" src="img/scene/{name}.webp" width="{w}" height="{h}" alt="{html.escape(alt)}"{attrs}>'
+DEV = {'desktop': '<rect x="-18" y="-16" width="36" height="24" rx="2.5"/><path d="M-5 14H5M0 8v6"/><circle cy="-4" r="2.2" class="f"/>', 'laptop': '<rect x="-15" y="-14" width="30" height="20" rx="2.5"/><path d="M-19 11h38l-3 3.5h-32z"/><circle cy="-4" r="2.2" class="f"/>', 'server': '<rect x="-16" y="-16" width="32" height="13" rx="2.5"/><rect x="-16" y="3" width="32" height="13" rx="2.5"/><circle cx="-10" cy="-9.5" r="1.4" class="f"/><circle cx="-10" cy="9.5" r="1.4" class="f"/><path d="M-2-9.5h13M-2 9.5h13" opacity=".6"/>'}
+ROWS = 'w w m w w l m w'.split()  # the system of each PC in the pictures row0 to row7
+def scene_fleet():
+    rows = ''.join(part(f'row{i}', 1740, 102, '', f'row {o}', f' style="--i:{i}"') for i, o in enumerate(ROWS))
+    says = ''.join(f'<p class="huge" data-on="{n}" data-off="{n + 1}">{rise(w)}</p>' for n, w in [(2, 'Windows.'), (3, 'Mac.'), (4, 'Linux.'), (5, '*Together.')])
+    return f"""<section class="scene navy fleet" id="fleet" data-scene="-.4,.6,1.05,1.5,1.95" style="--len:3.6"><div class="pin split">
+  <div class="lines"><h2 class="huge" data-on="1" data-off="2">{rise('See | them | all.')}</h2>{says}</div>
+  <div class="vis"><div class="win">{part('fleet', 2160, 1350, 'The PCs page: eight Windows, Mac and Linux machines with their load, group and security score.', 'base')}{rows}</div></div>
+</div></section>
+"""
+def scene_risk():
+    finds = ''.join(f'<div style="--i:{i}">{part(f"find{i}", 1840, 170, "A finding: 7-Zip has a known vulnerability that is used in real attacks." if i == 0 else "")}</div>' for i in (3, 2, 1, 0))
+    dlg = ''.join(part(f'dlg{i}', 1500, 1176, 'The recommended fixes for a PC, ticked one after the other.' if i == 3 else '', '', f' data-on="{3 + i}"' + (f' data-off="{4 + i}"' if i < 3 else '')) for i in range(4))
+    return f"""<section class="scene black risk" id="risk" data-scene="-.4,.2,.8,1.1,1.3,1.5,2" style="--len:3.7"><div class="pin">
+  <div class="shot1 take" data-on="1" data-off="3"><h2 class="huge">{rise('See the risk | before it *bites.')}</h2><div class="stack">{finds}</div></div>
+  <div class="shot2 take split" data-on="3" data-off="7"><p class="huge">{rise('Then | *fix_it.')}</p><div class="vis"><div class="win dlg">{dlg}</div></div></div>
+  <div class="shot3 take split" data-on="7"><div class="score"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86"/><circle cx="100" cy="100" r="86" class="arc"/></svg><p><b data-count="96" data-from="58" data-at="7">96</b><span>Security score</span></p></div><div class="vis"><div class="win run">{part('run', 1500, 362, 'All three fixes are done and checked.')}</div><p class="sub">Helm Cloud applies the fixes you tick, then scans again to make sure they worked.</p></div></div>
+</div></section>
+"""
+def scene_screen():
+    book = [('09:00', 'Room 1', 'Check-up'), ('09:30', 'Room 2', 'Cleaning'), ('10:00', 'Room 1', 'Filling'), ('11:15', 'Room 2', 'Check-up'), ('12:00', 'Room 1', 'Cleaning'), ('14:00', 'Room 2', 'Filling')]
+    rows = ''.join('<li>' + ''.join(f'<span>{c}</span>' for c in r) + '</li>' for r in book)
+    return f"""<section class="scene navy screen" id="screen" data-scene="-.4,.45" style="--len:2.6"><div class="pin">
+  <div class="lines"><h2 class="huge" data-on="1" data-off="2">{rise('Any screen.')}</h2><p class="huge" data-on="2">{rise('As if you | were *there.')}</p></div>
+  <div class="vis"><div class="win rs">{part('bar', 1920, 66, '', 'rbar')}{part('connect', 1120, 680, 'The page that connects to a remote PC.', 'ask')}<div class="desk" aria-hidden="true"><svg viewBox="0 0 1280 736" preserveAspectRatio="none"><path d="M0 520C220 420 380 560 600 480S1000 380 1280 500V736H0Z" fill="#17364a"/><path d="M0 610C260 520 480 660 760 570S1120 540 1280 600V736H0Z" fill="#0d2435"/></svg><div class="app"><b>Bookings: Today</b><ul>{rows}<li class="new"><span>16:00</span><span>Room 2</span><span>New booking</span></li></ul></div></div></div></div>
+  <p class="sub">Windows and Mac. Straight from computer to computer when they can reach each other.</p>
+</div></section>
+"""
+CARDS = [
+    ('brass', 'Talk | to them.', 'A chat with the person at the PC, with pictures and files. End-to-end encrypted.', '<img class="c-chat" loading="lazy" src="img/docs-chat.webp" width="840" height="1300" alt="The chat window on a managed PC.">'),
+    ('ink', 'Type | anything.', 'A real terminal on Windows, Mac and Linux.', '<div class="c-term" aria-hidden="true"><b>SRV-FILE02</b><pre><em>~ $</em> uptime\n up 12 days, load 0.42\n<em>~ $</em> sudo apt upgrade -y\nCalculating upgrade... Done\n7 upgraded, 0 newly installed.\n<em>~ $</em> <u></u></pre></div>'),
+    ('paper', 'Lock | every disk.', 'BitLocker and FileVault, turned on from the console. The recovery keys stay on your server.', '<svg class="c-lock" viewBox="0 0 120 140" aria-hidden="true"><path class="sh" d="M36 66V44a24 24 0 0 1 48 0v22"/><rect x="20" y="62" width="80" height="62" rx="15"/><circle cx="60" cy="88" r="7"/><path class="key" d="M60 88v14"/></svg>'),
+    ('navy', 'Stop | the stick.', 'Block USB drives or make them read only. Approve a single one when you need to.', '<div class="c-usb" aria-hidden="true"><svg viewBox="0 0 160 90"><rect x="4" y="22" width="104" height="46" rx="11" fill="#e3b04b"/><circle cx="22" cy="45" r="5" fill="#1a1204"/><rect x="108" y="29" width="36" height="32" rx="3" fill="#d9e2ea"/><rect x="118" y="36" width="7" height="6" fill="#0b1b2b"/><rect x="118" y="48" width="7" height="6" fill="#0b1b2b"/></svg><span>Blocked</span></div>'),
+    ('ink', 'Sleep | well.', 'Quiet hours let through only what is critical. The rest waits until morning.', '<svg class="c-moon" viewBox="0 0 120 120" aria-hidden="true"><path d="M70 12a48 48 0 1 0 40 72A42 42 0 0 1 70 12Z"/><circle cx="96" cy="22" r="1.4"/><circle cx="108" cy="50" r="1"/><circle cx="86" cy="48" r="1.1"/><circle cx="14" cy="18" r="1.2"/></svg>'),
+    ('brass', 'Undo | bad_updates.', 'A PC on which an update does not work goes back by itself.', '<svg class="c-undo" viewBox="0 0 100 100" aria-hidden="true"><path d="M22 34A36 36 0 1 1 14 54"/><path d="M20 12v24h24"/></svg>'),
+]
+def scene_cards():
+    return '<section class="cards" id="more">' + ''.join(f'<article class="card {c}"><div class="split"><div class="ctext"><h2 class="huge">{rise(t)}</h2><p class="sub">{d}</p></div><div class="vis">{v}</div></div></article>' for c, t, d, v in CARDS) + '</section>\n'
+def scene_server():
+    xs, kinds = [190, 490, 790, 1130, 1430, 1730], ['desktop', 'laptop', 'server', 'desktop', 'laptop', 'desktop']
+    line = lambda x: f'd="M{x} 200C{x} 350 960 290 960 460" pathLength="1"'
+    ways = ''.join(f'<path class="way" {line(x)} style="--i:{abs(i - 2.5)}"/><path class="pulse" {line(x)} style="--i:{i}"/>' for i, x in enumerate(xs))
+    devs = ''.join(f'<g transform="translate({x} 120)"><g class="dev" style="--i:{abs(i - 2.5)}"><g transform="scale(3.4)">{DEV[k]}</g></g></g>' for i, (x, k) in enumerate(zip(xs, kinds)))
+    pins = ''.join(f'<path d="M{20 + i * 5} 9h2.6v2.6h-2.6zm0 4.6h2.6v2.6h-2.6z"/>' for i in range(20))
+    ports = ''.join(f'<rect x="136" y="{y}" width="33" height="22" rx="2"/>' for y in (16, 43, 70)) + '<rect x="22" y="92" width="16" height="13" rx="2"/><rect x="50" y="94" width="12" height="11" rx="2"/><rect x="70" y="94" width="12" height="11" rx="2"/>'
+    mark = ''.join(f'<g transform="rotate({a})"><path d="M10 0H22" stroke="#e3b04b" stroke-width="2" opacity=".55"/><rect x="24.5" y="-4" width="8" height="8" rx="2.2" fill="#e3b04b"/></g>' for a in range(0, 360, 45))
+    pi = f'<g transform="translate(750 430) scale(2.5)"><g class="pi"><rect x="3" y="3" width="162" height="102" rx="9" fill="#0e2a3f" stroke="#e3b04b" stroke-width="2.4"/><g fill="#e3b04b">{pins}</g><rect x="50" y="36" width="34" height="34" rx="3" fill="#07121e" stroke="#7f98b1" stroke-width="1.4"/><rect x="98" y="42" width="20" height="24" rx="2" fill="#07121e" stroke="#7f98b1" stroke-width="1.2"/><g fill="#c9d5e0">{ports}</g><g transform="translate(67 53) scale(.4)"><g class="turn"><circle r="6.5" fill="#e3b04b"/>{mark}</g></g></g></g>'
+    return f"""<section class="scene black server" id="server" data-scene="-.4,.05,.7" style="--len:2.6"><div class="pin">
+  <div class="lines"><h2 class="huge" data-on="1" data-off="3">{rise('Your server.')}</h2><p class="huge" data-on="3">{rise('Your *data.')}</p></div>
+  <svg class="net" viewBox="0 0 1920 710" role="img" aria-label="Six PCs, each connected to one small server.">{ways}{devs}{pi}</svg>
+  <div class="lines subs"><p class="sub" data-on="1" data-off="3">Even a Raspberry Pi is enough.</p><p class="sub" data-on="3">No ports to open on a client&rsquo;s network.</p></div>
+</div></section>
+"""
+def scene_pocket():
+    ph = ''.join(f'<div class="ph p{i}">{pic(n, a, 1170, 2532)}</div>' for i, (n, a) in enumerate(PHONES))
+    note = lambda n, t, d: f'<div class="note" data-on="{n}"><i>{LOGO}</i><b>{t}</b><span>{d}</span><small>now</small></div>'
+    return f"""<section class="scene navy pocket" id="phone" data-scene="-.4,.1,.5,.95" style="--len:2.6"><div class="pin">
+  <h2 class="huge" data-on="1">{rise('In your *pocket.')}</h2>
+  <div class="phs">{ph}{note(3, 'Drive C: is almost full', 'WAREHOUSE-PC')}{note(4, 'Clean-up script ran', '18 GB freed. Alert closed.')}</div>
+</div></section>
+"""
+def scene_words():
+    return f"""<section class="scene words" data-scene="-.5,.4,.95" style="--len:2.4"><div class="pin"><h2><span data-on="1" data-off="2">Free.</span> <span data-on="2" data-off="3">Open source.</span> <span data-on="3"><em class="glow">Yours.</em></span></h2></div></section>
+"""
+
+# The film waits at the side of the home page and opens large (site/film.js). Without JavaScript the links play the file itself.
+FILM = '''<a class="filmtab" href="film/helm-cloud.mp4" data-film aria-label="Watch the film, 47 seconds"><span class="ft-pic"><img src="img/film.webp" width="1920" height="1080" alt=""><i></i></span><span class="ft-text"><b>Watch the film</b><small>47 seconds</small></span></a>
+<dialog class="film" id="film-player" aria-label="The Helm Cloud film"><button type="button" aria-label="Close the film"></button><video controls preload="none" playsinline width="1920" height="1080" poster="img/film.webp" aria-label="Eight PCs and their troubles come together on one calm screen. With music, without speech."><source src="film/helm-cloud-720.mp4" type="video/mp4" media="(max-width: 760px)"><source src="film/helm-cloud.mp4" type="video/mp4"></video></dialog>
+'''
 
 home = f'''<section class="hero">
   <div class="wrap herocenter">
     <p class="heromark">{LOGO}</p>
     <h1><span class="ln"><span>Every PC.</span></span> <span class="ln"><span class="glow">One calm screen.</span></span></h1>
     <p class="lead rise">Look after every Windows PC, Mac and Linux machine from your own server. In a browser, or on your phone.</p>
-    <div class="cta rise"><a class="btn primary big" href="download.html">Download</a><a class="go" href="features.html">See what it does</a></div>
+    <div class="cta rise"><a class="btn primary big" href="download.html">Download</a><a class="go" href="film/helm-cloud.mp4" data-film>Watch the film</a></div>
   </div>
   <div class="stage"><figure class="display" data-scale>{pic('home', 'The Helm Cloud home screen: one thing needs you, seven of eight PCs online, an average security score of 92, and a line showing how many PCs were reachable.', lazy=False)}</figure></div>
 </section>
 
-<section class="say"><div class="wrap"><p class="statement" data-words>Helm Cloud is a small agent and a console you host yourself. It shows you what needs attention, fixes what it can, and stays quiet the rest of the time. Free. Open source. Yours.</p></div></section>
-
-<section class="grey" id="new">
+{scene_fleet()}{scene_risk()}{scene_screen()}{scene_cards()}{scene_server()}<section class="grey hosting" id="hosting">
   <div class="wrap">
-    <header class="sechead rv"><p class="eyebrow">New in 2.1</p><h2>Nine new reasons to relax.</h2></header>
-    <div class="bento">
-{tile('w8 dark', 'The shortest way to any screen.', 'When your computer and the PC can reach each other, the remote screen connects them directly. When they cannot, it takes one port of your own server. If the connection breaks, it picks up where it was.', ART_DIRECT, 'Remote screen')}{tile('w4', 'Your fingerprint is the key.', 'Sign in with a passkey: a fingerprint, a face or the PIN of your device.', ART_KEY, 'Passkeys')}{tile('w4', 'A second copy. Locked.', 'On another PC, in a synced folder or on a shared drive. Only your passphrase opens it.', ART_LOCK, 'Backup copies')}{tile('w8 dark', 'A real terminal. Everywhere.', 'Colours, arrow keys, tab completion and full-screen programs, on Windows, Mac and Linux.', ART_TERM, 'Terminal')}{tile('w4 night', 'Quiet while you sleep.', 'Only what is critical gets through. The rest waits until morning, in one message.', ART_MOON, 'Quiet hours')}{tile('w4', 'Fixes it, then tells you.', 'Let an alert run your script. You hear whether it helped.', ART_FIX, 'Repair on alert')}{tile('w4', 'Even the printer.', 'Routers, printers and cameras are checked by a PC nearby.', ART_WATCH, 'Watched devices')}{tile('w6', 'It says what went wrong.', 'A PC that was offline reports the reason when it is back.', ART_WHY, 'Why offline')}{tile('w6', 'Who watches the watcher?', 'An outside service messages you when your server has no power or no internet.', ART_ALARM, 'Outside alarm')}    </div>
+    <header class="sechead rv"><h2>Nothing in someone else&rsquo;s cloud.</h2></header>
+    <dl class="rv">
+      <div><dt>No open ports</dt><dd>Agents dial out to your server. There is nothing to open or forward on a client&rsquo;s network.</dd></div>
+      <div><dt>Runs on small hardware</dt><dd>One program and a few data files. A Raspberry Pi is enough.</dd></div>
+      <div><dt>Two-step sign-in</dt><dd>A passkey, a password with an authenticator code, or Google. Dangerous actions ask again.</dd></div>
+      <div><dt>Signed updates</dt><dd>The server and the agents check the signature first, and a backup is taken.</dd></div>
+      <div><dt>HTTPS without the chore</dt><dd>Publish the console with Tailscale Funnel. One command on the server.</dd></div>
+      <div><dt>Goes back by itself</dt><dd>A server or agent update that does not work is undone. You can also go back to any release.</dd></div>
+    </dl>
   </div>
 </section>
 
-<section class="black">
-  <div class="wrap">
-    <header class="sechead rv"><h2>The whole office.<br><span class="glow">In your pocket.</span></h2><p>Install the console from your phone&rsquo;s browser. Alerts arrive as notifications, and every page is made for a small screen.</p></header>
-    {phones()}
-  </div>
-</section>
-
-<section class="white">
-  <div class="wrap">
-    <header class="sechead rv"><h2>See the risk<br>before it bites.</h2><p>Installed software is checked against known vulnerabilities, and the ones used in real attacks come first. Helm Cloud applies the recommended fixes for you and scans again to make sure they worked.</p></header>
-    <figure class="display rv">{pic('security', 'The Security page: findings across the fleet, worst first, with an average score of 92.')}</figure>
-    <ul class="facts rv"><li><b>0</b><span>ports to open on a client&rsquo;s network</span></li><li><b>3</b><span>systems: Windows, macOS and Linux</span></li><li><b>1</b><span>program to run, on a PC or a Raspberry Pi</span></li><li><b>14</b><span>daily backups kept, ready to restore</span></li></ul>
-  </div>
-</section>
-
+{scene_pocket()}
 <section class="grey custom" id="custom">
   <div class="wrap">
     <header class="sechead rv"><h2>Make it yours.</h2><p>Pick a look and an accent. The preview changes as you go.</p></header>
@@ -173,25 +230,12 @@ home = f'''<section class="hero">
   </div>
 </section>
 
-<section class="white hosting" id="hosting">
-  <div class="wrap">
-    <header class="sechead rv"><h2>Your server.<br>Your data.</h2><p>Nothing about your PCs lives in someone else&rsquo;s cloud.</p></header>
-    <dl class="rv">
-      <div><dt>No open ports</dt><dd>Agents dial out to your server. There is nothing to open or forward on a client&rsquo;s network.</dd></div>
-      <div><dt>Runs on small hardware</dt><dd>One program and a few data files. A Raspberry Pi is enough.</dd></div>
-      <div><dt>Two-step sign-in</dt><dd>A passkey, a password with an authenticator code, or Google. Dangerous actions ask again.</dd></div>
-      <div><dt>Signed updates</dt><dd>The server and the agents check the signature first, and a backup is taken.</dd></div>
-      <div><dt>HTTPS without the chore</dt><dd>Publish the console with Tailscale Funnel. One command on the server.</dd></div>
-      <div><dt>Goes back by itself</dt><dd>A server or agent update that does not work is undone. You can also go back to any release.</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="endcta"><div class="wrap rv"><h2>Ready when you are.</h2><p>Free and open source. Your first PC takes a few minutes.</p><div class="cta"><a class="btn primary big" href="download.html">Download</a><a class="go" href="docs.html">Read the docs</a></div></div></section>
-'''
+{scene_words()}
+<section class="endcta last"><div class="wrap rv"><p class="heromark">{LOGO}</p><h2>Ready when you are.</h2><p>Free and open source. Your first PC takes a few minutes.</p><div class="cta"><a class="btn primary big" href="download.html">Download</a><a class="go" href="docs.html">Read the docs</a></div></div></section>
+{FILM}'''
 
 # ---------------------------------------------------------------- features
-features = '<section class="pagehead black"><div class="wrap"><h1>Everything it does.<br><span class="glow">Nothing you don\'t need.</span></h1><p class="lead">All the tools to look after other people\'s computers, on one page you can open anywhere.</p></div></section>\n'
+features = '<section class="pagehead black"><div class="wrap"><h1><span class="ln"><span>Everything it does.</span></span> <span class="ln"><span class="glow">Nothing you don\'t need.</span></span></h1><p class="lead">All the tools to look after other people\'s computers, on one page you can open anywhere.</p></div></section>\n'
 STORY = [
     ('Your whole fleet at a glance.', 'Every machine with its live load, group and a security score from 0 to 100. Search, filter, and act on many PCs at once. A PC that is offline is hatched, so quiet never looks like broken.', 'pcs', 'The PCs list: each machine with live CPU and memory, its group and a security score.'),
     ('Open any PC and fix it.', 'Vitals, suggested fixes in plain words, and every tool: remote screen on Windows and Mac, a real terminal, files, processes, services, event logs, and an end-to-end encrypted chat with the person at the PC that takes pictures and files.', 'pc-detail', 'One PC open in a side pane: processor, memory and drive, 30 days of reachability, and a menu of tools.'),
@@ -429,5 +473,5 @@ out = {
  'archive.html': ('Archive: Helm Cloud', 'Every Helm Cloud release and what changed in it, one version at a time.', archive),
 }
 for f, (t, d, b) in out.items():
-    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra=f'<script src="custom.js{V}" defer></script>' if f == 'index.html' else f'<script src="archive.js{V}" defer></script>' if f == 'archive.html' else ''))
+    open(os.path.join(SITE, f), 'w', encoding='utf-8').write(page(f, t, d, b, extra=f'<script src="film.js{V}" defer></script><script src="scenes.js{V}" onerror="document.documentElement.classList.remove(\'motion\')" defer></script><script src="custom.js{V}" defer></script>' if f == 'index.html' else f'<script src="archive.js{V}" defer></script>' if f == 'archive.html' else ''))
 print('wrote', ', '.join(out), '-', len(entries), 'releases')
