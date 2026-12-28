@@ -11,7 +11,7 @@ truncate -s 200M tool.img; mkdir tool; cp "$bin" tool/agent.test; mkfs.ext4 -q -
 cat > user-data <<'CFG'
 #cloud-config
 runcmd:
-  - [sh, -c, "mkdir -p /mnt/tool /media/stick; mount -L HELMTOOL /mnt/tool; mount -L HELMSTICK /media/stick; echo x > /media/stick/there.txt; lsblk -o NAME,TRAN,LABEL,MOUNTPOINTS > /dev/ttyS0; HELM_REAL_CONTROL=1 HELM_USB_MOUNT=/media/stick /mnt/tool/agent.test -test.run ControlDriveForReal -test.v > /dev/ttyS0 2>&1; echo HELM-EXIT-$? > /dev/ttyS0; poweroff -f"]
+  - [sh, -c, "mkdir -p /mnt/tool /media/stick; mount -L HELMTOOL /mnt/tool; mount -L HELMSTICK /media/stick; echo x > /media/stick/there.txt; lsblk -o NAME,TRAN,LABEL,MOUNTPOINTS > /dev/ttyS0; HELM_REAL_CONTROL=1 HELM_USB_MOUNT=/media/stick /mnt/tool/agent.test -test.run ControlDriveForReal -test.v > /root/out 2>&1; r=$?; cat /root/out > /dev/ttyS0; echo HELM-EXIT-$r > /dev/ttyS0; sync; sleep 5; poweroff -f"]
 CFG
 cloud-localds seed.img user-data
 accel=tcg; [ -e /dev/kvm ] && { sudo chmod 666 /dev/kvm; accel=kvm; }
