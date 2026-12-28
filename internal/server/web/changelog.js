@@ -1,7 +1,7 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
-  { v: '2.1.8', date: '2026-12-28', title: 'Chats only you can read', new: [
+  { v: '2.1.9', date: '2026-12-28', title: 'Chats only you can read', new: [
     'Support chats are end-to-end encrypted, with their pictures and files. They are locked in your browser and opened only on the PC, and the other way round. Your server and its backups cannot read them.',
     'One chat key opens the chats in your browsers. Make it the first time you open the Inbox and save it well: every other browser or phone asks for it once, and nobody can restore it.',
     'A safety code on both sides shows that nobody sits in between. Click End-to-end encrypted under a chat to see it.',
@@ -10,6 +10,19 @@ const CHANGELOG = [
     'Pictures in a chat open in front of the conversation, with a button to save them.',
     'Pictures sent from the console now ask for a fresh code like other files, because the server can no longer see what a file is.',
     'Update your PCs before you write to them: older agents cannot read encrypted messages.',
+  ] },
+  { v: '2.1.8', date: '2026-12-28', title: 'Remote screens that stay connected', new: [
+    'A remote screen reconnects by itself when the connection breaks, in Helm Viewer and in the browser. The picture is back within seconds, and the person at the PC is not asked again.',
+    'It also continues when the PC loses its connection, restarts, or when someone signs out or switches user there. Helm waits up to 5 minutes for the PC.',
+  ], better: [
+    'A connection that has gone dead is noticed within about 15 seconds. Before, the picture could stand still for minutes.',
+    'A large picture on a slow connection no longer counts as a broken connection.',
+    'Agents wait with their automatic update until the remote screen is closed, and so does the scheduled update of your server.',
+    'When a session does end, Helm says who or what ended it, for example the person at the PC.',
+  ], fixed: [
+    'An administrator who clicked something under the red banner on a Windows PC ended their own session. The banner now moves aside; only a click by the person at the PC ends it.',
+    'After a lost connection, the PC could refuse a new remote screen for some minutes because the old one still counted as open.',
+    'On a Mac, one slow picture, for example while the display wakes up, ended the session.',
   ] },
   { v: '2.1.7', date: '2026-12-28', title: 'See who is typing', new: [
     'The chat shows when the other person is typing: you see it in the Inbox, and the person at the PC sees it in their chat window. Only the fact that someone is typing is passed on, never the text before it is sent.',

@@ -27,6 +27,9 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Lock the PC / sign out: reconnect → you see the sign-in screen and can type the password of a local admin.
 - [ ] *Ctrl+Alt+Del* button on a locked PC with `SoftwareSASGeneration` not set: the sign-in opens and the value is not set afterwards. With the value 0: a message says that a policy forbids it.
 - [ ] Nobody touches the PC for 5 minutes: the session starts without a question. *Connect now* starts one while the question is on the screen, and the banner shows. *always_prompt*: no Connect now.
+- [ ] Remote screen: switch your Wi-Fi off for 20 seconds. It shows Reconnecting and goes on, and nobody at the PC is asked again.
+- [ ] Remote screen: sign out on the PC, sign in again, then restart it. The session goes on each time.
+- [ ] Remote screen: click the red banner from afar (it moves aside), then at the PC (the session ends and says why).
 - [ ] Remote screen opens Helm Viewer; without Helm Viewer the page offers the installer and the browser.
 - [ ] Leave a locked PC connected for 3 minutes: the picture and the clock go on.
 - [ ] Try a high-DPI display and a two-monitor PC (only the primary is streamed).

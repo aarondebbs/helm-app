@@ -474,7 +474,7 @@ function tabTerminalLine(body, dev, id, shell) {
     else if (e.key === 'ArrowDown' && hist.length) { hi = Math.min(hist.length, hi + 1); input.value = hist[hi] || ''; e.preventDefault(); }
   });
   body.append(h('div', { class: 'panel stack' },
-    h('div', { class: 'row' }, shellSel, connect, actionButton('Disconnect', async () => stop(), 'small'), status),
+    h('div', { class: 'row' }, shellSel, connect, actionButton('Disconnect', async () => { const was = !!ws || broken; stop(); if (was) { status.className = 'notice'; status.textContent = 'Disconnected'; } }, 'small'), status),
     out, h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, input),
     h('p', { class: 'muted' }, 'Commands run as ' + (isLinux(dev) ? 'root' : 'SYSTEM') + ', without a prompt to the person at the PC. Interactive programs (editors, prompts that wait for input) are not supported.')));
   if (shell) setTimeout(() => connect.click(), 1200); // the first attempt must have ended on the PC
@@ -534,7 +534,7 @@ function tabTerminalPty(body, dev, id) {
     sock.onerror = () => { status.textContent = 'Connection failed (is another terminal open for this PC?)'; };
   };
   const card = h('div', { class: 'panel stack' },
-    h('div', { class: 'row' }, unix ? null : shellSel, actionButton('Reconnect', connect), actionButton('Disconnect', async () => stop(), 'small'), status), host,
+    h('div', { class: 'row' }, unix ? null : shellSel, actionButton('Reconnect', connect), actionButton('Disconnect', async () => { const was = !!ws || broken; stop(); if (was) { status.className = 'notice'; status.textContent = 'Disconnected'; } }, 'small'), status), host,
     h('p', { class: 'muted', style: { margin: 0 } }, 'A real terminal on this PC, running as ' + who + ' with no prompt to the person at the PC. Copy and paste work with Ctrl+Shift+C and Ctrl+Shift+V.'));
   body.append(card);
   connect();
@@ -601,7 +601,8 @@ function tabFiles(body, dev, id) {
 function tabScreen(body, dev, id) {
   if (!needOnline(dev, body)) return;
   const canvas = h('canvas', { tabIndex: 0, width: 640, height: 360 });
-  const box = h('div', { class: 'screenbox' }, canvas);
+  const pauseText = h('div'), pause = h('div', { class: 'screenpause hidden', role: 'status' }, h('span', { class: 'spinner' }), pauseText);
+  const box = h('div', { class: 'screenbox' }, canvas, pause);
   const status = h('div', { class: 'notice' }, 'Not connected. If someone is using the PC they are asked to allow the session first. At the sign-in screen, or when nobody has touched the PC for 5 minutes, it connects directly.');
   const ctx = canvas.getContext('2d', { alpha: false });
   let ws = null, chain = Promise.resolve(), viewOnly = false, live = false, lastMove = 0, lastRepair = -5000;
@@ -612,7 +613,10 @@ function tabScreen(body, dev, id) {
   every(1000, tickStats);
   let route = null, isDirect = false;
   const send = o => { if (ws && ws.readyState === 1 && live) { if (o.t === 'md' || o.t === 'kd' || o.t === 'wh') st.acted = performance.now(); const s = JSON.stringify(o); if (!route || !route.send(s)) ws.send(s); } };
-  const stop = () => { if (route) { route.close(); route = null; } if (ws) { ws.close(); ws = null; } live = false; };
+  // For going on after a break: the name the server gave this session, and whether it is being set up again just now.
+  let keep = '', broken = false, heard = 0, retry = 0, chosenMon = -1;
+  const setBroken = (on, msg) => { broken = on; live = live && !on; if (msg) pauseText.textContent = msg; pause.classList.toggle('hidden', !on); };
+  const stop = () => { keep = ''; clearTimeout(retry); setBroken(false); if (route) { route.close(); route = null; } if (ws) { ws.close(); ws = null; } live = false; };
   onLeave(() => { stop(); });
 
   const q = h('select', null, [[35, 'Low quality'], [55, 'Medium quality'], [75, 'High quality']].map(([v, l]) => h('option', { value: v, selected: v === 55 }, l)));
@@ -622,8 +626,9 @@ function tabScreen(body, dev, id) {
   [q, fps, scale].forEach(x => x.addEventListener('change', tune));
   const vo = h('input', { type: 'checkbox' }), dr = h('input', { type: 'checkbox', checked: store.get('direct', true), onchange: () => store.set('direct', dr.checked) });
   const mon = h('select', { class: 'hidden', 'aria-label': 'Monitor' });
-  mon.addEventListener('change', () => send({ t: 'mon', b: Number(mon.value) }));
+  mon.addEventListener('change', () => { chosenMon = Number(mon.value); send({ t: 'mon', b: chosenMon }); });
   const showMonitors = m => {
+    if (chosenMon >= 0 && m.list && chosenMon < m.list.length && chosenMon !== m.cur) send({ t: 'mon', b: chosenMon }); // after a break the PC shows its main one
     if (!m.list || m.list.length < 2) { mon.classList.add('hidden'); return; }
     clear(mon).append(...m.list.map((x, i) => h('option', { value: i, selected: i === m.cur }, 'Monitor ' + (i + 1) + (x.primary ? ' (main)' : '') + ' ' + x.w + '×' + x.h)));
     mon.classList.remove('hidden');
@@ -684,6 +689,7 @@ function tabScreen(body, dev, id) {
       last = v.state;
       if (v.state === 'opening') show('Helm Viewer is open', h('p', { class: 'muted', style: { margin: 0 } }, h('span', { class: 'spinner' }), ' Contacting the PC…'));
       else if (v.state === 'asking') show('Waiting for the person at the PC', h('div', null, askingNote(v.now)));
+      else if (v.state === 'reconnecting') show('Reconnecting…', h('p', { class: 'muted', style: { margin: 0 } }, h('span', { class: 'spinner' }), ' The connection broke off. Helm Viewer is setting it up again.'));
       else if (v.state === 'connected') show('Connected in Helm Viewer', 'The remote screen is in its own window. You can close this tab.');
       else {
         show(v.state === 'refused' ? 'Could not connect' : 'The session has ended', v.msg ? cap(v.msg) : 'Open it again whenever you need it.', [again('Open again'), useBrowser()]);
@@ -697,33 +703,64 @@ function tabScreen(body, dev, id) {
     stop(); status.className = 'notice'; status.textContent = 'Connecting…';
     await ensureStepUp();
     viewOnly = vo.checked;
-    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=screen&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}` + (viewOnly ? '&viewOnly=1' : '');
-    ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
+    chosenMon = -1;
+    dial(viewOnly ? '&viewOnly=1' : '');
+  });
+  // comeBack connects again with the name of the session. The server lets it go on for three minutes after a break.
+  const comeBack = since => {
+    clearTimeout(retry); setBroken(true, 'The connection broke off. Reconnecting…');
+    status.className = 'notice'; status.textContent = 'Reconnecting…';
+    if (performance.now() - since > 200000) { stop(); status.className = 'notice bad'; status.textContent = 'The connection was lost and could not be set up again.'; return; }
+    dial('&resume=' + encodeURIComponent(keep), since);
+  };
+  every(1000, () => { // a link that dies without a word: the server says something every five seconds
+    if (keep && ws && ws.readyState === 1 && performance.now() - heard > 15000) { const old = ws; old.onclose = old.onmessage = null; old.close(); ws = null; if (route) route.close(); comeBack(performance.now()); }
+  });
+  function dial(extra, since) {
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?kind=screen&device=${encodeURIComponent(id)}&csrf=${encodeURIComponent(S.csrf)}` + extra;
+    const sock = ws = new WebSocket(url); ws.binaryType = 'arraybuffer'; heard = performance.now();
+    let refused = false;
     isDirect = false;
     const rt = route = dr.checked ? directRoute(ws, { message: d => got(d), changed: on => { isDirect = on; tickStats(); } }) : null;
     let looked = false;
     const got = data => {
+      heard = performance.now();
       if (typeof data === 'string') {
         let m; try { m = JSON.parse(data); } catch (e) { return; }
         if (m.t === 'rtc') { if (rt) rt.handle(m); return; }
-        if (m.t === 'screen') { if (rt && !looked) { looked = true; rt.start(); } canvas.width = m.w; canvas.height = m.h; live = true; status.className = 'notice'; status.textContent = 'Connected' + (viewOnly ? ' (view only)' : '') + '. Click the screen to send keyboard input.'; tune(); }
+        if (m.t === 'screen') { if (rt && !looked) { looked = true; rt.start(); } if (canvas.width !== m.w || canvas.height !== m.h) { canvas.width = m.w; canvas.height = m.h; } setBroken(false); live = true; status.className = 'notice'; status.textContent = 'Connected' + (viewOnly ? ' (view only)' : '') + '. Click the screen to send keyboard input.'; tune(); }
+        else if (m.t === 'keep') { keep = m.k; since = 0; }
+        else if (m.t === 'alive') { /* only shows that the link works */ }
+        else if (m.t === 'again') { if (rt) rt.reset(); looked = false; setBroken(true, m.msg); status.className = 'notice'; status.textContent = 'Reconnecting…'; }
         else if (m.t === 'perf') { st.perf = m; }
         else if (m.t === 'notice') { toast(m.msg, 'bad'); }
         else if (m.t === 'fr') { chain = chain.then(() => { st.frames++; if (st.acted) { const d = performance.now() - st.acted; st.resp = st.resp ? st.resp * .7 + d * .3 : d; st.acted = 0; } send({ t: 'ack', n: m.n }); }); }
         else if (m.t === 'monitors') { showMonitors(m); }
         else if (m.t === 'clip') { clipFromPC(m); }
-        else if (m.t === 'asking') { clear(status).append(...askingNote(m.now)); }
-        else if (m.t === 'status') { status.textContent = m.msg; }
-        else if (m.t === 'error' || (m.t === 'consent' && m.ok === false)) { status.className = 'notice bad'; status.textContent = m.msg || 'Refused'; }
+        else if (m.t === 'asking') { if (broken) pauseText.textContent = 'Waiting for the person at the PC…'; clear(status).append(...askingNote(m.now)); }
+        else if (m.t === 'status') { if (live || m.msg !== 'connected') status.textContent = live ? 'Connected' : m.msg; }
+        else if (m.t === 'error' || (m.t === 'consent' && m.ok === false)) { refused = true; keep = ''; setBroken(false); status.className = 'notice bad'; status.textContent = m.msg || 'Refused'; }
         return;
       }
       const buf = data; st.bytes += buf.byteLength;
       chain = chain.then(() => drawTiles(buf)).catch(() => { const n = performance.now(); if (n - lastRepair > 5000) { lastRepair = n; send({ t: 'refresh' }); } }); // a picture that did not decode: ask for a whole one
     };
     ws.onmessage = ev => got(ev.data);
-    ws.onclose = () => { if (rt) rt.close(); isDirect = false; live = false; ws = null; if (!status.classList.contains('bad')) status.textContent = 'Disconnected'; };
-    ws.onerror = () => { status.className = 'notice bad'; status.textContent = 'Could not open a session (is one already open, or is the PC offline?)'; };
-  });
+    ws.onclose = ev => {
+      if (rt) rt.close(); isDirect = false; live = false;
+      if (ws !== sock) return; // another one has taken its place, or Disconnect was pressed
+      ws = null;
+      if (keep && !refused && ev.code !== 1000 && ev.code !== 4001) { // broken, not closed
+        const from = since || performance.now();
+        setBroken(true, 'The connection broke off. Reconnecting…');
+        clearTimeout(retry); retry = setTimeout(() => comeBack(from), since ? 2000 : 300);
+        return;
+      }
+      setBroken(false);
+      if (!status.classList.contains('bad')) status.textContent = 'Disconnected';
+    };
+    ws.onerror = () => { if (keep) return; status.className = 'notice bad'; status.textContent = 'Could not open a session (is one already open, or is the PC offline?)'; };
+  }
   async function drawTiles(buf) {
     const dv = new DataView(buf); const n = dv.getUint16(0); let o = 2; const jobs = [];
     for (let i = 0; i < n; i++) {
@@ -789,7 +826,7 @@ function tabScreen(body, dev, id) {
   }
   body.append(h('div', { class: 'panel stack' }, h('div', { class: 'row' }, hasViewer ? h('label', { class: 'row tight' }, 'Opens in', where) : null, voRow), viewerPart, webPart));
   webPart.append(
-    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => stop(), 'small'), h('label', { title: 'When this computer and the PC can reach each other, the picture goes straight between them. Otherwise it goes over your Helm server as usual.' }, dr, ' Direct when possible'), q, fps, scale, mon,
+    h('div', { class: 'row' }, connect, actionButton('Disconnect', async () => { const was = !!ws || broken; stop(); if (was) { status.className = 'notice'; status.textContent = 'Disconnected'; } }, 'small'), h('label', { title: 'When this computer and the PC can reach each other, the picture goes straight between them. Otherwise it goes over your Helm server as usual.' }, dr, ' Direct when possible'), q, fps, scale, mon,
       h('button', { class: 'small', onclick: () => send({ t: 'cad' }) }, 'Ctrl+Alt+Del'),
       h('button', { class: 'small', onclick: () => send({ t: 'refresh' }) }, 'Refresh'),
       h('button', { class: 'small', onclick: sendClip }, 'Send my clipboard'),

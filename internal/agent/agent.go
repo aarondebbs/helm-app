@@ -96,6 +96,7 @@ type Agent struct {
 
 	focus   focusWatch
 	opening sync.Map // sid -> *opening: screen sessions that have not started yet
+	kept    keptScreen
 }
 
 // New creates an agent.

@@ -20,6 +20,8 @@ import (
 
 const signedOutMsg = "This session has ended because you were signed out."
 
+const pcGoneMsg = "The PC ended the session. Someone may have clicked the red banner on it, or the PC restarted, went to sleep or lost its connection."
+
 var activeSessions sync.Map // deviceID+kind -> struct{}
 
 func sendStatus(c *ws.Conn, t, msg string) {
@@ -31,7 +33,12 @@ func sendStatus(c *ws.Conn, t, msg string) {
 // (remote screen or terminal).
 func (s *Server) handleUIChannel(w http.ResponseWriter, r *http.Request) {
 	sess := s.sessionFor(r)
+	q := r.URL.Query()
 	if sess == nil {
+		if q.Get("resume") != "" && r.Header.Get("Origin") != "" && sameOrigin(r) {
+			s.carryOn(w, r, q.Get("resume"), nil, false) // tells the page why it cannot go on
+			return
+		}
 		writeErr(w, 401, "not signed in")
 		return
 	}
@@ -39,9 +46,12 @@ func (s *Server) handleUIChannel(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "your account is read-only")
 		return
 	}
-	q := r.URL.Query()
 	if r.Header.Get("Origin") == "" || !sameOrigin(r) || !ctEq(q.Get("csrf"), sess.CSRF) {
 		writeErr(w, 403, "bad origin or CSRF token")
+		return
+	}
+	if name := q.Get("resume"); name != "" { // a session that was allowed before and broke off: no new code
+		s.carryOn(w, r, name, sess, false)
 		return
 	}
 	if !s.needStepUp(w, sess) {
@@ -60,27 +70,75 @@ func (s *Server) handleUIChannel(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, "device is offline or not approved")
 		return
 	}
-	s.serveChannel(w, withActor(r, sess.User), sess, kind, device, q.Get("viewOnly") == "1", q.Get("shell"), nil)
+	s.serveChannel(w, withActor(r, sess.User), sess, kind, device, q.Get("viewOnly") == "1", q.Get("shell"), nil, nil)
 }
 
+// howEnded is what ended one stretch of a session.
+type howEnded int
+
+const (
+	operatorLeft howEnded = iota // closed on purpose by the administrator
+	operatorLost                 // their connection broke
+	operatorOut                  // signed out
+	movedOn                      // the administrator came back with a new connection, which takes over
+	pcEnded                      // the person at the PC, or the PC itself, ended it
+	pcLost                       // the PC's connection broke, or it asks to be opened again
+)
+
 // serveChannel pairs an operator's WebSocket (the browser, or the native viewer after a ticket check) with an agent data
-// channel and relays between them until either side ends.
-func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *session, kind, device string, viewOnly bool, shell string, tk *viewerTicket) {
+// channel and relays between them until either side ends. A remote screen goes on after a break, see carryon.go; k is the
+// session to go on with, or nil for a new one.
+func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *session, kind, device string, viewOnly bool, shell string, tk *viewerTicket, k *keptScreen) {
 	key := device + "/" + kind
 	if _, busy := activeSessions.LoadOrStore(key, struct{}{}); busy {
-		tk.note("refused", "Another "+kind+" session is open on this PC. Close it first.", false)
+		if k == nil {
+			tk.note("refused", "Another "+kind+" session is open on this PC. Close it first.", false)
+		}
 		writeErr(w, 409, "a "+kind+" session is already open for this device")
 		return
+	}
+	resumed := k != nil
+	var stop chan struct{} // the administrator came back over another connection
+	if resumed {
+		var done chan struct{}
+		stop, done = k.run()
+		defer func() { close(done) }() // the last thing that happens here
+	} else if kind == proto.KindScreen {
+		k = &keptScreen{name: randHex(16), pc: randHex(16), sess: sess, device: device, viewOnly: viewOnly, tk: tk}
+		var done chan struct{}
+		stop, done = k.run()
+		defer func() { close(done) }()
 	}
 	defer activeSessions.Delete(key)
 
 	c, err := ws.Upgrade(w, r, nil)
 	if err != nil {
+		if resumed {
+			s.broke(k)
+		}
 		return
 	}
 	c.SetReadLimit(256 << 10)
 	c.SetIdleTimeout(3 * time.Minute)
 	c.KeepAlive(25 * time.Second)
+	if kind == proto.KindScreen { // a dead connection is noticed soon, by both sides
+		c.SetIdleTimeout(45 * time.Second)
+		c.KeepAlive(5 * time.Second)
+		if tk == nil { // a page does not see pings
+			go func() {
+				t := time.NewTicker(5 * time.Second)
+				defer t.Stop()
+				for {
+					select {
+					case <-c.Done():
+						return
+					case <-t.C:
+						_ = c.WriteText(`{"t":"alive"}`)
+					}
+				}
+			}()
+		}
+	}
 	defer c.Close(ws.CloseNormal, "")
 
 	// signing out, or losing the account, ends what is open
@@ -96,17 +154,24 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 	if kind == proto.KindTerminal {
 		args.Shell = shell
 	}
+	if k != nil {
+		args.Keep = k.pc
+	}
 	// The operator's side is read from the start, so that a closed tab or window ends the wait as well.
 	in := make(chan []byte, 64) // what arrives before the PC has answered waits here
 	left := make(chan struct{})
+	onPurpose := false          // set before left is closed: they closed it, it did not break
 	gone := make(chan struct{}) // the operator closed the session, or was signed out
 	over := make(chan struct{}) // this function has returned
+	var away atomic.Bool        // the PC is being opened again: what is typed meanwhile must not arrive later
 	defer close(over)
 	go func() {
 		defer close(left)
 		for {
 			op, d, err := c.ReadMessage()
 			if err != nil {
+				var ce *ws.CloseError
+				onPurpose = errors.As(err, &ce)
 				return
 			}
 			if op != ws.OpText {
@@ -117,6 +182,9 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 					tk.needCode()
 					_ = c.WriteMessage(ws.OpText, []byte(`{"t":"needcode"}`))
 				}
+				continue
+			}
+			if away.Load() {
 				continue
 			}
 			select {
@@ -131,29 +199,72 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 		select {
 		case <-left:
 		case <-out:
+		case <-stop:
 		case <-over:
 		}
 	}()
-	tk.note("opening", "", false)
-	sendStatus(c, "status", "Contacting the PC…")
-	wt := &waiting{sess: sess, now: make(chan struct{})}
+
 	unasked := ""
-	ac, err := s.hub.openChannelWith(device, kind, args, 95*time.Second, opener{gaveUp: gone, now: wt.now, asking: func(mayskip bool) {
-		wt.mayskip.Store(mayskip)
-		waitingFor.Store(device, wt)
-		tk.note("asking", "", mayskip)
-		msg := "Asking the person at the PC to allow this…"
-		sendStatus(c, "status", msg)
-		b, _ := json.Marshal(map[string]any{"t": "asking", "now": mayskip})
-		_ = c.WriteMessage(ws.OpText, b)
-	}})
-	waitingFor.CompareAndDelete(device, wt)
-	if wt.used.Load() {
-		unasked = " connected without waiting for an answer"
+	open := func(again bool) (*ws.Conn, error) {
+		wt := &waiting{sess: sess, now: make(chan struct{})}
+		defer func() {
+			waitingFor.CompareAndDelete(device, wt)
+			if wt.used.Load() {
+				unasked = " connected without waiting for an answer"
+			}
+		}()
+		op := opener{gaveUp: gone, now: wt.now, asking: func(mayskip bool) {
+			wt.mayskip.Store(mayskip)
+			waitingFor.Store(device, wt)
+			tk.note("asking", "", mayskip)
+			sendStatus(c, "status", "Asking the person at the PC to allow this…")
+			b, _ := json.Marshal(map[string]any{"t": "asking", "now": mayskip})
+			_ = c.WriteMessage(ws.OpText, b)
+		}}
+		if again {
+			return s.openAgain(k, op)
+		}
+		return s.hub.openChannelWith(device, kind, args, 95*time.Second, op)
 	}
-	if errors.Is(err, errGaveUp) {
+	// how the operator's side ended, when it is known that it did
+	operator := func() howEnded {
 		select {
 		case <-out:
+			return operatorOut
+		default:
+		}
+		select {
+		case <-stop:
+			return movedOn
+		default:
+		}
+		select {
+		case <-left:
+			if onPurpose {
+				return operatorLeft
+			}
+		default:
+		}
+		return operatorLost
+	}
+
+	var ac *ws.Conn
+	if resumed {
+		away.Store(true)
+		sendAgain(c, "Reconnecting…")
+		ac, err = open(true)
+		away.Store(false)
+	} else {
+		tk.note("opening", "", false)
+		sendStatus(c, "status", "Contacting the PC…")
+		ac, err = open(false)
+	}
+	if err != nil && !resumed {
+		switch {
+		case !errors.Is(err, errGaveUp):
+			tk.note("refused", err.Error(), false)
+			sendStatus(c, "error", err.Error())
+		case operator() == operatorOut:
 			sendStatus(c, "error", signedOutMsg)
 			tk.note("ended", signedOutMsg, false)
 		default:
@@ -163,88 +274,192 @@ func (s *Server) serveChannel(w http.ResponseWriter, r *http.Request, sess *sess
 		s.sessionRefused(r, device, kind, err.Error())
 		return
 	}
-	if err != nil {
-		tk.note("refused", err.Error(), false)
-		s.record(r, kind+"_refused", device, err.Error())
-		s.sessionRefused(r, device, kind, err.Error())
-		sendStatus(c, "error", err.Error())
+	if err == nil {
+		select {
+		case <-out: // signed out while the PC was being contacted
+			ac.Close(proto.CloseOver, "signed out")
+			if !resumed {
+				sendStatus(c, "error", signedOutMsg)
+				return
+			}
+			err = errGaveUp
+		default:
+		}
+	}
+	started, recID := time.Now(), ""
+	if resumed {
+		started, recID = k.started, k.rec
+		s.sessionGoesOn(recID)
+		s.record(r, kind+"_resumed", device, "")
+	} else {
+		s.record(r, kind+"_start", device, fmt.Sprintf("viewOnly=%v", viewOnly)+unasked)
+		recID = s.sessionStart(r, device, kind, viewOnly)
+	}
+	if k != nil {
+		k.started, k.rec = started, recID
+		keptScreens.Store(device, k)
+	}
+
+	// one stretch after the other, until it is over
+	how, why := pcLost, ""
+	breaks := 0
+	var often tooOften
+	if err != nil { // it did not go on
+		if how = pcEnded; errors.Is(err, errGaveUp) {
+			how = operator()
+		} else {
+			why = err.Error()
+		}
+	}
+	for err == nil {
+		tk.note("connected", "", false)
+		if k != nil {
+			b, _ := json.Marshal(map[string]string{"t": "keep", "k": k.name})
+			_ = c.WriteMessage(ws.OpText, b)
+		}
+		sendStatus(c, "status", "connected")
+		how, why = s.relay(c, ac, kind, viewOnly, in, left, out, stop, operator)
+		if how == pcLost && k == nil {
+			why = pcGoneMsg
+		}
+		if how != pcLost || k == nil {
+			break
+		}
+		if often.add() {
+			why = "The picture broke off again and again. " + why
+			break
+		}
+		s.log.Printf("remote screen of %s broke off (%s), opening it again", device, why)
+		breaks++
+		away.Store(true)
+		for drained := false; !drained; { // what was typed into the break
+			select {
+			case <-in:
+			default:
+				drained = true
+			}
+		}
+		tk.note("reconnecting", "", false)
+		sendAgain(c, "The PC\u2019s connection broke off. Reconnecting…")
+		if ac, err = open(true); err != nil {
+			if errors.Is(err, errGaveUp) {
+				how = operator()
+			} else {
+				why = "The session ended because the PC\u2019s connection broke off: " + err.Error() + "."
+			}
+			break
+		}
+		away.Store(false)
+	}
+
+	if k != nil && how == movedOn {
+		c.Drop()
+		return // the new connection has the word from here on
+	}
+	note := breakNote(breaks)
+	if how == operatorOut {
+		note, why = "signed out", signedOutMsg
+	}
+	if k != nil && how == operatorLost {
+		note = "the connection to the administrator was lost"
+	}
+	s.record(r, kind+"_end", device, time.Since(started).Round(time.Second).String())
+	s.sessionEnd(recID, "ended", note)
+	if k != nil && how == operatorLost {
+		s.broke(k)
 		return
 	}
-	defer ac.Close(ws.CloseNormal, "")
-	select {
-	case <-out: // signed out while the PC was being contacted
-		ac.Close(ws.CloseNormal, "")
-		sendStatus(c, "error", signedOutMsg)
-		return
-	default:
+	if k != nil {
+		keptScreens.CompareAndDelete(device, k)
 	}
+	tk.note("ended", why, false)
+	// Tell the person why it ended when the PC's side did; otherwise the viewer only sees a bare "closed (1000)".
+	if why != "" {
+		sendStatus(c, "error", why)
+	}
+	c.Close(proto.CloseOver, "")
+}
+
+// relay passes messages between the operator and the PC until one side ends, and closes the PC's channel.
+func (s *Server) relay(c, ac *ws.Conn, kind string, viewOnly bool, in <-chan []byte, left, out, stop <-chan struct{}, operator func() howEnded) (howEnded, string) {
 	ac.SetIdleTimeout(2 * time.Minute)
+	if kind == proto.KindScreen {
+		ac.SetIdleTimeout(20 * time.Second) // it answers every one of these pings
+		ac.KeepAlive(5 * time.Second)
+		_ = ac.Ping()
+	}
 	// A burst of screen change (dragging windows around) makes one very large frame; the 1 MB default
 	// dropped the whole session on those, so allow what the agent is allowed to send.
 	ac.SetReadLimit(32 << 20)
-	started := time.Now()
-	s.record(r, kind+"_start", device, fmt.Sprintf("viewOnly=%v", viewOnly)+unasked)
-	tk.note("connected", "", false)
-	defer tk.note("ended", "", false)
-	recID := s.sessionStart(r, device, kind, viewOnly)
-	defer func() {
-		why := ""
-		select {
-		case <-out:
-			why = "signed out"
-		default:
-		}
-		s.record(r, kind+"_end", device, time.Since(started).Round(time.Second).String())
-		s.sessionEnd(recID, "ended", why)
-	}()
-	sendStatus(c, "status", "connected")
-
-	done := make(chan string, 3)
+	type end struct {
+		how howEnded
+		why string
+	}
+	done := make(chan end, 3)
 	go func() { // a sign-out must end it at once, also while one side is blocked in a write
 		select {
 		case <-out:
-			done <- signedOutMsg
+			done <- end{operatorOut, ""}
+		case <-stop:
+			done <- end{movedOn, ""}
+		case <-left:
+			done <- end{operator(), ""}
 		case <-ac.Done():
 		}
 	}()
 	go func() { // agent -> browser
-		why := "The PC ended the session. Someone may have clicked the red banner on it, or the PC restarted, went to sleep or lost its connection."
-		defer func() { done <- why }()
 		for {
 			op, d, err := ac.ReadMessage()
 			if err != nil {
+				var ce *ws.CloseError
+				switch {
+				case errors.As(err, &ce) && ce.Code == proto.CloseOver:
+					done <- end{pcEnded, ce.Reason}
+				case errors.As(err, &ce) && ce.Code == ws.CloseNormal: // agents before 2.1.8 do not say more
+					done <- end{pcEnded, pcGoneMsg}
+				case errors.As(err, &ce):
+					done <- end{pcLost, ce.Reason}
+				default:
+					done <- end{pcLost, err.Error()}
+				}
 				return
 			}
 			if c.WriteMessage(op, d) != nil {
-				why = ""
+				select { // the operator's reader knows whether they left or were lost
+				case <-left:
+				case <-time.After(2 * time.Second):
+				}
+				done <- end{operator(), ""}
 				return
 			}
 		}
 	}()
+	quit := make(chan struct{})
+	defer close(quit)
 	go func() { // browser -> agent
-		defer func() { done <- "" }()
 		for {
 			var d []byte
 			select {
 			case d = <-in:
-			case <-left:
+			case <-quit:
 				return
 			}
 			if kind == proto.KindScreen && viewOnly && !viewOnlyAllowed(d) {
 				continue
 			}
 			if ac.WriteMessage(ws.OpText, d) != nil {
-				return
+				return // the reader above says why
 			}
 		}
 	}()
-	// Tell the person why it ended when the PC's side did; otherwise the viewer only sees a bare "closed (1000)".
-	why := <-done
-	ac.Close(ws.CloseNormal, "") // first, so nothing more reaches the PC however slow the operator's side is
-	tk.note("ended", why, false)
-	if why != "" {
-		sendStatus(c, "error", why)
+	e := <-done
+	// first, so nothing more reaches the PC however slow the operator's side is
+	if e.how == operatorLeft || e.how == operatorOut {
+		ac.Close(proto.CloseOver, "closed by the administrator")
+	} else {
+		ac.Close(ws.CloseNormal, "")
 	}
+	return e.how, e.why
 }
 
 // viewOnlyAllowed permits only display-tuning messages in view-only mode, and the search for a direct route ("rtc"): on that

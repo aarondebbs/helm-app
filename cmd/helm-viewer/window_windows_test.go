@@ -48,6 +48,7 @@ func TestWindow(t *testing.T) {
 	if exe == "" {
 		t.Skip("VIEWER_EXE is not set")
 	}
+	broke := make(chan bool)
 	now, clicked, live := make(chan bool, 1), make(chan string, 64), make(chan bool, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := ws.Upgrade(w, r, nil)
@@ -56,6 +57,15 @@ func TestWindow(t *testing.T) {
 		}
 		_ = c.WriteText(`{"t":"status","msg":"Asking the person at the PC to allow this…"}`)
 		_ = c.WriteText(`{"t":"asking","now":true}`)
+		go func() {
+			for gone := range broke {
+				if gone {
+					_ = c.WriteText(`{"t":"again","msg":"The PC’s connection broke off. Reconnecting…"}`)
+				} else {
+					_ = c.WriteText(`{"t":"screen","w":1280,"h":720}`)
+				}
+			}
+		}()
 		for {
 			_, d, err := c.ReadMessage()
 			if err != nil {
@@ -129,6 +139,24 @@ func TestWindow(t *testing.T) {
 		t.Error("a click on the bar went to the PC")
 	}
 	shoot(t, "live")
+	broke <- true // the server says that the PC is gone
+	time.Sleep(700 * time.Millisecond)
+	shoot(t, "blink") // the picture stays for a moment
+	click(r.R/2, (r.B+44)/2)
+	time.Sleep(1800 * time.Millisecond)
+	shoot(t, "again") // then the page
+	if len(clicked) > 0 {
+		t.Error("a click went to a PC that is not there")
+	}
+	broke <- false
+	time.Sleep(700 * time.Millisecond)
+	shoot(t, "back")
+	click(r.R/2, (r.B+44)/2)
+	select {
+	case <-clicked:
+	case <-time.After(3 * time.Second):
+		t.Error("after the break a click did not reach the server")
+	}
 	lp := uintptr(uint32(r.R-150)&0xFFFF | 20<<16) // the View menu
 	pPostMessage.Call(h, wmMouseMove, 0, lp)
 	pPostMessage.Call(h, wmLDown, 1, lp)

@@ -36,16 +36,18 @@ var testVersion = "2.1.3"
 const adminPW = "Correct-Horse-9-Battery"
 
 type env struct {
-	dataDir string
-	pub     []byte
-	t       *testing.T
-	srv     *server.Server
-	ts      *httptest.Server
-	client  *http.Client
-	csrf    string
-	secret  string
-	cookie  string
-	consent string // how the PCs of this test ask before a remote screen; empty for the usual way
+	dataDir  string
+	pub      []byte
+	t        *testing.T
+	srv      *server.Server
+	ts       *httptest.Server
+	client   *http.Client
+	csrf     string
+	secret   string
+	cookie   string
+	agentDir string // where its PC keeps its data, to start it again; empty for a fresh folder each time
+	via      string // the address the PCs of this test reach the server at; empty for its own
+	consent  string // how the PCs of this test ask before a remote screen; empty for the usual way
 }
 
 func newEnv(t *testing.T) *env {
@@ -109,7 +111,15 @@ func (e *env) login() {
 
 func (e *env) startAgent(t *testing.T, token string) (context.CancelFunc, string) {
 	t.Helper()
-	a, err := agent.New(agent.Config{Server: e.ts.URL, EnrollToken: token, DataDir: t.TempDir(), Version: testVersion,
+	at := e.ts.URL
+	if e.via != "" {
+		at = e.via
+	}
+	dir := e.agentDir
+	if dir == "" {
+		dir = t.TempDir()
+	}
+	a, err := agent.New(agent.Config{Server: at, EnrollToken: token, DataDir: dir, Version: testVersion,
 		AllowInsecure: true, ConsentMode: e.consent, UpdatePubKey: e.pub},
 		log.New(io.Discard, "", 0))
 	if err != nil {
@@ -384,18 +394,24 @@ func TestFullFlow(t *testing.T) {
 }
 
 func (e *env) enrolled(t *testing.T) string {
+	id, _ := e.enrolledAgent(t)
+	return id
+}
+
+// enrolledAgent also returns what stops the agent.
+func (e *env) enrolledAgent(t *testing.T) (string, context.CancelFunc) {
 	t.Helper()
 	_, b := e.do("POST", "/api/tokens", map[string]any{"label": "t2", "hours": 1})
 	var tk struct{ Token string }
 	_ = json.Unmarshal(b, &tk)
-	e.startAgent(t, tk.Token)
+	stop, _ := e.startAgent(t, tk.Token)
 	dev := e.waitDevice(func(d devView) bool { return d.Online })
 	if st, b := e.do("POST", "/api/devices/"+dev.ID+"/approve", nil); st != 200 {
 		t.Fatalf("approve: %d %s", st, b)
 	}
 	e.waitDevice(func(d devView) bool { return d.Online && d.Approved })
 	time.Sleep(200 * time.Millisecond)
-	return dev.ID
+	return dev.ID, stop
 }
 
 func TestScreenSession(t *testing.T) {

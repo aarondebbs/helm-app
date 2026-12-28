@@ -423,7 +423,7 @@ func (s *macSession) loop(ctx context.Context, in <-chan InputMsg) {
 	defer timer.Stop()
 	for ctx.Err() == nil {
 		now := time.Now()
-		wait := 5 * time.Second
+		wait := 10 * time.Second // a Mac that wakes its display or changes its resolution can be slow once
 		switch {
 		case capturing:
 			wait -= now.Sub(asked)

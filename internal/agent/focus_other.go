@@ -5,7 +5,9 @@ package agent
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -51,4 +53,8 @@ func parseFront(out string) Focus {
 }
 
 // consoleSessionID: only Windows numbers its sessions.
-func consoleSessionID() (uint32, bool) { return 0, false }
+// consoleSessionID is a matter of Windows; tests stand in for it.
+func consoleSessionID() (uint32, bool) {
+	n, err := strconv.Atoi(os.Getenv("HELM_FAKE_CONSOLE"))
+	return uint32(n), err == nil && !realUnix()
+}

@@ -247,7 +247,7 @@ only in browsers that already had the old key, and on the PC itself. The chat wi
 window on the PC, for example over the phone. If a PC gets another key, the console asks you before it sends anything there. That is
 normal after Helm was installed again on that PC.
 
-**Agents need 2.1.8.** You can still read what an older agent sends, marked *not encrypted*, but you can write to that PC only after
+**Agents need 2.1.9.** You can still read what an older agent sends, marked *not encrypted*, but you can write to that PC only after
 its update. Messages from before the encryption keep that mark and go away after 30 days like all others.
 
 What the encryption does not cover: whoever uses the PC can read the chat on it, and the console page itself comes from your server, so
@@ -378,6 +378,23 @@ press. Full-screen video is limited by the connection and the PC's processor.
 
 On a Mac with macOS 12.3 or later the system delivers the picture already scaled, and only when something changed. This part
 belongs to the Mac package, not to the agent's automatic update: open the new `.pkg` once on each Mac to get it.
+
+### When the connection breaks
+
+A remote screen goes on by itself after a break, in Helm Viewer and in the browser. Helm Cloud notices a dead connection within
+about 15 seconds, shows *Reconnecting…*, and brings the picture back as soon as it can.
+
+- **Your side breaks** (Wi-Fi, a sleeping laptop, another network): you have 3 minutes to come back to the same session.
+- **The PC's side breaks** (its connection, a restart, someone signs out or switches user): your window stays open and Helm Cloud
+  waits up to 5 minutes for the PC.
+
+The person at the PC is not asked again when the session goes on within 3 minutes. They are asked as usual when someone else has
+signed in there meanwhile, or when the agent was restarted. Closing the window, *Disconnect*, signing out of the console and a click on the banner
+at the PC end the session for good. On Windows the banner is for the person at the PC: when you click it from afar it moves
+aside, so you can reach what is under it.
+
+An agent that wants to update itself, and a server with scheduled updates, wait until no remote screen is open. An update you start
+by hand runs at once. The PC needs agent 2.1.8, and Helm Viewer has to be 2.1.8 as well; install it again from *Download agent*.
 
 ### Direct route
 

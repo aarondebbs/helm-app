@@ -17,6 +17,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 var version = "dev"
@@ -30,6 +31,7 @@ type app struct {
 	msg   string // what to tell the person while there is no picture, or when the session ended
 	bad   bool
 	live  bool
+	again bool         // the connection broke off and is being set up again
 	title atomic.Value // string
 
 	img    *ebiten.Image
@@ -48,11 +50,15 @@ type app struct {
 
 func (a *app) setMsg(m string, bad bool) { a.mu.Lock(); a.msg, a.bad = m, bad; a.mu.Unlock() }
 
+func (a *app) setAgain(on bool) { a.mu.Lock(); a.again = on; a.mu.Unlock() }
+
 func (a *app) connect() {
 	s, err := viewer.Dial(context.Background(), a.link.WSURL(), viewer.Events{
 		Dirty:  func() { a.dirty.Store(true) },
 		Clip:   func(t string, ok bool) { a.clip.fromPC(t, ok) },
 		Status: func(m string, bad bool) { a.setMsg(m, bad) },
+		Again:  func(m string) { a.setMsg(m, false); a.setAgain(true) },
+		Back:   func() { a.setAgain(false) },
 		Stats: func(st viewer.Stats) {
 			a.title.Store(route(st.Direct) + fmt.Sprintf("%.0f fps · %.0f KB/s · capture %.0f ms · encode %.0f ms · decode %.0f ms · link %d ms", st.FPS, st.KBps, st.Grab, st.Enc, st.Dec, st.Net))
 		},
@@ -109,7 +115,10 @@ func (a *app) Update() error {
 			a.img.WritePixels(a.rgba)
 		})
 	}
-	if s == nil || a.link.ViewOnly || a.iw == 0 {
+	a.mu.Lock()
+	again := a.again
+	a.mu.Unlock()
+	if s == nil || again || a.link.ViewOnly || a.iw == 0 {
 		return nil
 	}
 	scale := ebiten.Monitor().DeviceScaleFactor()
@@ -174,9 +183,12 @@ func (a *app) Draw(screen *ebiten.Image) {
 		screen.DrawImage(a.img, op)
 	}
 	a.mu.Lock()
-	msg, live := a.msg, a.live
+	msg, live := a.msg, a.live && !a.again
 	a.mu.Unlock()
 	if msg != "" && (a.img == nil || !live) {
+		if a.img != nil { // over the last picture
+			vector.DrawFilledRect(screen, 8, 8, float32(len(msg)*6+16), 32, color.RGBA{16, 18, 22, 235}, false)
+		}
 		ebitenutil.DebugPrintAt(screen, msg, 16, 16)
 	}
 }
