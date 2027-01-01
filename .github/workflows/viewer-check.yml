@@ -47,3 +47,17 @@ jobs:
       - name: It updates itself
         shell: bash
         run: VIEWER_RELEASES="$(cygpath -w "$PWD/rel")" go test ./cmd/helm-viewer -run TestUpdatesItself -v -count=1 -timeout 15m
+  others: # temporary: do the agent and server installers keep their program when a newer one is installed over them?
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - shell: pwsh
+        run: |
+          foreach ($n in 'Helm-Agent','Helm-Server') { foreach ($v in '2.1.14','2.1.15') {
+            curl.exe -fsSL --retry 3 -o "$n-$v.msi" "https://github.com/aarondebbs/helm-app/releases/download/v$v/$n.msi"
+            $p = Start-Process msiexec -ArgumentList "/i $n-$v.msi /qn /l*v $n-$v.log SERVER=https://127.0.0.1:9 TOKEN=hlm_x" -PassThru
+            if (-not $p.WaitForExit(150000)) { "$n $v still running"; $p.Kill() }
+            "$n $v exit $($p.ExitCode)"
+            Get-ChildItem 'C:\Program Files\Helm*' -Recurse -Filter *.exe | ForEach-Object { "  $($_.FullName) $($_.VersionInfo.FileVersion)" }
+            Get-Service Helm* | ForEach-Object { "  $($_.Name) $($_.Status)" }
+          } }

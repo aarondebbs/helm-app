@@ -14,13 +14,13 @@ msibuild "$OUT" -q "INSERT INTO \`LaunchCondition\` (\`Condition\`,\`Description
 # (Root 1 is HKEY_CURRENT_USER; "-" removes the whole key.)
 msibuild "$OUT" -q "CREATE TABLE \`RemoveRegistry\` (\`RemoveRegistry\` CHAR(72) NOT NULL, \`Root\` SHORT NOT NULL, \`Key\` CHAR(255) NOT NULL LOCALIZABLE, \`Name\` CHAR(255) LOCALIZABLE, \`Component_\` CHAR(72) NOT NULL PRIMARY KEY \`RemoveRegistry\`)" 2>/dev/null || true
 msibuild "$OUT" -q "INSERT INTO \`RemoveRegistry\` (\`RemoveRegistry\`,\`Root\`,\`Key\`,\`Name\`,\`Component_\`) VALUES ('OldUserLink',1,'Software\Classes\helm','-','ViewerProtocol')"
-# The task that keeps it up to date (cmd/helm-viewer/update_windows.go), and the clean-up when it is uninstalled for good.
-# Type 3170: a program, run as SYSTEM while files are changed; its failure does not fail the installation.
 # wixl leaves the version of the file out. Windows would then keep an installed program, which has one, and remove it with the
 # old version: nothing would be left.
 q "UPDATE \`File\` SET \`Version\`='$VERSION.0', \`Language\`='1033' WHERE \`File\`='HelmViewerExe'"
 # The old version goes only once the new one can be rolled back, so an update that fails leaves the old one in place.
 q "UPDATE \`InstallExecuteSequence\` SET \`Sequence\`=1501 WHERE \`Action\`='RemoveExistingProducts'"
+# The task that keeps it up to date (cmd/helm-viewer/update_windows.go), and the clean-up when it is uninstalled for good.
+# Type 3170: a program, run as SYSTEM while files are changed; its failure does not fail the installation.
 msibuild "$OUT" -q "CREATE TABLE \`CustomAction\` (\`Action\` CHAR(72) NOT NULL, \`Type\` SHORT NOT NULL, \`Source\` CHAR(72), \`Target\` CHAR(255), \`ExtendedType\` LONG PRIMARY KEY \`Action\`)" >/dev/null 2>&1 || true
 q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('AddTask',3170,'INSTALLDIR','\"[INSTALLDIR]Helm-Viewer.exe\" --add-task')"
 q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('CleanTask',3170,'TARGETDIR','\"[System64Folder]schtasks.exe\" /delete /tn \"Helm Viewer update\" /f')"
