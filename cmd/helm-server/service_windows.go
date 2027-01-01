@@ -118,7 +118,7 @@ func svcServiceMain(argc, argv uintptr) uintptr {
 func svcCtlHandler(ctl, eventType, eventData, ctxArg uintptr) uintptr {
 	switch ctl {
 	case svcCtlStop, svcCtlShutdown:
-		setSvcStatus(svcStopPending, 0, 15000, 1)
+		setSvcStatus(svcStopPending, 0, 25000, 1)
 		if svcCancel != nil {
 			svcCancel()
 		}

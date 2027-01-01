@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"helm/internal/server"
 )
@@ -90,8 +91,22 @@ func serve(args []string) error {
 	}
 	// Under the Windows Service Control Manager the stop request arrives through it; otherwise by signal.
 	run := func(ctx context.Context) {
-		go func() { <-ctx.Done(); s.Close() }()
-		_ = s.Run()
+		failed := make(chan error, 1)
+		go func() { failed <- s.Run() }()
+		select {
+		case err := <-failed: // the address is taken, for example
+			l.Printf("stopped: %v", err)
+			return
+		case <-ctx.Done():
+		}
+		// Run goes on listening after Close, so Windows is told that the service has stopped once everything is saved.
+		saved := make(chan struct{})
+		go func() { s.Close(); close(saved) }()
+		select {
+		case <-saved:
+		case <-time.After(20 * time.Second): // Windows does not wait much longer
+			l.Print("stopped before everything in the background had finished")
+		}
 	}
 	if err := runService("HelmServer", run); err == nil {
 		return nil
