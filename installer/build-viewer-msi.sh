@@ -6,6 +6,7 @@ VERSION=${1:?version}; EXE=${2:?viewer exe}; OUT=${3:?output msi}
 HERE=$(cd "$(dirname "$0")" && pwd)
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be x.y.z" >&2; exit 1; }
 command -v wixl >/dev/null && command -v msibuild >/dev/null || { echo "install msitools (wixl, msibuild)" >&2; exit 1; }
+q() { msibuild "$OUT" -q "$1"; }
 rm -f "$OUT"
 wixl -a x64 -D "VERSION=$VERSION" -D "ViewerExe=$EXE" -D "Icon=$HERE/../cmd/helm-viewer/icon.ico" -o "$OUT" "$HERE/viewer.wxs"
 msibuild "$OUT" -q "INSERT INTO \`LaunchCondition\` (\`Condition\`,\`Description\`) VALUES ('Installed OR VersionNT >= 603','Helm Viewer needs Windows 8.1 or newer.')"
@@ -15,7 +16,9 @@ msibuild "$OUT" -q "CREATE TABLE \`RemoveRegistry\` (\`RemoveRegistry\` CHAR(72)
 msibuild "$OUT" -q "INSERT INTO \`RemoveRegistry\` (\`RemoveRegistry\`,\`Root\`,\`Key\`,\`Name\`,\`Component_\`) VALUES ('OldUserLink',1,'Software\Classes\helm','-','ViewerProtocol')"
 # The task that keeps it up to date (cmd/helm-viewer/update_windows.go), and the clean-up when it is uninstalled for good.
 # Type 3170: a program, run as SYSTEM while files are changed; its failure does not fail the installation.
-q() { msibuild "$OUT" -q "$1"; }
+# wixl leaves the version of the file out. Windows would then keep an installed program, which has one, and remove it with the
+# old version: nothing would be left.
+q "UPDATE \`File\` SET \`Version\`='$VERSION.0', \`Language\`='1033' WHERE \`File\`='HelmViewerExe'"
 # The old version goes only once the new one can be rolled back, so an update that fails leaves the old one in place.
 q "UPDATE \`InstallExecuteSequence\` SET \`Sequence\`=1501 WHERE \`Action\`='RemoveExistingProducts'"
 msibuild "$OUT" -q "CREATE TABLE \`CustomAction\` (\`Action\` CHAR(72) NOT NULL, \`Type\` SHORT NOT NULL, \`Source\` CHAR(72), \`Target\` CHAR(255), \`ExtendedType\` LONG PRIMARY KEY \`Action\`)" >/dev/null 2>&1 || true

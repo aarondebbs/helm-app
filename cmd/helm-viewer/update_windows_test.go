@@ -107,6 +107,12 @@ func TestUpdatesItself(t *testing.T) {
 	defer srv.Close()
 	_ = registry.DeleteKey(registry.CURRENT_USER, viewerKey)
 
+	// over the last version without an updater, as on everyone's computer
+	before := filepath.Join(rel, "2.1.15", update.Installer)
+	if _, err := os.Stat(before); err != nil {
+		t.Fatal(err)
+	}
+	msiexec("/i", before, "/qn")
 	msiexec("/i", filepath.Join(rel, "9.9.8", update.Installer), "/qn", "/l*v", filepath.Join(shots, "install-1.log"))
 	if bytesOf(exe) != old {
 		t.Fatal("9.9.8 is not installed")

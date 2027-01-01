@@ -30,6 +30,8 @@ jobs:
             installer/build-viewer-msi.sh $v rel/$v/Helm-Viewer.exe rel/$v/Helm-Viewer-Setup.msi
             ./helm-sign manifest -key "$RUNNER_TEMP/test.key" -version $v -dir rel/$v
           done
+      - name: The last version without an updater
+        run: mkdir -p rel/2.1.15 && curl -fsSL --retry 3 -o rel/2.1.15/Helm-Viewer-Setup.msi https://github.com/aarondebbs/helm-app/releases/download/v2.1.15/Helm-Viewer-Setup.msi
       - uses: actions/upload-artifact@v4
         with: { name: viewer-two-versions, path: rel, retention-days: 1 }
   update:
