@@ -41,6 +41,9 @@ func VerifyRelease(pub ed25519.PublicKey, info proto.UpdateInfo, goos, arch, got
 	return nil
 }
 
+// NewerVersion says whether version a is newer than b.
+func NewerVersion(a, b string) bool { return newerVersion(a, b) }
+
 func newerVersion(a, b string) bool {
 	pa, pb := verParts(a), verParts(b)
 	for i := range pa {

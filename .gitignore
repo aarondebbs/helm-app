@@ -1,4 +1,5 @@
 cmd/helm-agent/*.syso
+cmd/helm-viewer/*.syso
 keys/release.key
 *.key
 out/

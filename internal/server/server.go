@@ -242,6 +242,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/agent/enroll", s.handleEnroll)
 	mux.HandleFunc("GET /api/agent/update", s.handleAgentUpdate)
 	mux.HandleFunc("GET /api/agent/macapp", s.handleAgentMacApp)
+	mux.HandleFunc("GET /api/viewer/update", s.handleViewerUpdate)
 	mux.HandleFunc("GET /ws/agent", s.handleAgentWS)
 	mux.HandleFunc("GET /ws/agent/chan/{sid}", s.handleAgentChan)
 	mux.HandleFunc("GET /dl/{file}", s.handleDownloadDist)

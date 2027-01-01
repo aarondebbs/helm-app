@@ -25,6 +25,8 @@ import (
 
 	"helm/internal/viewer"
 	"helm/internal/viewer/ui"
+
+	"golang.org/x/sys/windows/registry"
 )
 
 //go:embed icon.png
@@ -72,6 +74,7 @@ var (
 	pGetDC          = user32.NewProc("GetDC")
 	pReleaseDC      = user32.NewProc("ReleaseDC")
 	pIconFromRes    = user32.NewProc("CreateIconFromResourceEx")
+	pLoadImage      = user32.NewProc("LoadImageW")
 	pDeleteMenu     = user32.NewProc("DeleteMenu")
 	pCheckItem      = user32.NewProc("CheckMenuItem")
 	pCheckRadio     = user32.NewProc("CheckMenuRadioItem")
@@ -146,6 +149,7 @@ const (
 	msgMonitors = wmApp + 4
 	msgStatus   = wmApp + 5
 	msgResized  = wmApp + 6
+	msgUpdate   = wmApp + 7
 
 	wsOverlapped = 0x00CF0000
 	wsVisible    = 0x10000000
@@ -165,6 +169,7 @@ const (
 	idF30     = 312
 	idF60     = 313
 	idHalf    = 321
+	idVersion = 331
 	idMon0    = 400
 )
 
@@ -288,16 +293,31 @@ var (
 )
 
 func main() {
+	if len(os.Args) == 2 { // from the installer and the task it adds; a browser only ever passes a helm: link
+		switch os.Args[1] {
+		case "--add-task":
+			if err := addTask(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
+		case "--update":
+			runTask()
+			return
+		}
+	}
 	pSetDPIAware.Call()
 	exe, _ := os.Executable()
-	if !installedCopy(exe) {
-		registerProtocol(exe) // a copy run from anywhere else registers itself for this user
+	if portable = !installedCopy(exe); portable {
+		registerProtocol(exe)       // a copy run from anywhere else registers itself for this user
+		_ = os.Remove(exe + ".old") // what it replaced
 	} else {
 		dropOldLink()
 	}
 
 	if len(os.Args) < 2 || !strings.HasPrefix(strings.ToLower(os.Args[1]), "helm:") {
-		box("Helm Viewer is ready.\n\nOpen a PC in the Helm console, go to its Remote screen tab and choose “Open in Helm Viewer”.", "Helm Viewer", 0x40)
+		home = true
+		run(func() { look(serverOf(registry.CURRENT_USER, viewerKey)) })
 		return
 	}
 	if strings.HasPrefix(strings.ToLower(os.Args[1]), "helm://test") {
@@ -310,7 +330,12 @@ func main() {
 		return
 	}
 	link = l
-	theme = ui.NewTheme(l.Light, l.Accent, l.Ink)
+	run(connect)
+}
+
+// run shows the window, starts work next to it, and returns when the window is closed.
+func run(work func()) {
+	theme = ui.NewTheme(link.Light, link.Accent, link.Ink)
 	festive = ui.Christmas(time.Now())
 	runtime.LockOSThread()
 	statusText.Store("Connecting to the PC…")
@@ -319,7 +344,7 @@ func main() {
 		box("Could not open the window: "+err.Error(), "Helm Viewer", 0x10)
 		return
 	}
-	go connect()
+	go work()
 	var m msg
 	for {
 		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
@@ -331,6 +356,7 @@ func main() {
 	if hook != 0 {
 		pUnhook.Call(hook)
 	}
+	afterClose()
 }
 
 // installedCopy reports whether the program runs from Program Files, where the installer owns the helm:// registration
@@ -456,6 +482,10 @@ func connect() {
 	}
 	sess = s
 	connected.Store(true)
+	go func() {
+		rememberServer(link.Server)
+		look(link.Server)
+	}()
 	s.Tune(quality, fpsCap, 1)
 	err = s.Run()
 	connected.Store(false)
@@ -486,14 +516,17 @@ func createWindow() error {
 		callOrdinal(135, 2) // SetPreferredAppMode(ForceDark)
 		callOrdinal(136, 0) // FlushMenuThemes
 	}
-	icon, _, _ := pIconFromRes.Call(uintptr(unsafe.Pointer(&iconPNG[0])), uintptr(len(iconPNG)), 1, 0x00030000, 0, 0, 0)
+	icon, small := loadIcon(inst, 11), loadIcon(inst, 49) // SM_CXICON, SM_CXSMICON
 	cb := syscall.NewCallback(wndProc)
-	wc := wndClass{Size: uint32(unsafe.Sizeof(wndClass{})), WndProc: cb, Instance: inst, Icon: icon, IconSm: icon, Cursor: cur, Background: black, ClassName: u16("HelmViewerWindow")}
+	wc := wndClass{Size: uint32(unsafe.Sizeof(wndClass{})), WndProc: cb, Instance: inst, Icon: icon, IconSm: small, Cursor: cur, Background: black, ClassName: u16("HelmViewerWindow")}
 	if r, _, e := pRegisterClass.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
 		return e
 	}
 	buildMenus()
 	w, h := int(1280*scale), int(720*scale)+barHeight()
+	if home {
+		w, h = int(640*scale), int(400*scale)
+	}
 	if sw, _, _ := pGetSysMetrics.Call(0); sw > 0 && int(sw) < w+80 {
 		w = int(sw) - 80
 		h = w*9/16 + barHeight()
@@ -525,6 +558,16 @@ func createWindow() error {
 	return nil
 }
 
+// loadIcon picks the drawing made for the size that Windows shows, from the program's resources.
+func loadIcon(inst, metric uintptr) uintptr {
+	n, _, _ := pGetSysMetrics.Call(metric)
+	if h, _, _ := pLoadImage.Call(inst, 1, 1, n, n, 0); h != 0 { // IMAGE_ICON
+		return h
+	}
+	h, _, _ := pIconFromRes.Call(uintptr(unsafe.Pointer(&iconPNG[0])), uintptr(len(iconPNG)), 1, 0x00030000, 0, 0, 0)
+	return h // built without resources
+}
+
 // buildMenus makes the menus that open under the buttons of the bar.
 func buildMenus() {
 	menu := func() uintptr { m, _, _ := pCreatePopup.Call(); return m }
@@ -551,6 +594,8 @@ func buildMenus() {
 	add(v, 0, idHalf, "Half size (much less data)")
 	add(v, 0x800, 0, "")
 	add(v, 0, idClose, "Disconnect")
+	add(v, 0x800, 0, "")
+	add(v, 0x1, idVersion, "Helm Viewer "+version)
 	pCheckRadio.Call(v, idQLow, idQHigh, idQMed, 0)
 	pCheckRadio.Call(v, idF15, idF60, idF60, 0)
 }
@@ -641,7 +686,12 @@ func clientSize() (int, int) {
 	return int(r.R), int(r.B)
 }
 
-func barHeight() int { return ui.BarHeight(scale) }
+func barHeight() int {
+	if home {
+		return 0
+	}
+	return ui.BarHeight(scale)
+}
 
 // live says whether the PC's picture is on the screen; before that and afterwards there is a page of ours.
 func live() bool {
@@ -657,7 +707,7 @@ func waitingPage() bool {
 }
 
 // barVisible says whether the bar is on the screen; in full screen it comes down when the mouse touches the top edge.
-func barVisible() bool { return !fullscreen || barShown || !connected.Load() }
+func barVisible() bool { return !home && (!fullscreen || barShown || !connected.Load()) }
 
 // imageRect is where the PC's picture sits inside the window.
 func imageRect() (x, y, w, h int) {
@@ -731,6 +781,13 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 	case msgStatus:
 		if brokenAt.Load() != 0 { // the PC lets go of them by itself
 			held, dragging = map[int]bool{}, false
+		}
+		pInvalidate.Call(h, 0, 0)
+		return 0
+	case msgUpdate:
+		if in := newVersion.Load(); in != nil && !home {
+			pDeleteMenu.Call(viewMenu, idVersion, 0)
+			pAppendMenu.Call(viewMenu, 0x1, idVersion, uintptr(unsafe.Pointer(u16("Helm Viewer "+version+", "+in.Version+" follows when you close it"))))
 		}
 		pInvalidate.Call(h, 0, 0)
 		return 0
@@ -1090,6 +1147,10 @@ func press(id string) {
 	case "view":
 		drop(viewMenu)
 	case "go":
+		if home {
+			homeButton()
+			return
+		}
 		if sess != nil && asking.Load() == askNow {
 			asking.Store(askSkip)
 			go sess.ConnectNow()
@@ -1098,7 +1159,59 @@ func press(id string) {
 	}
 }
 
+// homeButton acts on the button of the page that the Start menu opens.
+func homeButton() {
+	switch updState.Load() {
+	case updAvailable:
+		if portable {
+			restart = true
+		} else if startTask() != nil {
+			updState.Store(updNotStarted)
+			pInvalidate.Call(hwnd, 0, 0)
+			return
+		}
+		pPostMessage.Call(hwnd, wmClose, 0, 0)
+	case updChecking, updNoServer:
+	default:
+		go look(serverOf(registry.CURRENT_USER, viewerKey))
+	}
+}
+
+// homePage is what the Start menu opens: which version this is, and whether there is a newer one.
+func homePage() ui.Page {
+	p := ui.Page{Title: "Helm Viewer", Text: "Version " + version, Festive: festive, Hover: hover == "go", Spin: -1,
+		Note: "To see a PC, open it in the Helm Cloud console and choose Remote screen."}
+	switch updState.Load() {
+	case updChecking:
+		p.Text += "\nLooking for a newer version…"
+		p.Spin = float64(time.Since(started).Milliseconds()%1600) / 1600
+	case updCurrent:
+		p.Text += ", up to date"
+		p.Button = "Check again"
+	case updAvailable:
+		p.Text = "Version " + newVersion.Load().Version + " is ready. You have " + version + "."
+		p.Button = "Update now"
+		p.Note = "Helm Viewer closes for the update. You can open it again after about a minute."
+		if portable {
+			p.Note = "Helm Viewer closes for the update and opens again by itself."
+		}
+	case updFailed:
+		p.Text += "\nYour Helm Cloud server did not answer."
+		p.Button = "Try again"
+	case updNoServer:
+		p.Note += " After the first time Helm Viewer also keeps itself up to date."
+	case updNotStarted:
+		p.Text += "\nWindows did not start the update."
+		p.Button = "Try again"
+		p.Note = "If it happens again, install Helm Viewer once more from Download agent in the console."
+	}
+	return p
+}
+
 func page() ui.Page {
+	if home {
+		return homePage()
+	}
 	st, _ := statusText.Load().(string)
 	p := ui.Page{Title: link.Name, Text: st, Festive: festive, Hover: hover == "go", Spin: float64(time.Since(started).Milliseconds()%1600) / 1600}
 	if p.Title == "" {

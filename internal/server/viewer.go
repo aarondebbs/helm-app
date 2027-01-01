@@ -120,6 +120,27 @@ func (s *Server) handleViewerState(w http.ResponseWriter, r *http.Request, sess 
 	writeJSON(w, 200, map[string]any{"state": t.state, "msg": t.msg, "now": t.now, "code": t.code})
 }
 
+func viewerFile(name string) bool {
+	return name == "Helm-Viewer-Setup.msi" || name == "Helm-Viewer.exe"
+}
+
+// handleViewerUpdate tells Helm Viewer about a newer version of itself. It needs no sign-in: the files are public, and the
+// viewer checks their signature. A version ahead of this server waits until the server has been updated.
+func (s *Server) handleViewerUpdate(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("file")
+	if !viewerFile(name) {
+		writeErr(w, 400, "no such file")
+		return
+	}
+	f, ok := s.readDistSig(name)
+	v, known := s.readDistVersion(name)
+	if !ok || !known || !semverNewer(v, r.URL.Query().Get("cur")) || semverNewer(v, s.cfg.Version) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(w, 200, proto.UpdateInfo{Version: v, URL: "/dl/" + name, SHA256: f.SHA256, Sig: f.Sig})
+}
+
 var errNeedCode = errors.New("stepup_required")
 
 // connectNow starts a remote screen without waiting for the person at the PC to answer. It asks for a code entered a moment

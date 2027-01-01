@@ -51,7 +51,8 @@ for arch in amd64 arm64; do
       -file "$OUT/agent/helm-agent-windows-$arch.exe" -out "$OUT/server-data/releases"
 done
 # Helm Viewer: the native remote-screen app for administrators (Windows; it also runs on Windows-on-ARM through emulation).
-GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w -X main.version=$VERSION" -o "$OUT/server-data/dist/Helm-Viewer.exe" ./cmd/helm-viewer
+go run ./tools/mkwinres -version "$VERSION" -out cmd/helm-viewer -icon cmd/helm-viewer/icon.ico -desc "Helm Viewer" -file Helm-Viewer.exe -product "Helm Viewer" -manifest=false
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w -X main.version=$VERSION -X main.updatePubKey=$PUB" -o "$OUT/server-data/dist/Helm-Viewer.exe" ./cmd/helm-viewer
 sign_pe "$OUT/server-data/dist/Helm-Viewer.exe"
 installer/build-viewer-msi.sh "$VERSION" "$OUT/server-data/dist/Helm-Viewer.exe" "$OUT/server-data/dist/Helm-Viewer-Setup.msi"
 sign_pe "$OUT/server-data/dist/Helm-Viewer-Setup.msi"

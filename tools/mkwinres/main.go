@@ -1,14 +1,17 @@
 // Command mkwinres writes the Windows resources (application manifest and version
-// information) of the agent as COFF .syso objects that "go build" links automatically.
+// information) of the agent, and the icon and version information of Helm Viewer, as COFF .syso objects that "go build" links automatically.
 // Binaries that carry a proper manifest and version block are treated far less
 // suspiciously by antivirus heuristics than anonymous executables.
 //
 //	go run ./tools/mkwinres -version 0.4.0 -out cmd/helm-agent
+//
+// build.sh passes the other flags for Helm Viewer.
 package main
 
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -71,7 +74,7 @@ func verBlock(key string, valueLen int, typ uint16, value []byte, children ...[]
 	return out
 }
 
-func versionInfo(version string) []byte {
+func versionInfo(version, desc, file, product string) []byte {
 	parts := [4]uint16{}
 	for i, p := range strings.SplitN(version, ".", 4) {
 		n, _ := strconv.Atoi(p)
@@ -83,9 +86,9 @@ func versionInfo(version string) []byte {
 	str := func(k, v string) []byte {
 		return verBlock(k, len(u16(v))/2+1, 1, append(u16(v), 0, 0))
 	}
-	fields := [][2]string{{"CompanyName", "Helm"}, {"FileDescription", "Helm management agent"}, {"FileVersion", version},
-		{"InternalName", "helm-agent"}, {"LegalCopyright", "Helm"}, {"OriginalFilename", "helm-agent.exe"},
-		{"ProductName", "Helm"}, {"ProductVersion", version}}
+	fields := [][2]string{{"CompanyName", "Helm"}, {"FileDescription", desc}, {"FileVersion", version},
+		{"InternalName", strings.TrimSuffix(file, ".exe")}, {"LegalCopyright", "Helm"}, {"OriginalFilename", file},
+		{"ProductName", product}, {"ProductVersion", version}}
 	var kids [][]byte
 	for _, f := range fields {
 		k := str(f[0], f[1])
@@ -102,46 +105,79 @@ func versionInfo(version string) []byte {
 	return verBlock("VS_VERSION_INFO", 52, 0, fixed.Bytes(), sfi, vfi)
 }
 
-// buildRsrc lays out the resource tree and returns the section bytes and the offsets of the
-// two OffsetToData fields that need relocations.
-func buildRsrc(blobs map[uint32][]byte) ([]byte, []uint32) {
-	types := []uint32{16, 24} // RT_VERSION, RT_MANIFEST (ascending)
-	var b bytes.Buffer
+// resource is one entry of the resource tree.
+type resource struct {
+	typ, id uint32
+	data    []byte
+}
+
+// buildRsrc lays out the resource tree and returns the section bytes and the offsets of the OffsetToData fields that need
+// relocations. The resources must be sorted by type and number.
+func buildRsrc(res []resource) ([]byte, []uint32) {
+	var types []uint32
+	byType := map[uint32][]resource{}
+	for _, r := range res {
+		if byType[r.typ] == nil {
+			types = append(types, r.typ)
+		}
+		byType[r.typ] = append(byType[r.typ], r)
+	}
+	var b, data bytes.Buffer
 	w := func(v ...uint32) { binary.Write(&b, binary.LittleEndian, v) }
-	dir := func(n uint16) {
+	dir := func(n int) {
 		w(0, 0)
-		binary.Write(&b, binary.LittleEndian, [3]uint16{0, 0, 0}) // major, minor, named
-		binary.Write(&b, binary.LittleEndian, n)
+		binary.Write(&b, binary.LittleEndian, [4]uint16{0, 0, 0, uint16(n)}) // major, minor, named, numbered
 	}
-	// root
-	dir(2)
-	rootAt := 16
-	_ = rootAt
-	nameDirAt := func(i int) uint32 { return uint32(32 + i*48) }
-	langDirAt := func(i int) uint32 { return nameDirAt(i) + 24 }
-	for i, t := range types {
-		w(t, 0x80000000|nameDirAt(i))
+	// one table of types, a table of numbers for each type, a table of languages for each resource, then where the data is
+	nums := uint32(16 + 8*len(types))
+	langs := nums + uint32(16*len(types)+8*len(res))
+	entries := langs + uint32(24*len(res))
+	blobs := entries + uint32(16*len(res))
+	dir(len(types))
+	at := nums
+	for _, t := range types {
+		w(t, 0x80000000|at)
+		at += uint32(16 + 8*len(byType[t]))
 	}
-	for i := range types {
+	n := uint32(0)
+	for _, t := range types {
+		dir(len(byType[t]))
+		for _, r := range byType[t] {
+			w(r.id, 0x80000000|(langs+24*n))
+			n++
+		}
+	}
+	for i := range res {
 		dir(1)
-		w(1, 0x80000000|langDirAt(i))
-		dir(1)
-		w(0x409, 128+uint32(i)*16)
+		w(0x409, entries+16*uint32(i))
 	}
 	var relocs []uint32
-	off := uint32(160)
-	var data bytes.Buffer
-	for i, t := range types {
-		blob := blobs[t]
-		relocs = append(relocs, uint32(128+i*16))
-		w(off+uint32(data.Len()), uint32(len(blob)), 0, 0)
-		data.Write(blob)
+	for i, r := range res {
+		relocs = append(relocs, entries+16*uint32(i))
+		w(blobs+uint32(data.Len()), uint32(len(r.data)), 0, 0)
+		data.Write(r.data)
 		for data.Len()%4 != 0 {
 			data.WriteByte(0)
 		}
 	}
 	b.Write(data.Bytes())
 	return b.Bytes(), relocs
+}
+
+// iconResources splits an .ico file into its pictures (type 3) and the group that lists them (type 14, number 1).
+func iconResources(ico []byte) (pics []resource, group resource, err error) {
+	if len(ico) < 6 || binary.LittleEndian.Uint16(ico[2:]) != 1 {
+		return nil, group, errors.New("not an .ico file")
+	}
+	n := int(binary.LittleEndian.Uint16(ico[4:]))
+	g := append([]byte{}, ico[:6]...)
+	for i := range n {
+		e := ico[6+16*i : 22+16*i]
+		size, off := binary.LittleEndian.Uint32(e[8:]), binary.LittleEndian.Uint32(e[12:])
+		pics = append(pics, resource{3, uint32(i + 1), ico[off : off+size]})
+		g = binary.LittleEndian.AppendUint16(append(g, e[:12]...), uint16(i+1))
+	}
+	return pics, resource{14, 1, g}, nil
 }
 
 func coff(machine, relocType uint16, rsrc []byte, relocs []uint32) []byte {
@@ -193,6 +229,11 @@ func coff(machine, relocType uint16, rsrc []byte, relocs []uint32) []byte {
 func main() {
 	version := flag.String("version", "0.0.0", "agent version")
 	out := flag.String("out", ".", "directory to write the .syso files to")
+	icon := flag.String("icon", "", ".ico file to add")
+	desc := flag.String("desc", "Helm management agent", "what the program is, as Windows shows it")
+	file := flag.String("file", "helm-agent.exe", "name of the program file")
+	product := flag.String("product", "Helm", "product name")
+	manifest := flag.Bool("manifest", true, "add the agent's application manifest")
 	flag.Parse()
 	v := strings.TrimPrefix(*version, "v")
 	if i := strings.IndexAny(v, "-+"); i >= 0 {
@@ -201,8 +242,25 @@ func main() {
 	for len(strings.Split(v, ".")) < 4 {
 		v += ".0"
 	}
-	blobs := map[uint32][]byte{16: versionInfo(v), 24: []byte(fmt.Sprintf(manifestXML, v))}
-	rsrc, relocs := buildRsrc(blobs)
+	fail := func(err error) {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	var res []resource
+	if *icon != "" {
+		b, err := os.ReadFile(*icon)
+		fail(err)
+		pics, group, err := iconResources(b)
+		fail(err)
+		res = append(pics, group)
+	}
+	res = append(res, resource{16, 1, versionInfo(v, *desc, *file, *product)})
+	if *manifest {
+		res = append(res, resource{24, 1, []byte(fmt.Sprintf(manifestXML, v))})
+	}
+	rsrc, relocs := buildRsrc(res)
 	for _, t := range []struct {
 		arch    string
 		machine uint16
@@ -210,8 +268,7 @@ func main() {
 	}{{"amd64", 0x8664, 3}, {"arm64", 0xAA64, 2}} {
 		p := filepath.Join(*out, "resource_windows_"+t.arch+".syso")
 		if err := os.WriteFile(p, coff(t.machine, t.reloc, rsrc, relocs), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			fail(err)
 		}
 	}
 }

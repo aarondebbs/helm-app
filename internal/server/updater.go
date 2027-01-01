@@ -300,9 +300,9 @@ func (s *Server) importAgents(ctx context.Context, m *relManifest, urls map[stri
 			}
 		} else if st, err := os.Stat(filepath.Join(s.cfg.DataDir, "dist", f.Name)); err == nil && st.Size() > 0 {
 			if cur, ok := s.readDistVersion(f.Name); ok && !semverNewer(m.Version, cur) {
-				if _, ok := s.readDistSig(f.Name); ok || !strings.HasSuffix(f.Name, ".pkg") || cur != m.Version {
+				if _, ok := s.readDistSig(f.Name); ok || !checkedByReceiver(f.Name) || cur != m.Version {
 					continue
-				} // a Mac package that a server from before 2.1.14 fetched, without its signature
+				} // fetched by an older server, which did not keep its signature
 			}
 		}
 		raw, ok := urls[f.Name]
@@ -359,6 +359,12 @@ func (s *Server) installAgentRelease(version string, f relFile, dir string, data
 	return writeAtomic(filepath.Join(base, "latest.json"), meta, 0o644)
 }
 
+// checkedByReceiver says whether a file's signature is kept next to it, for those who check it themselves: agents on a Mac
+// (see handleAgentMacApp) and Helm Viewer (see handleViewerUpdate).
+func checkedByReceiver(name string) bool {
+	return strings.HasSuffix(name, ".pkg") || viewerFile(name)
+}
+
 func (s *Server) installDist(version string, f relFile, data []byte) error {
 	mode := os.FileMode(0o644)
 	if strings.HasSuffix(f.Name, ".sh") {
@@ -368,7 +374,7 @@ func (s *Server) installDist(version string, f relFile, data []byte) error {
 	if err := writeAtomic(p, data, mode); err != nil {
 		return err
 	}
-	if strings.HasSuffix(f.Name, ".pkg") { // agents on a Mac check it themselves (see handleAgentMacApp)
+	if checkedByReceiver(f.Name) {
 		sig, _ := json.Marshal(f)
 		if err := writeAtomic(p+".sig", sig, 0o644); err != nil {
 			return err

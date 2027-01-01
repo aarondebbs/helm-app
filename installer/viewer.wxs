@@ -4,7 +4,8 @@
     Helm Viewer installer: the native remote-screen app for administrators.
     Installs for all users into Program Files, adds a Start menu entry, registers the helm:// link the console uses to
     open it, and appears in Settings > Apps so it can be removed and installed again at will.
-    Build variables: -D VERSION=x.y.z  -D ViewerExe=path\to\Helm-Viewer.exe
+    build-viewer-msi.sh adds what wixl cannot express: the task that keeps Helm Viewer up to date.
+    Build variables: -D VERSION=x.y.z  -D ViewerExe=path\to\Helm-Viewer.exe  -D Icon=path\to\icon.ico
   -->
   <Product Id="*" Name="Helm Viewer" Language="1033" Version="$(var.VERSION)" Manufacturer="Helm"
            UpgradeCode="9D4C2A71-6E38-4F15-B7A0-3C58E1D92F64">
@@ -13,6 +14,9 @@
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of Helm Viewer is already installed." />
     <Media Id="1" Cabinet="viewer.cab" EmbedCab="yes" />
+
+    <Icon Id="HelmViewer.ico" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="HelmViewer.ico" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
@@ -24,7 +28,7 @@
     <DirectoryRef Id="INSTALLDIR">
       <Component Id="ViewerExe" Guid="5E7B1C93-A204-4D68-9F3B-0A6D82C41E57" Win64="yes">
         <File Id="HelmViewerExe" Name="Helm-Viewer.exe" Source="$(var.ViewerExe)" KeyPath="yes">
-          <Shortcut Id="ViewerStartMenu" Directory="ProgramMenuFolder" Name="Helm Viewer" Advertise="yes" />
+          <Shortcut Id="ViewerStartMenu" Directory="ProgramMenuFolder" Name="Helm Viewer" Advertise="yes" Icon="HelmViewer.ico" IconIndex="0" />
         </File>
       </Component>
 

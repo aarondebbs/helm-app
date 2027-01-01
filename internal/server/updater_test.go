@@ -294,3 +294,49 @@ func TestMacPackageForAgents(t *testing.T) {
 		t.Errorf("a stranger: %d", c)
 	}
 }
+
+// Helm Viewer asks for its own update. A server from before 2.1.16 kept no signature for it and fetches the file again.
+func TestViewerUpdateOffer(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	const name = "Helm-Viewer-Setup.msi"
+	rel := buildFakeRelease(t, priv, "0.4.0", false)
+	msi := []byte("the installer")
+	sum := sha256.Sum256(msi)
+	f := relFile{Name: name, Kind: "dist", SHA256: hex.EncodeToString(sum[:])}
+	f.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, proto.SignedMessage("0.4.0", "dist", name, f.SHA256)))
+	rel.files[name], rel.man.Files = msi, append(rel.man.Files, f)
+	s := updServer(t, serveRelease(t, rel).URL, pub, "0.4.0")
+	old := filepath.Join(s.cfg.DataDir, "dist", name)
+	if err := writeAtomic(old, msi, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeAtomic(old+".version", []byte("0.4.0"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(file, cur string) (int, proto.UpdateInfo) {
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/viewer/update?file="+file+"&cur="+cur, nil))
+		var in proto.UpdateInfo
+		_ = json.Unmarshal(w.Body.Bytes(), &in)
+		return w.Code, in
+	}
+	if c, _ := ask(name, "0.3.0"); c != 204 {
+		t.Fatalf("without a signature: %d", c)
+	}
+	if err := s.checkUpdates(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+	if c, in := ask(name, "0.3.0"); c != 200 || in.Version != "0.4.0" || in.SHA256 != f.SHA256 || in.Sig != f.Sig {
+		t.Fatalf("%d %+v", c, in)
+	}
+	if c, _ := ask(name, "0.4.0"); c != 204 {
+		t.Errorf("the same version: %d", c)
+	}
+	if c, _ := ask("Helm-Agent.msi", "0.3.0"); c != 400 {
+		t.Errorf("another file: %d", c)
+	}
+	s.cfg.Version = "0.3.9" // the release is ahead of the server
+	if c, _ := ask(name, "0.3.0"); c != 204 {
+		t.Errorf("ahead of the server: %d", c)
+	}
+}

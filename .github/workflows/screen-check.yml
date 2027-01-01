@@ -21,6 +21,7 @@ jobs:
         with: { go-version-file: go.mod, check-latest: true, cache: false }
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq msitools wixl
+          go run ./tools/mkwinres -version 9.9.9 -out cmd/helm-viewer -icon cmd/helm-viewer/icon.ico -desc "Helm Viewer" -file Helm-Viewer.exe -product "Helm Viewer" -manifest=false
           GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui -X main.version=9.9.9" -o Helm-Viewer.exe ./cmd/helm-viewer
           installer/build-viewer-msi.sh 9.9.9 Helm-Viewer.exe Helm-Viewer-Setup.msi
       - uses: actions/upload-artifact@v4

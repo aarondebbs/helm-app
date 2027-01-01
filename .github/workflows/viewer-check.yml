@@ -1,0 +1,50 @@
+name: viewer-check
+# Installs Helm Viewer on a throwaway Windows machine and lets it update itself: from the task, from its window, as a portable
+# copy, and not while a window is open or when the file is not the signed one. It publishes nothing.
+on:
+  push:
+    paths: ['cmd/helm-viewer/**', 'internal/viewer/update/**', 'installer/viewer.wxs', 'installer/build-viewer-msi.sh', 'tools/mkwinres/**', '.github/workflows/viewer-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: viewer-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - name: Two versions, signed with a key made for this run
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq msitools wixl
+          go build -o helm-sign ./cmd/helm-sign
+          ./helm-sign keygen -out "$RUNNER_TEMP/test.key"
+          PUB=$(./helm-sign pub -key "$RUNNER_TEMP/test.key" | tail -n1 | tr -d '[:space:]')
+          for v in 9.9.8 9.9.9; do
+            mkdir -p rel/$v
+            go run ./tools/mkwinres -version $v -out cmd/helm-viewer -icon cmd/helm-viewer/icon.ico -desc "Helm Viewer" -file Helm-Viewer.exe -product "Helm Viewer" -manifest=false
+            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w -X main.version=$v -X main.updatePubKey=$PUB" -o rel/$v/Helm-Viewer.exe ./cmd/helm-viewer
+            installer/build-viewer-msi.sh $v rel/$v/Helm-Viewer.exe rel/$v/Helm-Viewer-Setup.msi
+            ./helm-sign manifest -key "$RUNNER_TEMP/test.key" -version $v -dir rel/$v
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: viewer-two-versions, path: rel, retention-days: 1 }
+  update:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, check-latest: true, cache: false }
+      - uses: actions/download-artifact@v4
+        with: { name: viewer-two-versions, path: rel }
+      - name: It updates itself
+        shell: bash
+        run: VIEWER_RELEASES="$(cygpath -w "$PWD/rel")" VIEWER_SHOTS="$(cygpath -w "$PWD/shots")" go test ./cmd/helm-viewer -run TestUpdatesItself -v -count=1 -timeout 15m
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: viewer-shots, path: shots, retention-days: 5 }

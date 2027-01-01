@@ -7,10 +7,25 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be x.y.z" >&2; exit 1; }
 command -v wixl >/dev/null && command -v msibuild >/dev/null || { echo "install msitools (wixl, msibuild)" >&2; exit 1; }
 rm -f "$OUT"
-wixl -a x64 -D "VERSION=$VERSION" -D "ViewerExe=$EXE" -o "$OUT" "$HERE/viewer.wxs"
+wixl -a x64 -D "VERSION=$VERSION" -D "ViewerExe=$EXE" -D "Icon=$HERE/../cmd/helm-viewer/icon.ico" -o "$OUT" "$HERE/viewer.wxs"
 msibuild "$OUT" -q "INSERT INTO \`LaunchCondition\` (\`Condition\`,\`Description\`) VALUES ('Installed OR VersionNT >= 603','Helm Viewer needs Windows 8.1 or newer.')"
 # A portable copy registers helm:// for its own user, and Windows prefers that to ours even when the copy is gone. Remove it.
 # (Root 1 is HKEY_CURRENT_USER; "-" removes the whole key.)
 msibuild "$OUT" -q "CREATE TABLE \`RemoveRegistry\` (\`RemoveRegistry\` CHAR(72) NOT NULL, \`Root\` SHORT NOT NULL, \`Key\` CHAR(255) NOT NULL LOCALIZABLE, \`Name\` CHAR(255) LOCALIZABLE, \`Component_\` CHAR(72) NOT NULL PRIMARY KEY \`RemoveRegistry\`)" 2>/dev/null || true
 msibuild "$OUT" -q "INSERT INTO \`RemoveRegistry\` (\`RemoveRegistry\`,\`Root\`,\`Key\`,\`Name\`,\`Component_\`) VALUES ('OldUserLink',1,'Software\Classes\helm','-','ViewerProtocol')"
+# The task that keeps it up to date (cmd/helm-viewer/update_windows.go), and the clean-up when it is uninstalled for good.
+# Type 3170: a program, run as SYSTEM while files are changed; its failure does not fail the installation.
+q() { msibuild "$OUT" -q "$1"; }
+# The old version goes only once the new one can be rolled back, so an update that fails leaves the old one in place.
+q "UPDATE \`InstallExecuteSequence\` SET \`Sequence\`=1501 WHERE \`Action\`='RemoveExistingProducts'"
+msibuild "$OUT" -q "CREATE TABLE \`CustomAction\` (\`Action\` CHAR(72) NOT NULL, \`Type\` SHORT NOT NULL, \`Source\` CHAR(72), \`Target\` CHAR(255), \`ExtendedType\` LONG PRIMARY KEY \`Action\`)" >/dev/null 2>&1 || true
+q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('AddTask',3170,'INSTALLDIR','\"[INSTALLDIR]Helm-Viewer.exe\" --add-task')"
+q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('CleanTask',3170,'TARGETDIR','\"[System64Folder]schtasks.exe\" /delete /tn \"Helm Viewer update\" /f')"
+q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('CleanUpdates',3170,'TARGETDIR','\"[System64Folder]cmd.exe\" /c rd /s /q \"[INSTALLDIR]update\"')"
+q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('CleanTries',3170,'TARGETDIR','\"[System64Folder]reg.exe\" delete \"HKLM\SOFTWARE\Helm Viewer\" /f /reg:64')"
+q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('AddTask','NOT REMOVE',5850)"
+n=3490
+for a in CleanTask CleanUpdates CleanTries; do
+  q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('$a','REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE',$n)"; n=$((n+1))
+done
 echo "built $OUT ($(stat -c %s "$OUT") bytes)"
