@@ -4,7 +4,7 @@ name: viewer-check
 # older versions. It publishes nothing.
 on:
   push:
-    paths: ['cmd/helm-viewer/**', 'internal/viewer/update/**', 'installer/*.wxs', 'installer/build-*msi.sh', 'tools/**', '.github/workflows/viewer-check.yml']
+    paths: ['cmd/helm-viewer/**', 'cmd/helm-server/**', 'internal/viewer/update/**', 'installer/*.wxs', 'installer/build-*msi.sh', 'tools/**', '.github/workflows/viewer-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
