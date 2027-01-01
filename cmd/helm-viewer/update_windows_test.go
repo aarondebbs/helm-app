@@ -227,6 +227,11 @@ $r=Start-Process cmd.exe -ArgumentList '/c','echo x > "` + inst + `\update\x.txt
 	until("the portable window", 20*time.Second, func() bool { return window() != 0 })
 	time.Sleep(2 * time.Second)
 	first := window()
+	busy, err := os.Open(own) // as a virus scanner would
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(5*time.Second, func() { busy.Close() })
 	pressButton()
 	until("the portable copy is new", time.Minute, func() bool { return bytesOf(own) == fresh })
 	until("it opens again", 30*time.Second, func() bool { return window() != 0 && window() != first })

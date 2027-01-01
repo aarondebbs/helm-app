@@ -1180,7 +1180,7 @@ func homeButton() {
 // homePage is what the Start menu opens: which version this is, and whether there is a newer one.
 func homePage() ui.Page {
 	p := ui.Page{Title: "Helm Viewer", Text: "Version " + version, Festive: festive, Hover: hover == "go", Spin: -1,
-		Note: "To see a PC, open it in the Helm Cloud console and choose Remote screen."}
+		Note: "To see a PC, choose Remote screen in the Helm Cloud console."}
 	switch updState.Load() {
 	case updChecking:
 		p.Text += "\nLooking for a newer version…"

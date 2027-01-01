@@ -62,31 +62,40 @@ jobs:
         run: VIEWER_RELEASES="$(cygpath -w "$PWD/rel")" go test ./cmd/helm-viewer -run TestUpdatesItself -v -count=1 -timeout 15m
   installers: # installed over an older version, and over one that has updated its program by itself, the program has to be there
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: Helm-Agent, svc: HelmAgent, exe: 'C:\Program Files\Helm\helm-agent.exe' }
+          - { n: Helm-Server, svc: HelmServer, exe: 'C:\Program Files\Helm Server\helm-server.exe' }
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with: { name: viewer-two-versions, path: rel }
-      - name: The agent and the server survive a newer installer
+      - name: A newer installer puts its program in place
         shell: pwsh
         run: |
-          $old = '2.1.15'; $bad = 0
-          foreach ($x in @(@('Helm-Agent','HelmAgent','C:\Program Files\Helm\helm-agent.exe'), @('Helm-Server','HelmServer','C:\Program Files\Helm Server\helm-server.exe'))) {
-            $n, $svc, $exe = $x
-            curl.exe -fsSL --retry 3 -o "$n-old.msi" "https://github.com/aarondebbs/helm-app/releases/download/v$old/$n.msi"
-            $new = (Get-FileHash "rel\other\$(Split-Path $exe -Leaf)").Hash
-            foreach ($self in $false, $true) {
-              function run($a) { $p = Start-Process msiexec -ArgumentList "$a /qn SERVER=https://127.0.0.1:9 TOKEN=hlm_x" -PassThru -Wait; "$n $a exit $($p.ExitCode)" }
-              run "/i $n-old.msi"
-              if (-not (Test-Path $exe)) { "no $exe"; $bad++ }
-              if ($self) { # as after an update without the installer
-                Stop-Service $svc -Force; Copy-Item "rel\other\$(Split-Path $exe -Leaf)" $exe -Force; (Get-Item $exe).LastWriteTime = Get-Date; Start-Service $svc
-              }
-              run "/i rel\other\$n.msi"
-              $ok = (Test-Path $exe) -and (Get-FileHash $exe).Hash -eq $new -and (Get-Service $svc -ErrorAction SilentlyContinue).Status -eq 'Running'
-              "$n, updated by itself before: $self, fine: $ok"
-              if (-not $ok) { $bad++ }
-              run "/x rel\other\$n.msi"
+          $bad = 0; $n = '${{ matrix.n }}'; $svc = '${{ matrix.svc }}'; $exe = '${{ matrix.exe }}'
+          $mine = "rel\other\$(Split-Path $exe -Leaf)"; $new = (Get-FileHash $mine).Hash
+          function run($a) {
+            $p = Start-Process msiexec -ArgumentList "$a /qn /l*v msi.log SERVER=https://127.0.0.1:9 TOKEN=hlm_x" -PassThru; $null = $p.Handle
+            if (-not $p.WaitForExit(100000)) { Get-Content msi.log -Tail 40 | Out-Host; throw "msiexec $a hangs" }
+            Write-Host "$(Get-Date -Format T) msiexec $a exit $($p.ExitCode)"
+          }
+          curl.exe -fsSL --retry 3 -o old.msi "https://github.com/aarondebbs/helm-app/releases/download/v2.1.15/$n.msi"
+          foreach ($self in $false, $true) {
+            run "/i old.msi"
+            if (-not (Test-Path $exe)) { throw "no $exe" }
+            if ($self) { # as after an update without the installer
+              sc.exe stop $svc | Out-Null; Start-Sleep 5; taskkill /f /im (Split-Path $exe -Leaf) 2>&1 | Out-Null; Start-Sleep 1
+              Copy-Item $mine $exe -Force; (Get-Item $exe).LastWriteTime = Get-Date; sc.exe start $svc | Out-Null
+              Write-Host "$(Get-Date -Format T) replaced"
             }
+            run "/i rel\other\$n.msi"
+            $ok = (Test-Path $exe) -and (Get-FileHash $exe).Hash -eq $new -and (Get-Service $svc -ErrorAction SilentlyContinue).Status -eq 'Running'
+            Write-Host "$n, updated by itself before: $self, fine: $ok"
+            if (-not $ok) { $bad++; Get-ChildItem (Split-Path $exe); Get-Service $svc -ErrorAction SilentlyContinue | Out-Host }
+            run "/x rel\other\$n.msi"
           }
           exit $bad

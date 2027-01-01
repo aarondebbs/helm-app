@@ -380,13 +380,24 @@ func replaceSelf(exe, from string, in *proto.UpdateInfo) error {
 		return err
 	}
 	_ = os.Remove(old)
-	if err := os.Rename(exe, old); err != nil {
+	if err := rename(exe, old); err != nil {
 		_ = os.Remove(fresh)
 		return err
 	}
-	if err := os.Rename(fresh, exe); err != nil {
-		_ = os.Rename(old, exe)
+	if err := rename(fresh, exe); err != nil {
+		_ = rename(old, exe)
 		return err
 	}
 	return nil
+}
+
+// rename tries for a while: a virus scanner or a backup may just be reading the file.
+func rename(from, to string) (err error) {
+	for range 40 {
+		if err = os.Rename(from, to); err == nil {
+			return nil
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return err
 }
