@@ -82,6 +82,10 @@ jobs:
             $p = Start-Process msiexec -ArgumentList "$a /qn /l*v msi.log SERVER=https://127.0.0.1:9 TOKEN=hlm_x" -PassThru; $null = $p.Handle
             if (-not $p.WaitForExit(100000)) { Get-Content msi.log -Tail 40 | Out-Host; throw "msiexec $a hangs" }
             Write-Host "$(Get-Date -Format T) msiexec $a exit $($p.ExitCode)"
+            if ($p.ExitCode) { # what went wrong, and what the program itself said
+              Select-String -Path msi.log -Pattern 'Return value 3|^Error|Error \d{4}|Info \d{4}|failed|Executing op: Service|StartServices|InstallFiles|File: ' | Select-Object -Last 60 | ForEach-Object { Write-Host "  $($_.Line)" }
+              Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=(Get-Date).AddMinutes(-2)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'Helm' } | Select-Object -First 15 | ForEach-Object { Write-Host "  event: $($_.ProviderName) $($_.Message)" }
+            }
           }
           curl.exe -fsSL --retry 3 -o old.msi "https://github.com/aarondebbs/helm-app/releases/download/v2.1.15/$n.msi"
           foreach ($self in $false, $true) {
