@@ -7,6 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be x.y.z" >&2; exit 1; }
 command -v wixl >/dev/null && command -v msibuild >/dev/null || { echo "install msitools (wixl, msibuild)" >&2; exit 1; }
 
+OUT=$(realpath -m "$OUT")
 rm -f "$OUT"
 wixl -a x64 -D "VERSION=$VERSION" -D "AgentExe=$EXE" -o "$OUT" "$HERE/helm.wxs"
 
@@ -43,6 +44,8 @@ q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`
 q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('CleanUpdates','REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE',3492)"
 
 # --- summary: mark as 64-bit / Windows Installer 5.0
+# Windows reads the tables in the order of their keys, which wixl and msibuild do not always keep.
+(cd "$HERE/.." && go run ./tools/msisort "$OUT")
 echo "built $OUT ($(stat -c %s "$OUT") bytes)"
 
 # --- personalisable template: the portal replaces these fixed-width placeholders with the server URL, the
@@ -55,3 +58,4 @@ cp "$OUT" "$TEMPLATE"
 for pair in "SERVER:$PH_SERVER" "TOKEN:$PH_TOKEN" "CONSENT:$PH_CONSENT"; do
   msibuild "$TEMPLATE" -q "INSERT INTO \`Property\` (\`Property\`,\`Value\`) VALUES ('${pair%%:*}','${pair#*:}')"
 done
+(cd "$HERE/.." && go run ./tools/msisort "$TEMPLATE")

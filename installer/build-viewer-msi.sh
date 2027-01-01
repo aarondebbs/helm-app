@@ -7,6 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be x.y.z" >&2; exit 1; }
 command -v wixl >/dev/null && command -v msibuild >/dev/null || { echo "install msitools (wixl, msibuild)" >&2; exit 1; }
 q() { msibuild "$OUT" -q "$1"; }
+OUT=$(realpath -m "$OUT")
 rm -f "$OUT"
 wixl -a x64 -D "VERSION=$VERSION" -D "ViewerExe=$EXE" -D "Icon=$HERE/../cmd/helm-viewer/icon.ico" -o "$OUT" "$HERE/viewer.wxs"
 msibuild "$OUT" -q "INSERT INTO \`LaunchCondition\` (\`Condition\`,\`Description\`) VALUES ('Installed OR VersionNT >= 603','Helm Viewer needs Windows 8.1 or newer.')"
@@ -33,4 +34,6 @@ n=3490
 for a in CleanTask CleanUpdates CleanTries; do
   q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('$a','REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE',$n)"; n=$((n+1))
 done
+# Windows reads the tables in the order of their keys, which wixl and msibuild do not always keep.
+(cd "$HERE/.." && go run ./tools/msisort "$OUT")
 echo "built $OUT ($(stat -c %s "$OUT") bytes)"
