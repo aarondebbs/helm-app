@@ -14,9 +14,11 @@ msibuild "$OUT" -q "INSERT INTO \`LaunchCondition\` (\`Condition\`,\`Description
 # (Root 1 is HKEY_CURRENT_USER; "-" removes the whole key.)
 msibuild "$OUT" -q "CREATE TABLE \`RemoveRegistry\` (\`RemoveRegistry\` CHAR(72) NOT NULL, \`Root\` SHORT NOT NULL, \`Key\` CHAR(255) NOT NULL LOCALIZABLE, \`Name\` CHAR(255) LOCALIZABLE, \`Component_\` CHAR(72) NOT NULL PRIMARY KEY \`RemoveRegistry\`)" 2>/dev/null || true
 msibuild "$OUT" -q "INSERT INTO \`RemoveRegistry\` (\`RemoveRegistry\`,\`Root\`,\`Key\`,\`Name\`,\`Component_\`) VALUES ('OldUserLink',1,'Software\Classes\helm','-','ViewerProtocol')"
-# wixl leaves the version of the file out. Windows would then keep an installed program, which has one, and remove it with the
-# old version: nothing would be left.
+# wixl leaves the version of the program out, and Helm also replaces its programs without the installer. By its usual rules
+# Windows Installer then keeps the program that is there, and removes it with the old version: nothing would be left. So name
+# the version, and always copy the files (the a in amus).
 q "UPDATE \`File\` SET \`Version\`='$VERSION.0', \`Language\`='1033' WHERE \`File\`='HelmViewerExe'"
+q "INSERT INTO \`Property\` (\`Property\`,\`Value\`) VALUES ('REINSTALLMODE','amus')"
 # The old version goes only once the new one can be rolled back, so an update that fails leaves the old one in place.
 q "UPDATE \`InstallExecuteSequence\` SET \`Sequence\`=1501 WHERE \`Action\`='RemoveExistingProducts'"
 # The task that keeps it up to date (cmd/helm-viewer/update_windows.go), and the clean-up when it is uninstalled for good.

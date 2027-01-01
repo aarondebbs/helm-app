@@ -117,6 +117,13 @@ func TestUpdatesItself(t *testing.T) {
 	if bytesOf(exe) != old {
 		t.Fatal("9.9.8 is not installed")
 	}
+	// an update that fails at the very end leaves the version that was there
+	if exec.Command("msiexec", "/i", filepath.Join(rel, "broken", update.Installer), "/qn").Run() == nil {
+		t.Error("the broken installer did not fail")
+	}
+	if bytesOf(exe) != old {
+		t.Fatal("a failed update did not leave the old version")
+	}
 	out, err := exec.Command("schtasks", "/query", "/tn", taskName, "/xml").CombinedOutput()
 	t.Logf("%s", out)
 	if err != nil {

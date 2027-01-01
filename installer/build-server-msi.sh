@@ -12,6 +12,12 @@ wixl -a x64 -D "VERSION=$VERSION" -D "ServerExe=$EXE" -o "$OUT" "$HERE/server.wx
 
 q() { msibuild "$OUT" -q "$1"; }
 
+# wixl leaves the version of the program out, and Helm also replaces its programs without the installer. By its usual rules
+# Windows Installer then keeps the program that is there, and removes it with the old version: nothing would be left. So name
+# the version, and always copy the files (the a in amus).
+q "UPDATE \`File\` SET \`Version\`='$VERSION.0', \`Language\`='1033' WHERE \`File\`='HelmServerExe'"
+q "INSERT INTO \`Property\` (\`Property\`,\`Value\`) VALUES ('REINSTALLMODE','amus')"
+
 q "INSERT INTO \`LaunchCondition\` (\`Condition\`,\`Description\`) VALUES ('Installed OR VersionNT >= 603','Helm Server needs Windows 10 / Server 2012 R2 or newer.')"
 q "INSERT INTO \`LaunchCondition\` (\`Condition\`,\`Description\`) VALUES ('Privileged','Helm Server must be installed by an administrator.')"
 

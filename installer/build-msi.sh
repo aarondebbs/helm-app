@@ -12,6 +12,12 @@ wixl -a x64 -D "VERSION=$VERSION" -D "AgentExe=$EXE" -o "$OUT" "$HERE/helm.wxs"
 
 q() { msibuild "$OUT" -q "$1"; }
 
+# wixl leaves the version of the program out, and Helm also replaces its programs without the installer. By its usual rules
+# Windows Installer then keeps the program that is there, and removes it with the old version: nothing would be left. So name
+# the version, and always copy the files (the a in amus).
+q "UPDATE \`File\` SET \`Version\`='$VERSION.0', \`Language\`='1033' WHERE \`File\`='HelmAgentExe'"
+q "INSERT INTO \`Property\` (\`Property\`,\`Value\`) VALUES ('REINSTALLMODE','amus')"
+
 # --- component conditions + Permanent (0x10) on the settings components
 for pair in "CfgServer:SERVER <> \"\"" "CfgToken:TOKEN <> \"\"" "CfgConsent:CONSENT <> \"\"" "CfgInsecure:ALLOWINSECURE = \"1\""; do
   c=${pair%%:*}; cond=${pair#*:}

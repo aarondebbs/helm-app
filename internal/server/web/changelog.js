@@ -8,6 +8,8 @@ const CHANGELOG = [
   ], better: [
     'The View menu of a remote screen shows the version of Helm Viewer, and whether a newer one follows when you close it.',
     'The portable Helm Viewer replaces itself with the new version when you close it.',
+  ], fixed: [
+    'Running the Windows installer of the agent over an agent that was already there could remove it and leave nothing in its place. The server installer and Helm Viewer are protected from this too.',
   ] },
   { v: '2.1.15', date: '2026-12-28', title: 'A calmer console', new: [
     'Everything that switches a PC off, on or to sleep is behind one Power button at the top of its page. It also wakes a PC that is offline.',

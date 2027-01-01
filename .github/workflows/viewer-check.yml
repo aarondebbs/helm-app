@@ -1,9 +1,10 @@
 name: viewer-check
 # Installs Helm Viewer on a throwaway Windows machine and lets it update itself: from the task, from its window, as a portable
-# copy, and not while a window is open or when the file is not the signed one. It publishes nothing.
+# copy, and not while a window is open or when the file is not the signed one. Also installs the agent and the server over
+# older versions. It publishes nothing.
 on:
   push:
-    paths: ['cmd/helm-viewer/**', 'internal/viewer/update/**', 'installer/viewer.wxs', 'installer/build-viewer-msi.sh', 'tools/mkwinres/**', '.github/workflows/viewer-check.yml']
+    paths: ['cmd/helm-viewer/**', 'internal/viewer/update/**', 'installer/*.wxs', 'installer/build-*msi.sh', 'tools/mkwinres/**', '.github/workflows/viewer-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +31,18 @@ jobs:
             installer/build-viewer-msi.sh $v rel/$v/Helm-Viewer.exe rel/$v/Helm-Viewer-Setup.msi
             ./helm-sign manifest -key "$RUNNER_TEMP/test.key" -version $v -dir rel/$v
           done
+      - name: One that fails at the end
+        run: |
+          mkdir -p rel/broken && cp rel/9.9.9/Helm-Viewer-Setup.msi rel/broken/
+          msibuild rel/broken/Helm-Viewer-Setup.msi -q "INSERT INTO \`CustomAction\` (\`Action\`,\`Type\`,\`Source\`,\`Target\`) VALUES ('Fail',3106,'INSTALLDIR','\"[INSTALLDIR]nothing.exe\"')"
+          msibuild rel/broken/Helm-Viewer-Setup.msi -q "INSERT INTO \`InstallExecuteSequence\` (\`Action\`,\`Condition\`,\`Sequence\`) VALUES ('Fail','NOT REMOVE',5860)"
+      - name: The agent and the server
+        run: |
+          mkdir -p rel/other
+          go run ./tools/mkwinres -version 9.9.9 -out cmd/helm-agent
+          for p in agent server; do GOOS=windows GOARCH=amd64 go build -ldflags "-X main.version=9.9.9" -o rel/other/helm-$p.exe ./cmd/helm-$p; done
+          installer/build-msi.sh 9.9.9 rel/other/helm-agent.exe rel/other/Helm-Agent.msi
+          installer/build-server-msi.sh 9.9.9 rel/other/helm-server.exe rel/other/Helm-Server.msi
       - name: The last version without an updater
         run: mkdir -p rel/2.1.15 && curl -fsSL --retry 3 -o rel/2.1.15/Helm-Viewer-Setup.msi https://github.com/aarondebbs/helm-app/releases/download/v2.1.15/Helm-Viewer-Setup.msi
       - uses: actions/upload-artifact@v4
@@ -47,17 +60,33 @@ jobs:
       - name: It updates itself
         shell: bash
         run: VIEWER_RELEASES="$(cygpath -w "$PWD/rel")" go test ./cmd/helm-viewer -run TestUpdatesItself -v -count=1 -timeout 15m
-  others: # temporary: do the agent and server installers keep their program when a newer one is installed over them?
+  installers: # installed over an older version, and over one that has updated its program by itself, the program has to be there
+    needs: build
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
-      - shell: pwsh
+      - uses: actions/download-artifact@v4
+        with: { name: viewer-two-versions, path: rel }
+      - name: The agent and the server survive a newer installer
+        shell: pwsh
         run: |
-          foreach ($n in 'Helm-Agent','Helm-Server') { foreach ($v in '2.1.14','2.1.15') {
-            curl.exe -fsSL --retry 3 -o "$n-$v.msi" "https://github.com/aarondebbs/helm-app/releases/download/v$v/$n.msi"
-            $p = Start-Process msiexec -ArgumentList "/i $n-$v.msi /qn /l*v $n-$v.log SERVER=https://127.0.0.1:9 TOKEN=hlm_x" -PassThru
-            if (-not $p.WaitForExit(150000)) { "$n $v still running"; $p.Kill() }
-            "$n $v exit $($p.ExitCode)"
-            Get-ChildItem 'C:\Program Files\Helm*' -Recurse -Filter *.exe | ForEach-Object { "  $($_.FullName) $($_.VersionInfo.FileVersion)" }
-            Get-Service Helm* | ForEach-Object { "  $($_.Name) $($_.Status)" }
-          } }
+          $old = '2.1.15'; $bad = 0
+          foreach ($x in @(@('Helm-Agent','HelmAgent','C:\Program Files\Helm\helm-agent.exe'), @('Helm-Server','HelmServer','C:\Program Files\Helm Server\helm-server.exe'))) {
+            $n, $svc, $exe = $x
+            curl.exe -fsSL --retry 3 -o "$n-old.msi" "https://github.com/aarondebbs/helm-app/releases/download/v$old/$n.msi"
+            $new = (Get-FileHash "rel\other\$(Split-Path $exe -Leaf)").Hash
+            foreach ($self in $false, $true) {
+              function run($a) { $p = Start-Process msiexec -ArgumentList "$a /qn SERVER=https://127.0.0.1:9 TOKEN=hlm_x" -PassThru -Wait; "$n $a exit $($p.ExitCode)" }
+              run "/i $n-old.msi"
+              if (-not (Test-Path $exe)) { "no $exe"; $bad++ }
+              if ($self) { # as after an update without the installer
+                Stop-Service $svc -Force; Copy-Item "rel\other\$(Split-Path $exe -Leaf)" $exe -Force; (Get-Item $exe).LastWriteTime = Get-Date; Start-Service $svc
+              }
+              run "/i rel\other\$n.msi"
+              $ok = (Test-Path $exe) -and (Get-FileHash $exe).Hash -eq $new -and (Get-Service $svc -ErrorAction SilentlyContinue).Status -eq 'Running'
+              "$n, updated by itself before: $self, fine: $ok"
+              if (-not $ok) { $bad++ }
+              run "/x rel\other\$n.msi"
+            }
+          }
+          exit $bad

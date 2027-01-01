@@ -68,6 +68,9 @@ func TestShots(t *testing.T) {
 		if strings.HasPrefix(name, "docs") { // for the website, sharp on high-resolution screens
 			w, h, s = 2560, 1600, 2
 		}
+		if name == "docs-update" { // this window is half as large
+			s = 4
+		}
 		m := image.NewRGBA(image.Rect(0, 0, w, h))
 		draw.Draw(m, m.Rect, image.NewUniform(th.Bg), image.Point{}, draw.Src)
 		top := 0
