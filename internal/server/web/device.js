@@ -709,7 +709,7 @@ function tabScreen(body, dev, id) {
     }
   };
   let launches = 0;
-  const viewerLink = h('span', null, h('a', { href: '/dl/Helm-Viewer-Setup.msi', download: 'Helm-Viewer-Setup.msi' }, 'Download the installer'), h('span', { class: 'muted' }, ' (Start menu entry, removable from Settings > Apps) or '), h('a', { href: '/dl/Helm-Viewer.exe', download: 'Helm-Viewer.exe' }, 'the portable app'), '.');
+  const viewerLink = h('span', null, h('a', { href: '/dl/Helm-Viewer-Setup.msi', download: 'Helm-Viewer-Setup.msi' }, 'Download the installer'), h('span', { class: 'muted' }, ' (it keeps itself up to date) or '), h('a', { href: '/dl/Helm-Viewer.exe', download: 'Helm-Viewer.exe' }, 'the portable app'), '.');
   const connect = actionButton('Connect', async () => {
     stop(); status.className = 'notice'; status.textContent = 'Connecting…';
     await ensureStepUp();

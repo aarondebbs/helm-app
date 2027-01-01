@@ -1,6 +1,14 @@
 'use strict';
 /* Helm console: What's new. Newest first. Each entry lists what is New, Improved or Fixed in plain words. */
 const CHANGELOG = [
+  { v: '2.1.16', date: '2027-01-01', title: 'Helm Viewer updates itself', new: [
+    'Helm Viewer on Windows keeps itself up to date. It gets new versions from your own server, checks their signature and installs them while no remote screen is open, without asking for permission. Install this version once by hand; after that it goes by itself.',
+    'Helm Viewer has an icon of its own: the Helm Cloud mark on a screen. You see it in the Start menu, on the taskbar and in the list of installed apps.',
+    'Opened from the Start menu, Helm Viewer shows its version, looks for a newer one and installs it with Update now.',
+  ], better: [
+    'The View menu of a remote screen shows the version of Helm Viewer, and whether a newer one follows when you close it.',
+    'The portable Helm Viewer replaces itself with the new version when you close it.',
+  ] },
   { v: '2.1.15', date: '2026-12-28', title: 'A calmer console', new: [
     'Everything that switches a PC off, on or to sleep is behind one Power button at the top of its page. It also wakes a PC that is offline.',
     'One Edit button changes the name, group, tags and notes of a PC.',

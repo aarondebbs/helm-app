@@ -28,14 +28,8 @@ func TestUpdatesItself(t *testing.T) {
 	if rel == "" {
 		t.Skip("VIEWER_RELEASES is not set")
 	}
-	shots := os.Getenv("VIEWER_SHOTS")
-	_ = os.MkdirAll(shots, 0o755)
-	snap := func(name string) {
-		ps := `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('` + filepath.Join(shots, name+".png") + `')`
-		if out, err := exec.Command("powershell", "-NoProfile", "-Command", ps).CombinedOutput(); err != nil {
-			t.Logf("picture: %v %s", err, out)
-		}
-	}
+	shots := t.TempDir()
+	snap := func(name string) { shoot(t, name) }
 	const inst = `C:\Program Files\Helm Viewer`
 	exe := filepath.Join(inst, "Helm-Viewer.exe")
 	bytesOf := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
@@ -46,6 +40,9 @@ func TestUpdatesItself(t *testing.T) {
 			t.Fatalf("msiexec %v: %v %s", args, err, out)
 		}
 	}
+	msilog := func() string { // UTF-16
+		return strings.ReplaceAll(bytesOf(filepath.Join(inst, "update", "install.log")), "\x00", "")
+	}
 	log := func() string { return bytesOf(filepath.Join(inst, "update", "update.log")) }
 	until := func(what string, d time.Duration, ok func() bool) {
 		t.Helper()
@@ -53,7 +50,8 @@ func TestUpdatesItself(t *testing.T) {
 		for !ok() {
 			if time.Since(start) > d {
 				snap("failed")
-				t.Fatalf("%s: not within %v\nupdate.log:\n%s", what, d, log())
+				task, _ := exec.Command("schtasks", "/query", "/tn", taskName, "/v", "/fo", "list").CombinedOutput()
+				t.Fatalf("%s: not within %v\nupdate.log:\n%s\ninstall.log:\n%s\n%s", what, d, log(), msilog(), task)
 			}
 			time.Sleep(500 * time.Millisecond)
 		}
@@ -121,10 +119,13 @@ func TestUpdatesItself(t *testing.T) {
 	// the icon in the Start menu and in the list of apps, drawn by Windows
 	ps := `Add-Type -AssemblyName System.Drawing
 $l=(New-Object -ComObject WScript.Shell).CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Helm Viewer.lnk"); "start menu: " + $l.IconLocation
-$a=Get-ChildItem HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall | Get-ItemProperty | Where-Object DisplayName -eq 'Helm Viewer'; "apps: " + $a.DisplayIcon
-foreach ($p in @($l.IconLocation.Split(',')[0], $a.DisplayIcon.Split(',')[0], '` + exe + `')) { if (-not (Test-Path $p)) { throw "no $p" } }
-(New-Object Drawing.Icon($a.DisplayIcon.Split(',')[0],32,32)).ToBitmap().Save('` + filepath.Join(shots, "icon-apps.png") + `')
+$a=(Get-ChildItem HKLM:\SOFTWARE\Classes\Installer\Products | Get-ItemProperty | Where-Object ProductName -eq 'Helm Viewer').ProductIcon; "apps: " + $a
+foreach ($p in @($l.IconLocation.Split(',')[0], $a, '` + exe + `')) { if (-not (Test-Path $p)) { throw "no $p" } }
+(New-Object Drawing.Icon($a,32,32)).ToBitmap().Save('` + filepath.Join(shots, "icon-apps.png") + `')
 [Drawing.Icon]::ExtractAssociatedIcon('` + exe + `').ToBitmap().Save('` + filepath.Join(shots, "icon-exe.png") + `')`
+	for _, n := range []string{"icon-apps", "icon-exe"} {
+		defer func() { printShot(filepath.Join(shots, n+".png"), n) }()
+	}
 	out, err = exec.Command("powershell", "-NoProfile", "-Command", "$ErrorActionPreference='Stop'\n"+ps).CombinedOutput()
 	t.Logf("%s", out)
 	if err != nil {
@@ -178,9 +179,9 @@ foreach ($p in @($l.IconLocation.Split(',')[0], $a.DisplayIcon.Split(',')[0], '`
 	start()
 	snap("home-update")
 	pressButton()
-	until("the new version", 2*time.Minute, func() bool { return bytesOf(exe) == fresh })
+	until("the new version", 75*time.Second, func() bool { return bytesOf(exe) == fresh })
 	until("the installer is done", time.Minute, func() bool {
-		return strings.Contains(strings.ReplaceAll(bytesOf(filepath.Join(inst, "update", "install.log")), "\x00", ""), "completed successfully")
+		return strings.Contains(msilog(), "completed successfully")
 	})
 	if exec.Command("schtasks", "/query", "/tn", taskName).Run() != nil {
 		t.Error("the task is gone after the update")

@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -64,15 +65,19 @@ func TestShots(t *testing.T) {
 	}
 	shot := func(name string, th Theme, b Bar, p Page) {
 		w, h, s := 1280, 720, 1.0
-		if name == "docs" { // for the website, sharp on high-resolution screens
+		if strings.HasPrefix(name, "docs") { // for the website, sharp on high-resolution screens
 			w, h, s = 2560, 1600, 2
 		}
 		m := image.NewRGBA(image.Rect(0, 0, w, h))
 		draw.Draw(m, m.Rect, image.NewUniform(th.Bg), image.Point{}, draw.Src)
-		bar, _ := DrawBar(w, s, th, b)
-		draw.Draw(m, bar.Rect, bar, image.Point{}, draw.Src)
+		top := 0
+		if b.Name != "" { // the window from the Start menu has no bar
+			bar, _ := DrawBar(w, s, th, b)
+			draw.Draw(m, bar.Rect, bar, image.Point{}, draw.Src)
+			top = BarHeight(s)
+		}
 		pg, _ := DrawPage(s, th, p)
-		at := image.Pt((w-pg.Rect.Dx())/2, BarHeight(s)+(h-BarHeight(s)-pg.Rect.Dy())/2)
+		at := image.Pt((w-pg.Rect.Dx())/2, top+(h-top-pg.Rect.Dy())/2)
 		draw.Draw(m, pg.Rect.Add(at), pg, image.Point{}, draw.Src)
 		f, err := os.Create(filepath.Join(dir, name+".png"))
 		if err != nil {
@@ -86,5 +91,6 @@ func TestShots(t *testing.T) {
 	quiet := ask
 	quiet.Festive = false
 	shot("docs", NewTheme(false, "", ""), Bar{Name: "Dana's Mac mini", Stats: "Waiting"}, quiet)
+	shot("docs-update", NewTheme(false, "", ""), Bar{}, Page{Title: "Helm Viewer", Text: "Version 2.1.17 is ready. You have 2.1.16.", Spin: -1, Button: "Update now", Note: "Helm Viewer closes for this. Open it again after a minute."})
 	shot("light", NewTheme(true, "", ""), Bar{Name: "Reception", Stats: "28 fps · direct · 3.1 Mbit/s · 9 ms", Live: true, Displays: 2, Hover: "view"}, Page{Title: "Could not connect", Bad: true, Text: "The PC is offline or not approved.", Spin: -1})
 }

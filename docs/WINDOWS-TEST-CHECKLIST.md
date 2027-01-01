@@ -31,6 +31,7 @@ were compiled and statically checked, but never run on Windows during developmen
 - [ ] Remote screen: sign out on the PC, sign in again, then restart it. The session goes on each time.
 - [ ] Remote screen: click the red banner from afar (it moves aside), then at the PC (the session ends and says why).
 - [ ] Remote screen opens Helm Viewer; without Helm Viewer the page offers the installer and the browser.
+- [ ] Helm Viewer: its icon shows in the Start menu, on the taskbar and under Settings > Apps. Opened from the Start menu it shows its version. After the server got a newer version, *Update now* installs it without a question from Windows.
 - [ ] Leave a locked PC connected for 3 minutes: the picture and the clock go on.
 - [ ] Try a high-DPI display and a two-monitor PC (only the primary is streamed).
 - [ ] Windows Home PC: confirm everything above works (this is the Home substitute for RDP).

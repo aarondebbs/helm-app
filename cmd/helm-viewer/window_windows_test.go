@@ -33,6 +33,10 @@ func shoot(t *testing.T, name string) {
 		t.Logf("screenshot: %v %s", err, out)
 		return
 	}
+	printShot(p, name)
+}
+
+func printShot(p, name string) {
 	b, _ := os.ReadFile(p)
 	s := base64.StdEncoding.EncodeToString(b)
 	for n := 0; len(s) > 0; n++ {

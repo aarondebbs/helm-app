@@ -1191,7 +1191,7 @@ func homePage() ui.Page {
 	case updAvailable:
 		p.Text = "Version " + newVersion.Load().Version + " is ready. You have " + version + "."
 		p.Button = "Update now"
-		p.Note = "Helm Viewer closes for the update. You can open it again after about a minute."
+		p.Note = "Helm Viewer closes for this. Open it again after a minute."
 		if portable {
 			p.Note = "Helm Viewer closes for the update and opens again by itself."
 		}

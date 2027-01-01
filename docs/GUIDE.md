@@ -405,7 +405,23 @@ at the PC end the session for good. On Windows the banner is for the person at t
 aside, so you can reach what is under it.
 
 An agent that wants to update itself, and a server with scheduled updates, wait until no remote screen is open. An update you start
-by hand runs at once. The PC needs agent 2.1.8, and Helm Viewer has to be 2.1.8 as well; install it again from *Download agent*.
+by hand runs at once. The PC needs agent 2.1.8, and Helm Viewer has to be 2.1.8 as well.
+
+### Helm Viewer keeps itself up to date
+
+From version 2.1.16 Helm Viewer on Windows updates itself. An older one has to be installed once more: open a PC's *Remote screen*,
+choose *This browser* under *Opens in*, and use *Download the installer*.
+
+- The installer adds a task named *Helm Viewer update* to Windows. It runs a few minutes after someone signs in, every 4 hours, and
+  when you close a remote screen and a newer version is known.
+- New versions come from the Helm Cloud server you last opened a PC on, and never before that server runs the version itself.
+  Helm Viewer installs a file only if it carries the signature of the Helm release key.
+- It waits while a Helm Viewer window is open. If an update fails, the version you have stays in place. After three failed
+  tries it waits a day.
+- Open *Helm Viewer* from the Start menu to see its version and to update at once with *Update now*. The *View* menu of a remote
+  screen shows the version too.
+- The portable app has no task. It replaces its own file when you close it.
+- The task writes what it did to `C:\Program Files\Helm Viewer\update\update.log`. Uninstalling Helm Viewer removes the task.
 
 ### Direct route
 

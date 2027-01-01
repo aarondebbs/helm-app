@@ -44,7 +44,4 @@ jobs:
         with: { name: viewer-two-versions, path: rel }
       - name: It updates itself
         shell: bash
-        run: VIEWER_RELEASES="$(cygpath -w "$PWD/rel")" VIEWER_SHOTS="$(cygpath -w "$PWD/shots")" go test ./cmd/helm-viewer -run TestUpdatesItself -v -count=1 -timeout 15m
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: viewer-shots, path: shots, retention-days: 5 }
+        run: VIEWER_RELEASES="$(cygpath -w "$PWD/rel")" go test ./cmd/helm-viewer -run TestUpdatesItself -v -count=1 -timeout 15m
